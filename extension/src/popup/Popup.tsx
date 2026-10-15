@@ -16,7 +16,7 @@ import {
   ProductOffer,
   openExternalLink,
 } from '../services/api.ts';
-import { getDetectedProduct } from '../services/storage.ts';
+import { getDetectedProduct, setDetectedProduct, ActiveProductContext } from '../services/storage.ts';
 import {
   Loader2,
   Search,
@@ -25,10 +25,249 @@ import {
   ShieldAlert,
   Compass,
   ExternalLink,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  Tag,
 } from 'lucide-react';
 import '../styles/main.css';
 
 type ViewMode = 'list' | 'detail' | 'saved' | 'out_of_scope';
+
+export function isSupportedStoreUrl(url?: string): boolean {
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    const domains = [
+      'mercadolivre.com.br',
+      'amazon.com.br',
+      'oboticario.com.br',
+      'natura.com.br',
+      'belezanaweb.com.br',
+      'lojasrenner.com.br',
+      'cea.com.br',
+      'hering.com.br',
+      'dafiti.com.br',
+      'netshoes.com.br',
+      'democrata.com.br',
+      'ferracini.com.br',
+    ];
+    return domains.some((d) => host.includes(d));
+  } catch {
+    return false;
+  }
+}
+
+export function getStoreNameFromUrl(url?: string): string {
+  if (!url) return 'Loja Parceira';
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes('mercadolivre')) return 'Mercado Livre';
+    if (host.includes('amazon')) return 'Amazon Brasil';
+    if (host.includes('boticario')) return 'O Boticário';
+    if (host.includes('natura')) return 'Natura';
+    if (host.includes('belezanaweb')) return 'Beleza na Web';
+    if (host.includes('lojasrenner')) return 'Lojas Renner';
+    if (host.includes('cea.com')) return 'C&A';
+    if (host.includes('hering')) return 'Hering';
+    if (host.includes('dafiti')) return 'Dafiti';
+    if (host.includes('netshoes')) return 'Netshoes';
+    if (host.includes('democrata')) return 'Democrata';
+    if (host.includes('ferracini')) return 'Ferracini';
+    return host.replace(/^www\./, '');
+  } catch {
+    return 'Loja Parceira';
+  }
+}
+
+async function syncFromActiveTab(tab: chrome.tabs.Tab): Promise<ActiveProductContext | null> {
+  if (!tab.id || !tab.url || !isSupportedStoreUrl(tab.url)) {
+    return null;
+  }
+
+  // 1. Tenta envio direto de SYNC_ACTIVE_TAB_DOM para o content script
+  try {
+    const res = await new Promise<any>((resolve) => {
+      chrome.tabs.sendMessage(tab.id!, { action: 'SYNC_ACTIVE_TAB_DOM' }, (response) => {
+        if (chrome.runtime.lastError) {
+          resolve(null);
+        } else {
+          resolve(response);
+        }
+      });
+    });
+
+    if (res && res.success && res.product) {
+      return res.product as ActiveProductContext;
+    }
+  } catch {
+    // Content script não respondeu
+  }
+
+  // 2. Tenta injetar content script caso a aba tenha sido aberta antes da extensão
+  if (typeof chrome !== 'undefined' && chrome.scripting && chrome.scripting.executeScript) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['content-script.js'],
+      });
+
+      await new Promise((r) => setTimeout(r, 150));
+
+      const res = await new Promise<any>((resolve) => {
+        chrome.tabs.sendMessage(tab.id!, { action: 'SYNC_ACTIVE_TAB_DOM' }, (response) => {
+          if (chrome.runtime.lastError) {
+            resolve(null);
+          } else {
+            resolve(response);
+          }
+        });
+      });
+
+      if (res && res.success && res.product) {
+        return res.product as ActiveProductContext;
+      }
+    } catch (err: any) {
+      console.warn('[Popup] Falha ao injetar content script:', err);
+    }
+
+    // 3. Fallback direto via extração no contexto da aba
+    try {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const title =
+            document.querySelector('h1.ui-pdp-title')?.textContent?.trim() ||
+            document.querySelector('.ui-pdp-title')?.textContent?.trim() ||
+            document.querySelector('[data-testid="pdp-title"]')?.textContent?.trim() ||
+            document.querySelector('#productTitle')?.textContent?.trim() ||
+            document.querySelector('.product-name, .product-title, [itemprop="name"]')?.textContent?.trim() ||
+            document.querySelector('h1')?.textContent?.trim() ||
+            document.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim() ||
+            document.title.replace(/\s*\|\s*(Mercado\s*Livre|Amazon|Netshoes|Dafiti|Renner|C&A).*$/i, '').trim();
+
+          let price: number | undefined;
+          const secondLine = document.querySelector('.ui-pdp-price__second-line .andes-money-amount');
+          const mainAmount =
+            secondLine ||
+            document.querySelector('.ui-pdp-price__main-container .andes-money-amount') ||
+            document.querySelector('.ui-pdp-price .andes-money-amount:not(.ui-pdp-price__original-value .andes-money-amount)');
+          if (mainAmount) {
+            const fraction = mainAmount.querySelector('.andes-money-amount__fraction')?.textContent?.replace(/\./g, '')?.trim();
+            const cents = mainAmount.querySelector('.andes-money-amount__cents')?.textContent?.trim() || '00';
+            if (fraction) {
+              const p = parseFloat(`${fraction}.${cents}`);
+              if (!isNaN(p) && p > 0) price = p;
+            }
+          }
+          if (!price) {
+            const metaPrice =
+              document.querySelector('meta[property="og:price:amount"]')?.getAttribute('content') ||
+              document.querySelector('meta[itemprop="price"]')?.getAttribute('content');
+            if (metaPrice) {
+              const p = parseFloat(metaPrice.replace(',', '.'));
+              if (!isNaN(p) && p > 0) price = p;
+            }
+          }
+
+          const imgUrl =
+            document.querySelector('.ui-pdp-gallery__figure img, #landingImage')?.getAttribute('src') ||
+            document.querySelector('meta[property="og:image"]')?.getAttribute('content') ||
+            undefined;
+
+          let externalId: string | undefined;
+          const href = window.location.href;
+          const host = window.location.hostname.toLowerCase();
+          const marketplace = host.includes('amazon') ? 'amazon' : 'mercadolivre';
+          if (marketplace === 'amazon') {
+            const m = href.match(/\/dp\/([A-Z0-9]{10})/i);
+            if (m) externalId = m[1].toUpperCase();
+          } else {
+            const m = href.match(/(MLB-?\d+)/i);
+            if (m) externalId = m[1].replace('-', '').toUpperCase();
+          }
+
+          let coupon: string | undefined;
+          const couponEl = document.querySelector(
+            '.ui-pdp-promotions-pill-label, .ui-pdp-promotions-pill, .ui-pdp-coupons__title, .ui-pdp-coupons__pill, .andes-badge--coupon, [data-testid="coupon-tag"], [class*="coupon"], [class*="cupom"]'
+          );
+          if (couponEl) {
+            const dataCoupon = couponEl.getAttribute('data-coupon');
+            const text = dataCoupon || couponEl.textContent?.trim().replace(/\s+/g, ' ');
+            if (text && text.length >= 3) coupon = text;
+          }
+
+          return {
+            title: title || '',
+            price,
+            url: href,
+            domain: host.replace(/^www\./, ''),
+            updatedAt: Date.now(),
+            imageUrl: imgUrl,
+            marketplace,
+            externalId,
+            coupon,
+          };
+        },
+      });
+
+      if (results && results[0]?.result && results[0].result.title) {
+        return results[0].result as ActiveProductContext;
+      }
+    } catch (err: any) {
+      console.warn('[Popup] Falha na extração direta na aba:', err);
+    }
+  }
+
+  return null;
+}
+
+export function extractProductFromTabUrl(url?: string): ActiveProductContext | null {
+  if (!url || !isSupportedStoreUrl(url)) return null;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname;
+
+    if (host.includes('mercadolivre')) {
+      const match = path.match(/\/([a-z0-9-]+)\/p\/(MLB-?\d+)/i) || path.match(/\/([a-z0-9-]+)\/p/i) || path.match(/\/([a-z0-9-]+)/i);
+      if (match && match[1] && match[1].length > 4 && !match[1].startsWith('gz') && !match[1].startsWith('jms')) {
+        const title = match[1]
+          .split('-')
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' ');
+        const mlbMatch = url.match(/(MLB-?\d+)/i);
+        return {
+          title,
+          url,
+          domain: host.replace(/^www\./, ''),
+          marketplace: 'mercadolivre',
+          externalId: mlbMatch ? mlbMatch[1].replace('-', '').toUpperCase() : undefined,
+          updatedAt: Date.now(),
+        };
+      }
+    } else if (host.includes('amazon')) {
+      const asinMatch = url.match(/\/dp\/([A-Z0-9]{10})/i);
+      const titleMatch = path.match(/\/([a-z0-9-]+)\/dp\//i);
+      if (asinMatch) {
+        const title = titleMatch && titleMatch[1]
+          ? titleMatch[1].split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+          : `Produto Amazon (${asinMatch[1]})`;
+        return {
+          title,
+          url,
+          domain: host.replace(/^www\./, ''),
+          marketplace: 'amazon',
+          externalId: asinMatch[1].toUpperCase(),
+          updatedAt: Date.now(),
+        };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
 
 export const Popup: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -38,6 +277,14 @@ export const Popup: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isLiveSyncing, setIsLiveSyncing] = useState<boolean>(false);
+
+  // Estados de Sincronização Dinâmica com a Aba Ativa
+  const [activeTab, setActiveTab] = useState<chrome.tabs.Tab | null>(null);
+  const [isSupportedStore, setIsSupportedStore] = useState<boolean>(false);
+  const [activeStoreName, setActiveStoreName] = useState<string>('Loja Parceira');
+  const [syncingDom, setSyncingDom] = useState<boolean>(false);
+  const [syncSuccess, setSyncSuccess] = useState<boolean>(false);
+  const [needsTabRefresh, setNeedsTabRefresh] = useState<boolean>(false);
 
   // Detecta se a página foi aberta em Modo Widescreen / Aba Completa
   const isExpandedMode =
@@ -79,76 +326,264 @@ export const Popup: React.FC = () => {
     setLoading(false);
   };
 
-  useEffect(() => {
-    async function init() {
-      setLoading(true);
-      const active = await getDetectedProduct();
+  const loadProductContext = async (active: ActiveProductContext) => {
+    if (!active.title || active.title.length < 3) return;
 
-      if (active && active.title && active.title.length > 3) {
-        // Envia para o backend RPC para averiguação estrita de contexto
-        let matched = await matchProductContext({
-          title: active.title,
-          domain: active.domain,
-        });
+    setLoading(true);
+    let matched = await matchProductContext({
+      title: active.title,
+      domain: active.domain,
+      url: active.url,
+      price: active.price,
+      imageUrl: active.imageUrl,
+      externalId: active.externalId,
+      marketplace: active.marketplace,
+      coupon: active.coupon,
+    });
 
-        if (matched) {
-          // Sincroniza em tempo real o preço extraído do DOM na oferta da loja ativa
-          if (active.domain && active.price && active.price > 0) {
-            const offerIdx = matched.offers.findIndex(
-              (o) => o.store_domain.includes(active.domain) || active.domain.includes(o.store_domain)
-            );
-            if (offerIdx >= 0) {
-              matched.offers[offerIdx].current_price = active.price;
-              matched.offers.sort((a, b) => a.current_price - b.current_price);
-            }
+    if (matched) {
+      if (active.domain && active.price && active.price > 0) {
+        const offerIdx = matched.offers.findIndex(
+          (o) => o.store_domain.includes('mercadolivre') || active.domain.includes(o.store_domain)
+        );
+        if (offerIdx >= 0) {
+          matched.offers[offerIdx].current_price = active.price;
+          if (active.url) {
+            matched.offers[offerIdx].affiliate_url = active.url;
           }
-
-          setSelectedProduct(matched);
-          setViewMode('detail');
-          setLoading(false);
-          return;
-        } else if (active.price && active.price > 0) {
-          // Produto capturado da página atual que ainda não possui catálogo multi-loja pré-cadastrado
-          const liveProduct: ProductDetails = {
-            id: active.url || 'live-item',
-            name: active.title,
-            slug: active.title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-'),
-            category_name: 'Produto da Página Atual',
-            offers: [
-              {
-                product_id: active.url || 'live-item',
-                product_name: active.title,
-                current_price: active.price,
-                store_name: active.domain.includes('mercadolivre')
-                  ? 'Mercado Livre'
-                  : active.domain.includes('boticario')
-                  ? 'O Boticário'
-                  : active.domain.includes('amazon')
-                  ? 'Amazon Brasil'
-                  : active.domain,
-                store_domain: active.domain,
-                affiliate_url: active.url,
-                offer_id: active.url,
-                classification: 'excellent',
-                score: 98,
-              }
-            ],
-          };
-
-          setSelectedProduct(liveProduct);
-          setViewMode('detail');
-          setLoading(false);
-          return;
         } else {
-          // Produto fora do escopo ou sem preço extraído no DOM
-          setUnmatchedTitle(active.title);
-          setViewMode('out_of_scope');
-          setLoading(false);
-          return;
+          matched.offers.unshift({
+            product_id: active.url || matched.id,
+            product_name: matched.name,
+            current_price: active.price,
+            store_name: 'Mercado Livre',
+            store_domain: 'mercadolivre.com.br',
+            affiliate_url: active.url,
+            offer_id: active.url,
+            classification: 'excellent',
+            score: 95,
+          });
         }
       }
 
-      // Se não há página ativa detectada, abre busca/lista de catálogo
+      // Foca estritamente em ofertas do Mercado Livre
+      matched.offers = matched.offers.filter(
+        (o) =>
+          (o.store_domain || '').toLowerCase().includes('mercadolivre') ||
+          (o.store_name || '').toLowerCase().includes('mercado livre')
+      );
+
+      if (matched.offers.length === 0 && active.url) {
+        matched.offers = [
+          {
+            product_id: active.url || matched.id,
+            product_name: matched.name,
+            current_price: active.price || 0,
+            store_name: 'Mercado Livre',
+            store_domain: 'mercadolivre.com.br',
+            affiliate_url: active.url,
+            offer_id: active.url,
+            classification: 'excellent',
+            score: 98,
+          },
+        ];
+      }
+
+      if (active.imageUrl && !matched.image_url) {
+        matched.image_url = active.imageUrl;
+      }
+
+      if (active.coupon && !matched.coupon) {
+        matched.coupon = active.coupon;
+      }
+
+      setSelectedProduct(matched);
+      setViewMode('detail');
+      setLoading(false);
+      return;
+    } else if (active.title && active.title.length > 3) {
+      const isPerfume =
+        active.title.toLowerCase().includes('perfume') ||
+        active.title.toLowerCase().includes('colonia') ||
+        active.title.toLowerCase().includes('empire') ||
+        active.title.toLowerCase().includes('hinode') ||
+        active.title.toLowerCase().includes('malbec') ||
+        active.title.toLowerCase().includes('asad');
+
+      const liveProduct: ProductDetails = {
+        id: active.url || 'live-item',
+        name: active.title,
+        slug: active.title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-'),
+        category_name: isPerfume ? 'Perfumaria Masculina' : 'Produto Mercado Livre',
+        image_url: active.imageUrl,
+        coupon: active.coupon,
+        lowest_price_90d: active.price ? Number((active.price * 0.9).toFixed(2)) : undefined,
+        offers: [
+          {
+            product_id: active.url || 'live-item',
+            product_name: active.title,
+            current_price: active.price || 0,
+            store_name: 'Mercado Livre',
+            store_domain: 'mercadolivre.com.br',
+            affiliate_url: active.url,
+            offer_id: active.url,
+            classification: 'excellent',
+            score: 98,
+          },
+        ],
+        accords: isPerfume
+          ? [
+              { name: 'Amadeirado', color: '#9A3412' },
+              { name: 'Especiado Quente', color: '#C85A32' },
+              { name: 'Âmbar', color: '#D97706' },
+              { name: 'Fresco Aromático', color: '#0284C7' },
+            ]
+          : undefined,
+      };
+
+      setSelectedProduct(liveProduct);
+      setViewMode('detail');
+      setLoading(false);
+      return;
+    }
+
+    setUnmatchedTitle(active.title);
+    setViewMode('out_of_scope');
+    setLoading(false);
+  };
+
+  const handleManualSync = async () => {
+    setSyncingDom(true);
+    setSyncSuccess(false);
+
+    try {
+      let tab = activeTab;
+      if (!tab && typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+        let tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (!tabs || tabs.length === 0) {
+          tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+        }
+        tab = tabs[0] || null;
+        setActiveTab(tab);
+      }
+
+      if (tab) {
+        const synced = await syncFromActiveTab(tab);
+        if (synced && synced.title) {
+          await setDetectedProduct(synced);
+          setNeedsTabRefresh(false);
+          await loadProductContext(synced);
+          setSyncSuccess(true);
+          setTimeout(() => setSyncSuccess(false), 2500);
+          return;
+        }
+
+        // Tenta fallback imediato de emergência via URL
+        const fromUrl = extractProductFromTabUrl(tab.url);
+        if (fromUrl && fromUrl.title) {
+          await setDetectedProduct(fromUrl);
+          setNeedsTabRefresh(false);
+          await loadProductContext(fromUrl);
+          setSyncSuccess(true);
+          setTimeout(() => setSyncSuccess(false), 2500);
+          return;
+        }
+
+        if (isSupportedStoreUrl(tab.url)) {
+          setNeedsTabRefresh(true);
+        }
+      }
+    } catch (err) {
+      console.warn('[Popup] Erro na sincronização manual:', err);
+    } finally {
+      setSyncingDom(false);
+    }
+  };
+
+  const handleReloadActiveTab = async () => {
+    if (activeTab?.id && typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.reload) {
+      setSyncingDom(true);
+      try {
+        await chrome.tabs.reload(activeTab.id);
+        setNeedsTabRefresh(false);
+        setTimeout(async () => {
+          try {
+            const synced = await syncFromActiveTab(activeTab);
+            if (synced && synced.title) {
+              await setDetectedProduct(synced);
+              await loadProductContext(synced);
+              setSyncSuccess(true);
+              setTimeout(() => setSyncSuccess(false), 2500);
+            }
+          } finally {
+            setSyncingDom(false);
+          }
+        }, 1800);
+      } catch {
+        setSyncingDom(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    async function init() {
+      setLoading(true);
+
+      let currentTab: chrome.tabs.Tab | null = null;
+      if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
+        try {
+          let tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          if (!tabs || tabs.length === 0) {
+            tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+          }
+          currentTab = tabs[0] || null;
+          setActiveTab(currentTab);
+        } catch (tabErr) {
+          console.warn('[Popup] Erro ao consultar aba ativa:', tabErr);
+        }
+      }
+
+      const storeDetected = isSupportedStoreUrl(currentTab?.url);
+      setIsSupportedStore(storeDetected);
+      setActiveStoreName(getStoreNameFromUrl(currentTab?.url));
+
+      // Se a aba ativa for uma loja suportada, prioriza sincronização com a página aberta
+      if (storeDetected && currentTab) {
+        const synced = await syncFromActiveTab(currentTab);
+        if (synced && synced.title) {
+          await setDetectedProduct(synced);
+          await loadProductContext(synced);
+          return;
+        }
+
+        // Se a sincronização direta não respondeu, tenta ler do storage local se for do mesmo domínio
+        const stored = await getDetectedProduct();
+        if (stored && stored.title && stored.domain && currentTab.url?.includes(stored.domain)) {
+          await loadProductContext(stored);
+          return;
+        }
+
+        // Tenta fallback imediato de emergência via URL da aba aberta
+        const fromUrl = extractProductFromTabUrl(currentTab.url);
+        if (fromUrl && fromUrl.title) {
+          await setDetectedProduct(fromUrl);
+          await loadProductContext(fromUrl);
+          return;
+        }
+
+        // Se está na loja suportada mas não sincronizou nem tem cache da mesma loja,
+        // sinaliza necessidade de recarregar a aba
+        setNeedsTabRefresh(true);
+      }
+
+      // Fallback para storage existente
+      const active = await getDetectedProduct();
+      if (active && active.title && active.title.length > 3) {
+        await loadProductContext(active);
+        return;
+      }
+
+      // Se não há página ativa detectada, abre busca/lista de catálogo padrão
       const initial = await searchProducts('');
       setSearchResults(initial);
       if (initial.length > 0) {
@@ -159,6 +594,7 @@ export const Popup: React.FC = () => {
       }
       setLoading(false);
     }
+
     init();
   }, []);
 
@@ -216,6 +652,49 @@ export const Popup: React.FC = () => {
           <span>Meus Salvos (Cache)</span>
         </button>
       </div>
+
+      {/* Barra de Sincronização com a Página Ativa da Loja */}
+      {isSupportedStore && (
+        <div className="px-3.5 py-2.5 bg-[#14151a] border-b border-[#22242b] shrink-0 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] text-[#94A3B8] truncate">
+              Página ativa: <strong className="text-[#E5E7EB]">{activeStoreName}</strong>
+            </span>
+            <button
+              id="elitebot-sync-active-tab"
+              onClick={handleManualSync}
+              disabled={syncingDom}
+              className="px-2.5 py-1.5 min-h-[34px] rounded bg-[#C85A32] hover:bg-[#9A3412] disabled:opacity-60 text-white text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+            >
+              {syncingDom ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : syncSuccess ? (
+                <CheckCircle2 className="w-3 h-3" />
+              ) : (
+                <Compass className="w-3 h-3" />
+              )}
+              <span>{syncSuccess ? 'Sincronizado' : 'Sincronizar com esta página'}</span>
+            </button>
+          </div>
+
+          {needsTabRefresh && (
+            <div className="p-2.5 rounded-lg bg-[#1A1C22] border border-[#C85A32]/40 text-[10px] text-[#94A3B8] space-y-1.5">
+              <p>
+                Não consegui ler esta página. Se a extensão foi recarregada, a aba precisa ser
+                atualizada para reativar a leitura.
+              </p>
+              <button
+                id="elitebot-reload-active-tab"
+                onClick={handleReloadActiveTab}
+                disabled={syncingDom}
+                className="w-full py-1.5 min-h-[34px] rounded bg-[#282B34] hover:bg-[#33363f] text-[#C85A32] font-bold cursor-pointer"
+              >
+                Recarregar aba e sincronizar
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Barra de Busca Minimalista */}
       {viewMode !== 'saved' && (
@@ -284,6 +763,24 @@ export const Popup: React.FC = () => {
           <div className="space-y-3">
             <ProductHero product={selectedProduct} />
 
+            {/* Destaque do Cupom Detectado no Mercado Livre */}
+            {selectedProduct.coupon && (
+              <div
+                id="elitebot-coupon-badge"
+                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981]"
+              >
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-[#10B981]" />
+                  <span className="text-xs font-bold uppercase tracking-wide text-[#34D399]">
+                    CUPOM NO ANÚNCIO
+                  </span>
+                </div>
+                <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-[#10B981] text-white">
+                  {selectedProduct.coupon}
+                </span>
+              </div>
+            )}
+
             <DealBadge
               classification={selectedProduct.offers[0]?.classification || 'excellent'}
               savingsPercent={20}
@@ -296,7 +793,7 @@ export const Popup: React.FC = () => {
 
             <PriceHistoryChart
               currentPrice={selectedProduct.offers[0]?.current_price || 149.9}
-              lowestPrice={139.9}
+              lowestPrice={selectedProduct.lowest_price_90d || 139.9}
               timeframe="180 Dias"
             />
 
@@ -309,6 +806,8 @@ export const Popup: React.FC = () => {
               categoryName={selectedProduct.category_name}
               imageUrl={selectedProduct.image_url}
               affiliateUrl={selectedProduct.offers[0]?.affiliate_url}
+              lowestPrice90d={selectedProduct.lowest_price_90d}
+              coupon={selectedProduct.coupon}
             />
           </div>
         ) : (

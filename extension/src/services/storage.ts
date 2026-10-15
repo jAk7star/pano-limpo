@@ -8,6 +8,10 @@ export interface ActiveProductContext {
   url: string;
   domain: string;
   updatedAt: number;
+  imageUrl?: string;
+  marketplace?: string;
+  externalId?: string;
+  coupon?: string;
 }
 
 export interface SavedWatchlistItem {
@@ -21,6 +25,8 @@ export interface SavedWatchlistItem {
   targetReached: boolean;
   storeName?: string;
   affiliateUrl?: string;
+  coupon?: string;
+  whatsapp?: string;
 }
 
 export async function setDetectedProduct(data: ActiveProductContext): Promise<void> {
@@ -104,5 +110,25 @@ export async function setVerifierEnabled(enabled: boolean): Promise<void> {
   } else {
     localStorage.setItem('verifierEnabled', JSON.stringify(enabled));
   }
+}
+
+/**
+ * Persistência do Produto Descoberto Ativo (RPC upsert_discovered_product)
+ */
+export async function setActiveDiscoveredProduct(product: any): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.set({ activeDiscoveredProduct: product });
+  } else {
+    localStorage.setItem('activeDiscoveredProduct', JSON.stringify(product));
+  }
+}
+
+export async function getActiveDiscoveredProduct(): Promise<any | null> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    const res = await chrome.storage.local.get('activeDiscoveredProduct');
+    return res.activeDiscoveredProduct || null;
+  }
+  const raw = localStorage.getItem('activeDiscoveredProduct');
+  return raw ? JSON.parse(raw) : null;
 }
 

@@ -12,6 +12,8 @@
     "tabs"
   ],
   "host_permissions": [
+    "http://127.0.0.1:54321/*",
+    "http://localhost:54321/*",
     "http://localhost:3001/*",
     "http://localhost:3002/*",
     "https://*/*"
@@ -33,7 +35,8 @@
         "https://*.netshoes.com.br/*",
         "https://*.democrata.com.br/*",
         "https://*.ferracini.com.br/*",
-        "https://*.mercadolivre.com.br/*"
+        "https://*.mercadolivre.com.br/*",
+        "https://*.amazon.com.br/*"
       ],
       "js": ["content-script.js"],
       "run_at": "document_idle"

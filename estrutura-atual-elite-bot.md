@@ -109,56 +109,40 @@ elite-bot/
 
 ---
 
-## 4. Roadmap — status das fases
+## 4. Roadmap — status das fases (Atualizado em 15/10/2026)
 
 | Fase | Descrição                                     | Status     | Observação                               |
 | ---- | --------------------------------------------- | ---------- | ---------------------------------------- |
-| 1    | Infraestrutura (PostgreSQL + PostgREST + Docker) | ✅ Concluída |                                         |
-| 2    | Core Backend (Products, Stores, Offers, Price History) | ✅ Concluída | Schema + agents implementados       |
-| 3    | Inteligência (Product Agent, Matching Agent, Deal Agent) | ⚠️ Parcial | Agents existem; **sem connectors reais** |
-| 4    | Extension (Content Script, Background, Popup) | ❌ Não iniciada |                                     |
-| 5    | Monetização (Affiliate Tracking + Redirect)   | ⚠️ Parcial | Tabela + agent existem; sem endpoint HTTP |
-| 6    | Retenção (Users, Alerts, Notifications)       | ⚠️ Parcial | Tabela + agent existem; **sem notificação real** |
-| 7    | Acquisition (Website / Guia do Homem Barato)  | ❌ Não iniciada |                                     |
+| 1    | Infraestrutura (PostgreSQL + PostgREST + Docker / Supabase CLI) | ✅ Concluída | Supabase Gateway 54321 + DB 54322 ativos |
+| 2    | Core Backend (Products, Stores, Offers, Price History) | ✅ Concluída | Schema + triggers atômicos de recálculo |
+| 3    | Inteligência & Ingestão (Connectors + Matching + Deals) | ✅ Concluída | Connectors no Worker + RPCs automáticas |
+| 4    | Extension MV3 (Content Script Hermético, Background, Popup/SidePanel) | ✅ Concluída | React + Vite + Shadow DOM hermético (:host all initial) |
+| 5    | Monetização (Affiliate Tracking, Telemetria & Redirect) | ✅ Concluída | Tabela affiliate_clicks + RPCs de atribuição |
+| 6    | Retenção & Alertas (Leads, Fila de Notificações, Triggers) | ✅ Concluída | notification_queue (WARMUP_NEW_LEAD, PRICE_DROP_ALERT) |
+| 7    | Acquisition & Chatbot (n8n Consumer + OpenClaw Stylist Skills) | ⏳ Em andamento | Workflows e prompts definidos em automation/ |
 
 ---
 
-## 5. Trabalho em andamento
+## 5. Status da Integração Híbrida (Elite Bot V1 + Homem Acima da Média)
 
-| Plano                                                          | Status     | Próximo passo                                 |
+| Módulo                                                         | Status     | Validação                                     |
 | -------------------------------------------------------------- | ---------- | --------------------------------------------- |
-| [`fase-3-store-connector-plan.md`](fase-3-store-connector-plan.md) | ⏳ Ativo | ST-01: instalar `node-fetch` + `node-html-parser` |
-
-**Sub-tarefas da Fase 3:**
-
-| Sub-tarefa | Descrição                              | Status      |
-| ---------- | -------------------------------------- | ----------- |
-| ST-01      | Instalar dependências de scraping      | `[ ] pending` |
-| ST-02      | Criar interface base `StoreConnector`  | `[ ] pending` |
-| ST-03      | Implementar connector Beleza na Web    | `[ ] pending` |
-| ST-04      | Criar registry de connectors           | `[ ] pending` |
-| ST-05      | Integrar connectors no JOB-001         | `[ ] pending` |
+| Content Script Shadow DOM (`#ham-upgrade-host`)                | ✅ Concluído | Testado ao vivo na Amazon e Mercado Livre     |
+| Extrator DOM Anti-Falso-Positivo (ASIN/MLB + Preços)          | ✅ Concluído | Validado via Chrome DevTools MCP              |
+| RPC `upsert_discovered_product` (Supabase 54321)               | ✅ Concluído | Testada com 200 OK e categorização automática |
+| RPC `register_lead_and_alert` (Supabase 54321)                 | ✅ Concluído | Lead criado e evento na notification_queue    |
+| Trigger PostgreSQL `trg_on_price_history_insert`              | ✅ Concluído | Queda de preço gera PRICE_DROP_ALERT          |
+| Suíte de Testes E2E (`tests/run_all.ts`)                      | ✅ Concluído | 44/44 testes passando (0 falhas)              |
 
 ---
 
-## 6. Gaps identificados (síntese)
+## 6. Gaps identificados & Próximos Passos
 
-### 🔴 Críticos (bloqueiam funcionalidade real)
-
-| # | Gap                                  | Impacto                                             | Agente responsável |
-| - | ------------------------------------ | --------------------------------------------------- | ------------------ |
-| 1 | Nenhum store connector implementado  | JOB-001 não coleta preços reais; todo o pipeline fica sem dados | Backend (Fase 3)   |
-| 2 | Semantic match não implementado      | Produtos sem EAN/brand exato nunca são identificados | Domain + Backend   |
-| 3 | Notificações de alerta são só `console.log` | Usuários nunca recebem notificação real | Backend (Fase 6)   |
-
-### 🟡 Importantes (reduzem o valor do produto)
-
-| # | Gap                                         | Impacto                                          | Agente responsável     |
-| - | ------------------------------------------- | ------------------------------------------------ | ---------------------- |
-| 4 | Chrome Extension inexistente                | Produto principal não existe                     | Frontend (Fase 4)      |
-| 5 | Sem endpoint HTTP para affiliate redirect   | Monetização não funciona de ponta a ponta        | Backend + Architect    |
-| 6 | Sem autenticação/JWT para usuários reais    | RLS e alertas funcionam só em testes             | Architect + Backend    |
-| 7 | Website (Guia do Homem Barato) inexistente  | Sem canal de aquisição                           | Frontend (Fase 7)      |
+### 🟡 Em Andamento / Próximos Passos
+| # | Item | Status | Impacto |
+| - | ---- | ------ | ------- |
+| 1 | Subir o container n8n e testar o workflow `n8n_queue_workflow.json` consumindo a `notification_queue` via `FOR UPDATE SKIP LOCKED` | ⏳ Próximo | Disparo real de mensagens de aquecimento e alertas de preço no WhatsApp |
+| 2 | Configuração de credenciais do provider WhatsApp (Z-API / Baileys / Evolution) | ⏳ Próximo | Entrega final ao usuário final |
 
 ### 🟢 Baixa prioridade / melhorias futuras
 

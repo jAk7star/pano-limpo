@@ -1,0 +1,17 @@
+--- a/supabase/migrations/20261014000001_men_upgrade_ecosystem.sql
++++ b/supabase/migrations/20261014000001_men_upgrade_ecosystem.sql
+@@ -154,8 +154,14 @@
+     product_id UUID REFERENCES public.products(id) ON DELETE CASCADE,
+     payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+     processed BOOLEAN NOT NULL DEFAULT FALSE,
++    retry_count INT NOT NULL DEFAULT 0,
++    error_message TEXT,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     processed_at TIMESTAMPTZ
+ );
+ 
++ALTER TABLE public.notification_queue
++    ADD COLUMN IF NOT EXISTS retry_count INT NOT NULL DEFAULT 0,
++    ADD COLUMN IF NOT EXISTS error_message TEXT;
++
+ -- Crucial partial index for polling consumer (30s FOR UPDATE SKIP LOCKED)

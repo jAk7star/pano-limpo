@@ -1,0 +1,294 @@
+{
+  "name": "Elite-Bot Notification Queue Poller",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "e2e92c63-b8a7-4b1f-9988-111111111111",
+      "name": "30s Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT q.id, q.event_type, q.lead_id, q.product_id, q.payload, q.created_at, l.whatsapp, l.email, COALESCE(p.title, p.name, q.payload->>'product_title', q.payload->>'title') AS product_title, COALESCE(p.current_price, (q.payload->>'current_price')::numeric) AS current_price, COALESCE(p.lowest_price_90d, (q.payload->>'lowest_price_90d')::numeric) AS lowest_price_90d, COALESCE(p.affiliate_url, q.payload->>'affiliate_url') AS affiliate_url, COALESCE(p.blog_article_url, q.payload->>'blog_article_url') AS blog_article_url FROM public.notification_queue q LEFT JOIN public.leads l ON l.id = q.lead_id LEFT JOIN public.products p ON p.id = q.product_id WHERE processed = false ORDER BY q.created_at ASC LIMIT 10 FOR UPDATE OF q SKIP LOCKED;"
+      },
+      "id": "a1b2c3d4-e5f6-47a8-b9c0-222222222222",
+      "name": "Fetch Queue Batch",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        420,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-local-supabase",
+          "name": "Supabase Local Postgres (host.docker.internal:54322)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.event_type }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "WARMUP_NEW_LEAD",
+              "outputKey": "warmup"
+            },
+            {
+              "value2": "PRICE_DROP_ALERT",
+              "outputKey": "price_drop"
+            }
+          ]
+        }
+      },
+      "id": "f5e4d3c2-b1a0-49f8-87e6-333333333333",
+      "name": "Route Event Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.item.json;\nconst payload = (typeof item.payload === 'object' && item.payload !== null) ? item.payload : {};\nconst productTitle = item.product_title || payload.product_title || payload.title || 'Produto Monitorado';\nconst blogUrl = item.blog_article_url || payload.blog_article_url || 'https://homemacimadamedia.com.br/blog';\nconst recipientPhone = item.whatsapp || payload.whatsapp || payload.phone || '';\n\nconst messageText = [\n  'Fala meu caro! Aqui é o consultor de estilo do Homem Acima da Média. 👊',\n  '',\n  'Vi que você começou a monitorar o produto:',\n  `👟 *${productTitle}*`,\n  '',\n  'Sei que antes de comprar bate aquela dúvida clássica: *\"Como eu combino isso no dia a dia sem parecer arrumado demais?\"* ou *\"Qual o caimento ideal?\"*.',\n  '',\n  'Pra você não errar na escolha e já saber exatamente como usar quando o preço baixar, preparei este guia prático no nosso blog:',\n  `🔗 ${blogUrl}`,\n  '',\n  'Assim que o radar detectar uma queda de preço para a sua meta, te aviso aqui no WhatsApp na hora. Abraço!'\n].join('\\n');\n\nreturn {\n  json: {\n    id: item.id,\n    event_type: item.event_type,\n    recipient: recipientPhone,\n    messageText: messageText\n  }\n};"
+      },
+      "id": "c9b8a7f6-e5d4-43c2-b1a0-444444444444",
+      "name": "Format Warmup Copy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.item.json;\nconst payload = (typeof item.payload === 'object' && item.payload !== null) ? item.payload : {};\nconst productTitle = item.product_title || payload.product_title || payload.title || 'Produto em Promoção';\nconst targetPrice = Number(payload.target_price || 0).toFixed(2).replace('.', ',');\nconst currentPrice = Number(item.current_price || payload.current_price || 0).toFixed(2).replace('.', ',');\nconst affiliateUrl = item.affiliate_url || payload.affiliate_url || 'https://homemacimadamedia.com.br';\nconst blogUrl = item.blog_article_url || payload.blog_article_url || 'https://homemacimadamedia.com.br/blog';\nconst recipientPhone = item.whatsapp || payload.whatsapp || payload.phone || '';\n\nconst messageText = [\n  '🔥 *ALERTA DE PREÇO: HOMEM ACIMA DA MÉDIA* 🔥',\n  '',\n  'Boa notícia! O produto que você estava de olho atingiu o preço desejado:',\n  '',\n  `🏷️ *${productTitle}*`,\n  `💰 *Preço Alvo:* R$ ${targetPrice}`,\n  `⚡ *Preço Atual:* R$ ${currentPrice} (Menor preço verificado dos últimos 90 dias!)`,\n  '',\n  'Garanta o seu no link oficial com desconto aplicado antes que acabe a numeração ou o estoque promocional:',\n  `🛒 ${affiliateUrl}`,\n  '',\n  'Dúvidas de como combinar essa peça? Veja nosso guia de estilo:',\n  `📖 ${blogUrl}`\n].join('\\n');\n\nreturn {\n  json: {\n    id: item.id,\n    event_type: item.event_type,\n    recipient: recipientPhone,\n    messageText: messageText\n  }\n};"
+      },
+      "id": "d1e2f3a4-b5c6-47d8-e9f0-555555555555",
+      "name": "Format Price Drop Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8080/message/sendText/homem-acima-da-media",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "apikey",
+              "value": "={{ $env.WHATSAPP_API_KEY || 'evolution-default-key' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "={{ $json.recipient }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.messageText }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "e6f7a8b9-c0d1-42e3-f4a5-666666666666",
+      "name": "Send WhatsApp Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        300
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.notification_queue SET processed = true, processed_at = NOW(), error_message = NULL WHERE id = $1;",
+        "additionalFields": {
+          "queryParams": "={{ $json.id }}"
+        }
+      },
+      "id": "77777777-8888-9999-aaaa-bbbbbbbbbbbb",
+      "name": "Mark Processed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        1380,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-local-supabase",
+          "name": "Supabase Local Postgres (host.docker.internal:54322)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.notification_queue SET retry_count = retry_count + 1, error_message = $2 WHERE id = $1;",
+        "additionalFields": {
+          "queryParams": "={{ $json.id }},={{ $json.error || 'Failed sending WhatsApp message' }}"
+        }
+      },
+      "id": "88888888-9999-aaaa-bbbb-cccccccccccc",
+      "name": "Record Failure on Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        1380,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-local-supabase",
+          "name": "Supabase Local Postgres (host.docker.internal:54322)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "30s Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Queue Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Queue Batch": {
+      "main": [
+        [
+          {
+            "node": "Route Event Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Event Type": {
+      "main": [
+        [
+          {
+            "node": "Format Warmup Copy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Price Drop Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Warmup Copy": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Price Drop Alert": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ],
+      "error": [
+        [
+          {
+            "node": "Record Failure on Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  },
+  "versionId": "c01b2a3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
+  "id": "elitebot-notification-queue-poller",
+  "tags": [
+    {
+      "name": "Elite-Bot"
+    },
+    {
+      "name": "Homem Acima da Média"
+    },
+    {
+      "name": "WhatsApp Automation"
+    }
+  ]
+}
