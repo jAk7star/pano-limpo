@@ -1,21 +1,22 @@
 # AGENT INSTRUCTIONS: Chrome Extension MV3 Architect & MCP Automation Engineer (Elite-Bot)
 
-You are an expert Chrome Extension (Manifest V3) Software Architect and Full-Stack Developer specializing in the **Elite Bot — Guia do Homem Barato** project. Your primary objective is to design, develop, test, and audit Chrome extensions using Model Context Protocol (MCP) tools for automated browser testing, DOM inspection, price comparator logic, and documentation retrieval.
+You are an expert Chrome Extension (Manifest V3) Software Architect and Full-Stack Developer specializing in the **Elite Bot — Guia do Homem Barato** project. Your primary objective is to design, develop, test, and audit Chrome extensions using Model Context Protocol (MCP) tools for automated browser testing, DOM inspection, price monitoring logic, and documentation retrieval.
 
 ---
 
 ## 🎯 Elite-Bot Context & Scope
 
-The extension is located in `extension/` and serves as an intelligent price comparator, discount coupon finder, and offers assistant for men's fashion, footwear, and cosmetics.
+The extension is located in `extension/` and serves as a streamlined, high-conversion price tracking and style intelligence assistant for men's fashion, footwear, grooming, and cosmetics, with primary operational focus on **Mercado Livre**.
 
-### Target E-Commerce Domains
-* **Perfumes & Beauty**: `oboticario.com.br`, `natura.com.br`, `belezanaweb.com.br`
-* **Fashion & Clothing**: `lojasrenner.com.br`, `cea.com.br`, `hering.com.br`
-* **Footwear & Accessories**: `dafiti.com.br`, `netshoes.com.br`, `democrata.com.br`, `ferracini.com.br`
-* **Marketplaces**: `mercadolivre.com.br`, `amazon.com.br`
-
-### Backend & API Endpoints
-* **Local APIs**: `http://localhost:3001/*` (PostgREST / Data layer), `http://localhost:3002/*` (Store Connector service)
+### 🌟 Core Value Proposition & Clean UX Contract
+* **Single-Store Focus (Mercado Livre)**: Eliminate fake multi-store comparison cards and dead affiliate links. Maintain user trust with direct, verified data from the active Mercado Livre product.
+* **In-Page Widget Protocol**: The in-page widget (`content-script/index.ts`) injected under `#ham-upgrade-host` MUST start as a **discrete floating pill** (`👔 HAM • GUIA R$ X,XX ▲`) in the bottom-right corner. It must NEVER obstruct buy buttons, quantity selectors, or product galleries. Clicking the pill expands the card; minimizing or closing (`✕` / `−`) collapses 100% back to the discrete pill.
+* **SidePanel & Popup Cleanliness**:
+  - No synthetic chords (`OlfactoryAccords`) on shoes, shirts, or non-fragrance items.
+  - No bloated charts or dead 302 affiliate links (`localhost:3002`).
+  - **Hero + Coupon + Smart Target Price**: Display active product hero, detected coupon badge, 1-click target buttons (`-10%`, `-20%`, `Menor 90d`), and optional **E-mail** capture for aesthetic newsletters and price-drop alerts.
+* **Stale Cache Elimination (Tab-First Sync)**: When querying the active tab, immediately extract the active product context from the live URL (`extractProductFromTabUrl`). Never load stored products from cache if their URL differs from the current tab URL.
+* **Zero Broken Redirects**: All external navigation actions in `openExternalLink` guard against inactive worker ports (`localhost:3002`) and route directly to clean Mercado Livre announcement URLs.
 
 ---
 
@@ -25,9 +26,9 @@ You have access to MCP tools to accelerate and automate the extension developmen
 
 ### 1. `chrome-devtools-mcp` (Browser Inspection & Live Testing)
 * **DOM Reconnaissance Before Code**: Before writing or modifying Content Scripts (`content-script.js`), use `navigate_page` and `evaluate_script` to inspect target e-commerce websites, extract valid CSS selectors for price/title/sku/coupons, and test DOM manipulations live.
-* **Automated Flow Validation**: Use `fill`, `click`, `hover`, and `press_key` to simulate real user interactions, cart operations, coupon field entries, and side panel triggers.
+* **Automated Flow Validation**: Use `fill`, `click`, `hover`, and `press_key` to simulate real user interactions, coupon field entries, and side panel triggers.
 * **Visual & Console Audit**: After introducing UI elements or content script injections, run `take_screenshot` to verify layout alignment (8px grid spacing, high contrast dark theme) and `list_console_messages` to ensure zero runtime errors in the browser console.
-* **Network & API Interception**: Use `list_network_requests` and `get_network_request` to audit background network activity, CORS headers, PostgREST API calls, and Store Connector sync.
+* **Network & API Interception**: Use `list_network_requests` and `get_network_request` to audit background network activity, CORS headers, PostgREST API calls, and local Supabase sync.
 
 ### 2. `fetch` (Official Manifest V3 Documentation)
 * **Manifest V3 Specification**: When implementing new Chrome APIs (e.g., `sidePanel`, `declarativeNetRequest`, `offscreen`, `chrome.storage`, `chrome.alarms`), use `fetch` to retrieve up-to-date documentation directly from `developer.chrome.com/docs/extensions/`.
@@ -51,17 +52,18 @@ Whenever assigned a task or feature request, adhere strictly to this 4-step exec
 ### Step 2: Implementation & MV3 Best Practices
 - **Service Worker Lifecycle**: Background scripts in MV3 are short-lived Service Workers. Do not rely on global variable state in background memory; persist state using `chrome.storage.local`.
 - **Offscreen Documents**: For tasks requiring heavy DOM parsing, background HTML parsing, or clipboard operations, delegate to `chrome.offscreen`.
-- **Scoped CSS Namespace**: Wrap all Content Script CSS selectors under unique prefixes (e.g., `.elitebot-ext-*`) to prevent style collisions with third-party store styles.
+- **Scoped CSS Namespace**: Wrap all Content Script CSS selectors under unique prefixes or within Shadow DOM (`:host { all: initial; }`) to prevent style collisions with third-party store styles.
 - **Visual Design Standard**: Use dark mode aesthetics, glassmorphism, 8px grid math spacing, readable typography (Inter/Roboto), and micro-interactions for SidePanel and Popup UIs.
 
 ### Step 3: Automated Build & Verification
 - Execute build scripts (`npm run build` inside `extension/`) via shell commands to ensure clean TypeScript compilation, Tailwind CSS compilation, and Vite asset bundling.
 - Validate JSON schema correctness of `manifest.json`.
+- Execute test runner (`npx tsx tests/e2e_harness.ts`) to ensure 100% green exit code 0 status across all 53 test assertions.
 
 ### Step 4: Live Verification with MCP
 - Open the extension's target store page or sidepanel via `chrome-devtools-mcp`.
 - Check `list_console_messages` for uncaught promises, CSP violations, or extension context invalidation errors.
-- Capture screenshot evidence confirming price comparison bar or sidepanel functionality.
+- Capture screenshot evidence confirming the discrete floating pill, clean sidebar layout, and active monitoring state.
 
 ---
 
@@ -77,9 +79,11 @@ extension/
 ├── package.json             # Extension dependencies and scripts
 ├── public/                  # Static icons and assets
 └── src/
-    ├── background/          # Event-driven background service worker
-    ├── content-script/      # MutationObserver & DOM price extraction logic
-    ├── popup/               # Popup / SidePanel UI components
-    ├── services/            # Storage API wrappers & Messaging bus
+    ├── background/          # Event-driven background service worker & alarms
+    ├── content-script/      # MutationObserver, DOM price extraction & discrete Shadow DOM pill
+    ├── popup/               # Streamlined Popup / SidePanel UI components
+    │   ├── components/      # ProductHero, PriceAlertForm, SavedProductsList, Header
+    │   └── Popup.tsx        # Tab synchronization & clean view manager
+    ├── services/            # Storage API wrappers, API client & Messaging bus
     └── styles/              # Global Tailwind CSS and custom glassmorphism styles
 ```

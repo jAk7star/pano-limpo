@@ -37,24 +37,40 @@ export function dispatchChromeNotification(params: {
       ? ` (-${params.discountPercent}% OFF)`
       : '';
   const couponText = params.coupon ? ` • Cupom: ${params.coupon}` : '';
-  const priceFormatted = `R$ ${params.promoPrice.toFixed(2).replace('.', ',')}`;
+  const promoNum = Number(params.promoPrice || 0);
+  const priceFormatted = `R$ ${promoNum.toFixed(2).replace('.', ',')}`;
+  const finalTargetUrl = params.url || 'https://www.mercadolivre.com.br';
 
-  notificationUrlMap.set(notificationId, params.url);
+  notificationUrlMap.set(notificationId, finalTargetUrl);
+
+  // Persiste no storage.local para sobreviver ao ciclo de vida efêmero do Service Worker MV3
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.set({ [`notif_url_${notificationId}`]: finalTargetUrl }).catch(() => {});
+  }
 
   if (typeof chrome !== 'undefined' && chrome.notifications && chrome.notifications.create) {
     try {
+      const iconUrl =
+        typeof chrome.runtime !== 'undefined' && chrome.runtime.getURL
+          ? chrome.runtime.getURL('assets/editorial_fashion_male.jpg')
+          : 'assets/editorial_fashion_male.jpg';
+
       chrome.notifications.create(
         notificationId,
         {
           type: 'basic',
-          iconUrl: 'assets/editorial_fashion_male.jpg',
+          iconUrl,
           title: `🔥 Alerta de Preço: ${params.title}`,
           message: `Preço atingido: ${priceFormatted}${discountText}${couponText}! Clique para abrir o anúncio no Mercado Livre.`,
           priority: 2,
           requireInteraction: true,
         },
         (createdId) => {
-          console.log('[Background] Notificação Chrome disparada com sucesso:', createdId || notificationId);
+          if (chrome.runtime?.lastError) {
+            console.warn('[Background] chrome.notifications.create erro:', chrome.runtime.lastError.message);
+          } else {
+            console.log('[Background] Notificação Chrome disparada com sucesso:', createdId || notificationId);
+          }
         }
       );
     } catch (notifErr) {
@@ -65,27 +81,67 @@ export function dispatchChromeNotification(params: {
   return notificationId;
 }
 
-// Listener para clique em notificações do Chrome — Redireciona diretamente para o anúncio no Mercado Livre
-if (typeof chrome !== 'undefined' && chrome.notifications && chrome.notifications.onClicked) {
-  chrome.notifications.onClicked.addListener((notificationId: string) => {
-    const targetUrl = notificationUrlMap.get(notificationId) || 'https://www.mercadolivre.com.br';
-    if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
-      chrome.tabs.create({ url: targetUrl });
+/**
+ * Manipulador de clique em notificações do Chrome — Redireciona diretamente para o anúncio no Mercado Livre
+ */
+export async function handleNotificationClick(notificationId: string): Promise<string> {
+  let targetUrl = notificationUrlMap.get(notificationId);
+
+  // Se o Service Worker foi reiniciado e a memória zerou, recupera do storage.local
+  if (!targetUrl && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    try {
+      const stored = await chrome.storage.local.get(`notif_url_${notificationId}`);
+      targetUrl = stored[`notif_url_${notificationId}`];
+    } catch {
+      // ignora erro de storage
     }
-  });
+  }
+
+  // Limpa a chave do storage e do mapa de memória para evitar retenção desnecessária
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.remove(`notif_url_${notificationId}`).catch(() => {});
+  }
+  notificationUrlMap.delete(notificationId);
+
+  const finalUrl = targetUrl || 'https://www.mercadolivre.com.br';
+  if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+    chrome.tabs.create({ url: finalUrl });
+  }
+  return finalUrl;
+}
+
+/**
+ * Manipulador de fechamento de notificação — Limpa chave persistida do storage.local
+ */
+export async function handleNotificationClosed(notificationId: string): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.remove(`notif_url_${notificationId}`).catch(() => {});
+  }
+  notificationUrlMap.delete(notificationId);
+}
+
+// Listener para clique em notificações do Chrome
+if (typeof chrome !== 'undefined' && chrome.notifications && chrome.notifications.onClicked) {
+  chrome.notifications.onClicked.addListener(handleNotificationClick);
+}
+
+// Listener para fechamento de notificação
+if (typeof chrome !== 'undefined' && chrome.notifications && chrome.notifications.onClosed) {
+  chrome.notifications.onClosed.addListener(handleNotificationClosed);
 }
 
 if (typeof chrome !== 'undefined' && chrome.runtime) {
   chrome.runtime.onInstalled.addListener(() => {
     console.log('[Elite Bot Background] Service Worker Instalado com Sucesso!');
-
-    // Configura o Side Panel para abrir ao clicar na ação caso ativado
-    if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
-      chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) => {
-        console.warn('Erro ao definir comportamento do SidePanel:', err);
-      });
-    }
   });
+
+  // Ao clicar no ícone da extensão, abre a Página Completa de Acompanhamento & Diagnóstico em tela cheia
+  if (typeof chrome !== 'undefined' && chrome.action && chrome.action.onClicked) {
+    chrome.action.onClicked.addListener(() => {
+      const fullUrl = chrome.runtime.getURL('index.html?mode=expanded');
+      chrome.tabs.create({ url: fullUrl });
+    });
+  }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const action = message.action || message.type;
@@ -193,10 +249,11 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
     // ------------------------------------------------------------------------
     // Ações de UI e Navegação da Extensão
     // ------------------------------------------------------------------------
-    if (action === 'OPEN_EXPANDED_VIEW') {
-      const expandedUrl = chrome.runtime.getURL('index.html?mode=expanded');
-      chrome.tabs.create({ url: expandedUrl });
-      return;
+    if (action === 'OPEN_FULL_DASHBOARD' || action === 'OPEN_EXPANDED_VIEW') {
+      const fullUrl = chrome.runtime.getURL('index.html?mode=expanded');
+      chrome.tabs.create({ url: fullUrl });
+      sendResponse({ success: true });
+      return true;
     }
 
     if (action === 'OPEN_SIDE_PANEL' && sender.tab?.id) {

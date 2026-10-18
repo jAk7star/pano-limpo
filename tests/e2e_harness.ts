@@ -667,6 +667,12 @@ export class MockChrome {
       set: async (items: Record<string, any>): Promise<void> => {
         Object.assign(this.storageLocal, items);
       },
+      remove: async (keys: string | string[]): Promise<void> => {
+        const keyList = Array.isArray(keys) ? keys : [keys];
+        for (const k of keyList) {
+          delete this.storageLocal[k];
+        }
+      },
       clear: async (): Promise<void> => {
         this.storageLocal = {};
       },
@@ -674,7 +680,8 @@ export class MockChrome {
   };
 
   notificationsCreated: Array<{ id: string; options: any }> = [];
-  notificationClickListeners: Array<(id: string) => void> = [];
+  notificationClickListeners: Array<(id: string) => void | Promise<void>> = [];
+  notificationClosedListeners: Array<(id: string, byUser: boolean) => void | Promise<void>> = [];
   tabsCreated: Array<{ url: string }> = [];
   notificationUrlMap = new Map<string, string>();
 
@@ -685,11 +692,19 @@ export class MockChrome {
       return id;
     },
     onClicked: {
-      addListener: (listener: (id: string) => void) => {
+      addListener: (listener: (id: string) => void | Promise<void>) => {
         this.notificationClickListeners.push(listener);
       },
-      removeListener: (listener: (id: string) => void) => {
+      removeListener: (listener: (id: string) => void | Promise<void>) => {
         this.notificationClickListeners = this.notificationClickListeners.filter((l) => l !== listener);
+      },
+    },
+    onClosed: {
+      addListener: (listener: (id: string, byUser: boolean) => void | Promise<void>) => {
+        this.notificationClosedListeners.push(listener);
+      },
+      removeListener: (listener: (id: string, byUser: boolean) => void | Promise<void>) => {
+        this.notificationClosedListeners = this.notificationClosedListeners.filter((l) => l !== listener);
       },
     },
   };
@@ -701,19 +716,29 @@ export class MockChrome {
     },
   };
 
-  simulateNotificationClick(id: string): void {
+  async simulateNotificationClick(id: string): Promise<void> {
     for (const listener of this.notificationClickListeners) {
-      listener(id);
+      await listener(id);
+    }
+  }
+
+  async simulateNotificationClose(id: string, byUser: boolean = true): Promise<void> {
+    for (const listener of this.notificationClosedListeners) {
+      await listener(id, byUser);
     }
   }
 
   reset(): void {
-    this.messageListeners = [];
     this.storageLocal = {};
     this.notificationsCreated = [];
-    this.notificationClickListeners = [];
     this.tabsCreated = [];
     this.notificationUrlMap.clear();
+  }
+
+  clearListeners(): void {
+    this.messageListeners = [];
+    this.notificationClickListeners = [];
+    this.notificationClosedListeners = [];
   }
 }
 

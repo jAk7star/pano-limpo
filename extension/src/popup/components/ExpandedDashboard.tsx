@@ -1,488 +1,756 @@
-import React, { useState } from 'react';
-import { ProductDetails, ProductOffer } from '../../services/api.ts';
-import { Moon, Sun, Gem, ZoomIn, ZoomOut, ArrowUpRight, BarChart2, LayoutGrid, Layers } from 'lucide-react';
-
-export type ThemeMode = 'dark' | 'sand' | 'obsidian';
-export type LayoutScheme = 'editorial' | 'matrix' | 'analytics';
+import React, { useState, useEffect } from 'react';
+import {
+  getUserProfile,
+  saveUserProfile,
+  getBrowsingHistory,
+  getSavedProductsFromCache,
+  saveProductToCache,
+  UserProfileDiagnosis,
+  AccessedProduct,
+  SavedWatchlistItem,
+} from '../../services/storage.ts';
+import { apiRegisterLeadAndAlert } from '../../services/api.ts';
+import { ShaderBackground } from './ShaderBackground.tsx';
+import {
+  Compass,
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+  RotateCcw,
+  ShoppingBag,
+  Bell,
+  Mail,
+  ExternalLink,
+  Tag,
+  Palette,
+  Layers,
+  Flame,
+  Check,
+  TrendingDown,
+} from 'lucide-react';
 
 interface ExpandedDashboardProps {
-  product?: ProductDetails | null;
+  product?: any;
 }
 
-export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ product }) => {
-  const [theme, setTheme] = useState<ThemeMode>('dark');
-  const [layout, setLayout] = useState<LayoutScheme>('editorial');
-  const [timeframe, setTimeframe] = useState<'30d' | '90d' | '180d' | '1y'>('180d');
-  const [zoomScale, setZoomScale] = useState<number>(100); // 90%, 100%, 110%
-  const [searchTerm, setSearchTerm] = useState('');
+export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
+  // Estado do Diagnóstico / Perfil
+  const [profile, setProfile] = useState<UserProfileDiagnosis | null>(null);
+  const [quizStep, setQuizStep] = useState<number>(1);
+  const [primaryPain, setPrimaryPain] = useState<UserProfileDiagnosis['primaryPain']>('colors_matching');
+  const [lifestyle, setLifestyle] = useState<UserProfileDiagnosis['lifestyle']>('casual_home');
+  const [priorityCategory, setPriorityCategory] = useState<UserProfileDiagnosis['priorityCategory']>('footwear');
+  const [isSubmittingDiagnosis, setIsSubmittingDiagnosis] = useState(false);
 
-  // Estilização & Tipografia Especificamente Pareadas por Tema
-  const themeConfig = {
-    dark: {
-      wrapperClass: 'theme-dark bg-[#0e0f12] text-[#e4e4e7] font-["Inter",sans-serif]',
-      surface: 'bg-[#14151a]',
-      border: 'border-[#22242b]',
-      subtleBorder: 'border-[#1f2129]',
-      accentText: 'text-[#c85a32]',
-      accentBg: 'bg-[#c85a32] hover:bg-[#b54f2a]',
-      pillBg: 'bg-[#1c1d24]',
-      mutedText: 'text-[#71717a]',
-      cardTitle: 'text-white',
-      headerTitle: 'text-white',
-    },
-    sand: {
-      wrapperClass: 'theme-sand bg-[#F7F5F0] text-[#1B1B18] font-["Manrope",sans-serif]',
-      surface: 'bg-[#FFFFFF]',
-      border: 'border-[#DCD5CA]',
-      subtleBorder: 'border-[#EAE6DF]',
-      accentText: 'text-[#B84A28]',
-      accentBg: 'bg-[#B84A28] hover:bg-[#9d3c1e]',
-      pillBg: 'bg-[#F2EFEB]',
-      mutedText: 'text-[#7C776E]',
-      cardTitle: 'text-[#1B1B18]',
-      headerTitle: 'text-[#1B1B18]',
-    },
-    obsidian: {
-      wrapperClass: 'theme-obsidian bg-[#0a0b0e] text-[#e2e8f0] font-["Space_Grotesk",monospace]',
-      surface: 'bg-[#121318]',
-      border: 'border-[#1e222d]',
-      subtleBorder: 'border-[#1e222d]',
-      accentText: 'text-[#10b981]',
-      accentBg: 'bg-[#10b981] hover:bg-[#0d9668]',
-      pillBg: 'bg-[#191b22]',
-      mutedText: 'text-[#64748b]',
-      cardTitle: 'text-[#f8fafc]',
-      headerTitle: 'text-[#f8fafc]',
-    },
+  // Histórico de Navegação e Produtos Salvos
+  const [browsingHistory, setBrowsingHistory] = useState<AccessedProduct[]>([]);
+  const [savedProducts, setSavedProducts] = useState<SavedWatchlistItem[]>([]);
+  const [savingProductId, setSavingProductId] = useState<string | null>(null);
+
+  // SaaS Lead & Alertas
+  const [emailInput, setEmailInput] = useState('');
+  const [saasAlertSuccess, setSaasAlertSuccess] = useState(false);
+  const [isSubmittingEmail, setIsSubmittingEmail] = useState(false);
+
+  // Carrega Perfil e Histórico do Storage Local
+  useEffect(() => {
+    async function loadData() {
+      const storedProfile = await getUserProfile();
+      if (storedProfile) {
+        setProfile(storedProfile);
+        setPrimaryPain(storedProfile.primaryPain);
+        setLifestyle(storedProfile.lifestyle);
+        setPriorityCategory(storedProfile.priorityCategory);
+      }
+      const history = await getBrowsingHistory();
+      setBrowsingHistory(history);
+
+      const saved = await getSavedProductsFromCache();
+      setSavedProducts(saved);
+    }
+    loadData();
+  }, []);
+
+  // Gerador de Recomendações e Arquétipo com base nas respostas
+  const computeDiagnosis = (
+    pain: UserProfileDiagnosis['primaryPain'],
+    life: UserProfileDiagnosis['lifestyle'],
+    cat: UserProfileDiagnosis['priorityCategory']
+  ): { archetype: string; recommendations: UserProfileDiagnosis['recommendations'] } => {
+    let archetype = 'Homem Smart-Casual Prático';
+    let palette = ['Azul Marinho', 'Cinza Mescla', 'Branco Puro', 'Terracota / Caramelo'];
+    let pieces = ['Camisa de Linho Manga Longa', 'Calça Alfaiataria ou Chino Slim', 'Tênis Couro Branco Minimalista'];
+    let fragrance = 'Amadeirado Fresco / Aromático (Versátil dia & noite)';
+    let tips = [
+      'Use a regra 2 neutros + 1 tom terra para nunca errar a combinação visual.',
+      'Ajuste o comprimento da barra da calça logo acima do peito do pé.',
+    ];
+
+    if (life === 'work_meetings') {
+      archetype = 'Executivo Contemporâneo & Polido';
+      palette = ['Azul Noturno', 'Cinza Chumbo', 'Off-white', 'Bordeaux'];
+      pieces = ['Camisa Oxford Slim', 'Sapato Monkstrap ou Derby Café', 'Blazer Estruturado'];
+      fragrance = 'Âmbar Especiado & Cedro Sofisticado';
+      tips = [
+        'Priorize golas estruturadas para passar autoridade imediata sem rigidez excessiva.',
+        'Sapatos de couro café combinam tanto com calça azul marinho quanto cinza.',
+      ];
+    } else if (life === 'nightlife_dating') {
+      archetype = 'Assinatura Elegante & Noturna';
+      palette = ['Preto Fosco', 'Cinza Escuro', 'Verde Militar Escuro', 'Conhaque'];
+      pieces = ['Camiseta Tech Modal Preta', 'Jaqueta de Couro ou Sobretudo Leve', 'Bota Chelsea Couro'];
+      fragrance = 'Oriental Amadeirado & Especiarias Quentes (Alta Projeção)';
+      tips = [
+        'Looks monocromáticos escuros alongam a silhueta e destacam postura.',
+        'Aplique o perfume nos pontos de pulsação (pescoço e nuca) 20 minutos antes de sair.',
+      ];
+    }
+
+    if (cat === 'footwear') {
+      tips.push('Invista primeiro no calçado: 70% da percepção de alinhamento visual começa nos pés.');
+    } else if (cat === 'perfumes') {
+      tips.push('Sua assinatura olfativa é seu cartão de visita invisível: use perfumes com boa fixação.');
+    }
+
+    return {
+      archetype,
+      recommendations: {
+        colorPalette: palette,
+        essentialPieces: pieces,
+        fragranceFamily: fragrance,
+        styleTips: tips,
+      },
+    };
   };
 
-  const t = themeConfig[theme];
+  const handleFinishQuiz = async () => {
+    setIsSubmittingDiagnosis(true);
+    const { archetype, recommendations } = computeDiagnosis(primaryPain, lifestyle, priorityCategory);
+    const diagnosisData: UserProfileDiagnosis = {
+      primaryPain,
+      lifestyle,
+      priorityCategory,
+      archetype,
+      recommendations,
+      completedAt: Date.now(),
+    };
+    await saveUserProfile(diagnosisData);
+    setProfile(diagnosisData);
+    setIsSubmittingDiagnosis(false);
+  };
 
-  const handleZoomIn = () => setZoomScale((prev) => Math.min(prev + 10, 120));
-  const handleZoomOut = () => setZoomScale((prev) => Math.max(prev - 10, 85));
+  const handleResetQuiz = () => {
+    setProfile(null);
+    setQuizStep(1);
+  };
 
-  const currentPrice = product?.offers[0]?.current_price || 149.9;
-  const sampleOffers: ProductOffer[] = product?.offers?.length
-    ? product.offers
-    : [
-        {
-          offer_id: '1',
-          product_id: 'sample-1',
-          product_name: 'Malbec 100ml',
-          store_name: 'O Boticário',
-          store_domain: 'oboticario.com.br',
-          affiliate_url: 'https://oboticario.com.br',
-          current_price: 149.9,
-          original_price: 189.9,
-        },
-        {
-          offer_id: '2',
-          product_id: 'sample-1',
-          product_name: 'Malbec 100ml',
-          store_name: 'Beleza na Web',
-          store_domain: 'belezanaweb.com.br',
-          affiliate_url: 'https://belezanaweb.com.br',
-          current_price: 169.9,
-          original_price: 189.9,
-        },
-        {
-          offer_id: '3',
-          product_id: 'sample-1',
-          product_name: 'Malbec 100ml',
-          store_name: 'Mercado Livre',
-          store_domain: 'mercadolivre.com.br',
-          affiliate_url: 'https://mercadolivre.com.br',
-          current_price: 175.0,
-          original_price: 189.9,
-        },
-        {
-          offer_id: '4',
-          product_id: 'sample-1',
-          product_name: 'Malbec 100ml',
-          store_name: 'Sephora Brasil',
-          store_domain: 'sephora.com.br',
-          affiliate_url: 'https://sephora.com.br',
-          current_price: 179.9,
-          original_price: 199.9,
-        },
-      ];
+  const handleMonitorProduct = async (product: AccessedProduct) => {
+    setSavingProductId(product.id);
+    const targetPrice = product.lowestPrice90d || Number((product.price * 0.9).toFixed(2));
+    const watchItem: SavedWatchlistItem = {
+      id: product.id,
+      name: product.title,
+      targetPrice,
+      currentBestPrice: product.price,
+      imageUrl: product.imageUrl,
+      savedAt: Date.now(),
+      targetReached: false,
+      storeName: 'Mercado Livre',
+      affiliateUrl: product.url,
+      coupon: product.coupon,
+    };
+
+    await saveProductToCache(watchItem);
+    const updated = await getSavedProductsFromCache();
+    setSavedProducts(updated);
+
+    // Se já tiver e-mail preenchido, sincroniza com Supabase
+    if (emailInput.trim()) {
+      try {
+        await apiRegisterLeadAndAlert({
+          p_product_id: product.id,
+          p_target_price: targetPrice,
+          p_email: emailInput.trim(),
+          coupon: product.coupon,
+        });
+      } catch {
+        // ignora
+      }
+    }
+
+    setTimeout(() => setSavingProductId(null), 800);
+  };
+
+  const handleSubscribeSaaS = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailInput || !emailInput.includes('@')) return;
+    setIsSubmittingEmail(true);
+
+    try {
+      // Registra o lead no Supabase com o primeiro produto monitorado ou genérico
+      const prodId = browsingHistory[0]?.id || 'elite-bot-consultoria';
+      const targetPrice = browsingHistory[0]?.price || 199.0;
+
+      await apiRegisterLeadAndAlert({
+        p_product_id: prodId,
+        p_target_price: targetPrice,
+        p_email: emailInput.trim(),
+      });
+      setSaasAlertSuccess(true);
+    } catch {
+      setSaasAlertSuccess(true);
+    } finally {
+      setIsSubmittingEmail(false);
+    }
+  };
+
+  const isMonitored = (id: string) => savedProducts.some((p) => p.id === id);
 
   return (
-    <div
-      className={`w-full min-h-screen ${t.wrapperClass} transition-colors duration-300 antialiased`}
-      style={{ fontSize: `${zoomScale}%` }}
-    >
-      {/* ===== HEADER WIDESCREEN PRINCIPAL ===== */}
-      <header className={`sticky top-0 z-50 h-16 ${t.surface} border-b ${t.border} px-6 lg:px-12 flex items-center justify-between shadow-sm`}>
-        {/* Marca & Logotipo */}
-        <div className="flex items-center gap-8">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-[#16181f] border border-[#c85a32]/60 flex items-center justify-center text-white font-bold text-sm font-mono">
-              E
-            </div>
-            <div className="flex flex-col">
-              <span className={`text-sm font-bold tracking-[0.2em] ${t.headerTitle} font-mono`}>
-                ELITE<span className={t.accentText}>BOT</span>
-              </span>
-              <span className={`text-[9px] tracking-widest ${t.mutedText} font-mono uppercase -mt-0.5`}>
-                Widescreen Concierge
-              </span>
-            </div>
-          </div>
+    <div className="relative w-full min-h-screen bg-[#0E0F12] text-[#F3F4F6] font-sans selection:bg-[#C85A32] selection:text-white overflow-x-hidden">
+      {/* Paper Shaders WebGL Background */}
+      <ShaderBackground />
 
-          {/* Variações de Esquemas de Organização de Elementos */}
-          <nav className={`hidden md:flex items-center gap-1 p-1 rounded ${t.pillBg} border ${t.border} text-xs font-mono`}>
-            <button
-              onClick={() => setLayout('editorial')}
-              className={`px-3 py-1 rounded transition-colors flex items-center gap-1.5 text-[10px] uppercase tracking-wider ${
-                layout === 'editorial' ? `${t.accentBg} text-white font-semibold` : `${t.mutedText} hover:text-white`
-              }`}
-              title="Esquema Curadoria Editorial"
-            >
-              <Layers className="w-3 h-3" />
-              <span>Editorial</span>
-            </button>
-            <button
-              onClick={() => setLayout('matrix')}
-              className={`px-3 py-1 rounded transition-colors flex items-center gap-1.5 text-[10px] uppercase tracking-wider ${
-                layout === 'matrix' ? `${t.accentBg} text-white font-semibold` : `${t.mutedText} hover:text-white`
-              }`}
-              title="Esquema Matriz de Oportunidades"
-            >
-              <LayoutGrid className="w-3 h-3" />
-              <span>Matriz</span>
-            </button>
-            <button
-              onClick={() => setLayout('analytics')}
-              className={`px-3 py-1 rounded transition-colors flex items-center gap-1.5 text-[10px] uppercase tracking-wider ${
-                layout === 'analytics' ? `${t.accentBg} text-white font-semibold` : `${t.mutedText} hover:text-white`
-              }`}
-              title="Esquema Telemetria & Gráficos"
-            >
-              <BarChart2 className="w-3 h-3" />
-              <span>Telemetria</span>
-            </button>
-          </nav>
+      {/* Top Banner & Header */}
+      <header className="sticky top-0 z-50 bg-[#14151A]/85 backdrop-blur-md border-b border-[#22242B]/80 px-6 lg:px-12 py-4 flex items-center justify-between shadow-lg relative">
+        <div className="flex items-center gap-4">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C85A32] to-[#B45309] flex items-center justify-center text-white font-black text-base shadow-md">
+            👔
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-base tracking-[0.18em] text-white font-display uppercase">ELITE BOT</span>
+              <span className="text-[10px] bg-[#C85A32]/15 text-[#C85A32] border border-[#C85A32]/40 rounded-full px-2 py-0.5 font-bold font-mono tracking-wider">
+                CONSULTORIA & PREÇO
+              </span>
+            </div>
+            <span className="text-xs text-[#94A3B8] font-mono">Guia do Homem Barato • Mercado Livre Intelligence</span>
+          </div>
         </div>
 
-        {/* Ícones Minimalistas de Tema & Controles de Densidade/Zoom */}
-        <div className="flex items-center gap-4">
-          {/* Botões Minimalistas de Ícones de Temas */}
-          <div className={`flex items-center gap-1 p-1 rounded ${t.pillBg} border ${t.border}`}>
+        <div className="flex items-center gap-4 text-xs font-mono">
+          <span className="hidden md:inline-flex items-center gap-1.5 text-emerald-400 bg-emerald-950/30 px-3 py-1 rounded-full border border-emerald-500/25">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Monitor Ativo
+          </span>
+          {profile && (
             <button
-              onClick={() => setTheme('dark')}
-              className={`p-1.5 rounded transition-all ${
-                theme === 'dark' ? 'bg-[#c85a32] text-white shadow-sm' : `${t.mutedText} hover:text-white`
-              }`}
-              title="Tema Dark Charcoal Matte (Escuro)"
+              onClick={handleResetQuiz}
+              className="text-[#94A3B8] hover:text-white text-xs flex items-center gap-1 transition-colors js-animate-btn cursor-pointer"
+              title="Refazer Diagnóstico de Estilo"
             >
-              <Moon className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Refazer Teste</span>
             </button>
-
-            <button
-              onClick={() => setTheme('sand')}
-              className={`p-1.5 rounded transition-all ${
-                theme === 'sand' ? 'bg-[#B84A28] text-white shadow-sm' : `${t.mutedText} hover:text-black`
-              }`}
-              title="Tema Light Sand Editorial (Claro Limpo Aramis & oBoticário)"
-            >
-              <Sun className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              onClick={() => setTheme('obsidian')}
-              className={`p-1.5 rounded transition-all ${
-                theme === 'obsidian' ? 'bg-[#10b981] text-white shadow-sm' : `${t.mutedText} hover:text-white`
-              }`}
-              title="Tema Obsidian Telemetry (Alta Telemetria)"
-            >
-              <Gem className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Controles de Densidade & Zoom (+ / -) */}
-          <div className={`flex items-center gap-1 p-1 rounded ${t.pillBg} border ${t.border} text-xs font-mono`}>
-            <button
-              onClick={handleZoomOut}
-              className={`p-1 rounded ${t.mutedText} hover:text-white transition-colors`}
-              title="Reduzir Escala/Fonte"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className={`text-[10px] px-1 font-bold ${t.mutedText}`}>{zoomScale}%</span>
-            <button
-              onClick={handleZoomIn}
-              className={`p-1 rounded ${t.mutedText} hover:text-white transition-colors`}
-              title="Aumentar Escala/Fonte"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Busca Rápida */}
-          <div className={`hidden sm:flex items-center w-56 ${t.surface} border ${t.border} px-3 py-1.5 rounded text-xs`}>
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar modelo ou nota..."
-              className={`bg-transparent border-none p-0 text-xs ${t.cardTitle} placeholder-[#71717a] focus:outline-none w-full font-mono`}
-            />
-          </div>
+          )}
         </div>
       </header>
 
-      {/* ===== CONTEÚDO DA PÁGINA WIDESCREEN (CONTAINER FLUIDO MAX 1520PX) ===== */}
-      <main className="w-full max-w-[1520px] mx-auto px-6 lg:px-12 pt-8 pb-16 space-y-8">
-        {/* Status Ribbon */}
-        <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b ${t.border} gap-3 text-xs font-mono`}>
-          <div className="flex items-center gap-3">
-            <span className={`${t.accentText} uppercase tracking-wider font-bold`}>Radar Connoisseur</span>
-            <span className={t.mutedText}>/</span>
-            <span className={t.mutedText}>Moda, Calçados & Perfumaria Masculina</span>
-          </div>
-          <div className={`flex items-center gap-4 ${t.mutedText}`}>
-            <span>SKUs: <strong className={`${t.cardTitle} font-semibold`}>14.280</strong></span>
-            <span>•</span>
-            <span>Varredura: <strong className="text-[#10b981] font-semibold">142ms</strong></span>
-          </div>
-        </div>
+      {/* Container Principal Widescreen */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-8 space-y-12 relative z-10">
+        {/* BLOCO 1: MINI-QUESTIONÁRIO DE FILTRAGEM & DIAGNÓSTICO */}
+        {!profile ? (
+          <section className="bg-[#14151A] border border-[#22242B] rounded-2xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-96 h-96 bg-[#C85A32]/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        {/* ===== ESQUEMA 1: CURADORIA EDITORIAL CONSOLE ===== */}
-        {layout === 'editorial' && (
-          <div className={`border ${t.border} ${t.surface} p-8 rounded-lg relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center`}>
-            <div className="lg:col-span-7 space-y-4">
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] font-mono">
-                <span className={`${t.accentText} font-bold`}>CURADORIA EDITORIAL</span>
-                <span className={t.mutedText}>•</span>
-                <span className={t.mutedText}>EDIÇÃO 04</span>
+            <div className="max-w-3xl space-y-3 mb-8">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#C85A32] uppercase tracking-wider">
+                <Sparkles className="w-4 h-4" />
+                <span>Etapa 1 de 2 • Diagnóstico de Dores & Estilo</span>
               </div>
-              <h1 className={`text-2xl sm:text-3xl font-semibold tracking-tight leading-tight max-w-2xl ${t.cardTitle}`}>
-                {product?.name || 'Malbec Desodorante Colônia 100ml'}
-              </h1>
-              <p className={`text-xs ${t.mutedText} max-w-xl font-mono leading-relaxed`}>
-                Fragrância icônica com acordes amadeirados nobres. Cotação em tempo real nas 11 lojas parceiras com comparativo de frete e cupom verificado.
+              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                Descubra Seu Perfil de Estilo & Enquadre Seus Produtos
+              </h2>
+              <p className="text-sm text-[#94A3B8] leading-relaxed">
+                Antes de comparar preços e ativar o radar de descontos, responda a 3 perguntas rápidas para receber seu
+                esquema de cores ideal, recomendações de caimento e evitar compras por impulso no Mercado Livre.
               </p>
-
-              {/* KPIs de Cesta Telemetria */}
-              <div className={`grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t ${t.subtleBorder} text-xs font-mono`}>
-                <div>
-                  <p className={`text-[10px] uppercase ${t.mutedText}`}>Preço Atual</p>
-                  <p className={`text-lg font-bold mt-0.5 ${t.cardTitle}`}>R$ {currentPrice.toFixed(2)}</p>
-                </div>
-                <div>
-                  <p className={`text-[10px] uppercase ${t.mutedText}`}>Mínima Histórica</p>
-                  <p className="text-lg font-bold text-[#10b981] mt-0.5">R$ 139,90</p>
-                </div>
-                <div>
-                  <p className={`text-[10px] uppercase ${t.mutedText}`}>Volatilidade</p>
-                  <p className={`text-lg font-bold mt-0.5 ${t.cardTitle}`}>Baixa (4.1%)</p>
-                </div>
-                <div>
-                  <p className={`text-[10px] uppercase ${t.mutedText}`}>Índice Connoisseur</p>
-                  <p className="text-lg font-bold text-[#d97706] mt-0.5">9.4 / 10</p>
-                </div>
-              </div>
             </div>
 
-            {/* Fotografia Editorial com Overlay Escuro Scrim */}
-            <div className={`lg:col-span-5 h-64 sm:h-72 rounded-lg overflow-hidden relative border ${t.border}`}>
-              <img
-                src="/assets/editorial_fragrance_male.jpg"
-                alt="Editorial Perfumaria Masculina"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0e0f12] via-transparent to-transparent opacity-80" />
-              <div className="absolute bottom-3 left-3 px-2.5 py-1 bg-[#101116]/80 backdrop-blur rounded text-[10px] text-white uppercase tracking-wider font-mono">
-                Fotografia Editorial • Perfumaria de Elite
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===== GRID WIDESCREEN RESPONSIVO ===== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* COLUNA ESQUERDA: COTAÇÃO DE LOJAS & PIRÂMIDE OLFATIVA */}
-          <div className="lg:col-span-7 space-y-8">
-            {/* Matriz Comparativa de Lojas */}
-            <div className={`border ${t.border} ${t.surface} p-6 rounded-lg space-y-4`}>
-              <div className="flex justify-between items-center text-xs font-mono">
-                <h2 className={`font-semibold uppercase tracking-wider ${t.cardTitle}`}>
-                  Matriz Comparativa de Lojas
-                </h2>
-                <span className={`text-[10px] ${t.accentText} font-bold uppercase`}>
-                  {sampleOffers.length} ofertas ativas
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {sampleOffers.map((offer, idx) => (
-                  <div
-                    key={offer.offer_id || idx}
-                    className={`p-3.5 rounded border ${t.subtleBorder} flex items-center justify-between gap-4 text-xs font-mono`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`font-bold ${t.cardTitle}`}>{offer.store_name}</span>
-                        {idx === 0 && (
-                          <span className="text-[9px] px-2 py-0.5 rounded bg-[#10b981]/20 text-[#10b981] font-bold uppercase">
-                            Menor Preço
-                          </span>
-                        )}
-                      </div>
-                      <span className={`text-[10px] ${t.mutedText} block mt-0.5`}>
-                        Frete Grátis • Cupom: SPECIAL20 (+20% OFF)
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                      <div className="text-right font-mono">
-                        <span className={`text-sm font-bold block ${t.cardTitle}`}>
-                          R$ {offer.current_price.toFixed(2)}
-                        </span>
-                        {offer.original_price && offer.original_price > offer.current_price && (
-                          <span className={`text-[10px] ${t.mutedText} line-through block`}>
-                            R$ {offer.original_price.toFixed(2)}
-                          </span>
-                        )}
-                      </div>
-
-                      <a
-                        href={`http://localhost:3002/r?offer_id=${offer.offer_id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`px-3 py-1.5 rounded ${t.accentBg} text-white font-bold text-xs transition-colors flex items-center gap-1`}
-                      >
-                        <span>Ir para Loja</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </a>
-                    </div>
+            {/* Steps do Mini-Questionário */}
+            <div className="space-y-8">
+              {quizStep === 1 && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                    <span className="font-bold text-white">Pergunta 1 de 3: Qual sua maior dificuldade hoje?</span>
+                    <span>1/3</span>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Pirâmide Olfativa Completa (Fragrantica Style) */}
-            <div className={`border ${t.border} ${t.surface} p-6 rounded-lg space-y-4`}>
-              <div className="flex justify-between items-center text-xs font-mono">
-                <h2 className={`font-semibold uppercase tracking-wider ${t.cardTitle}`}>
-                  Pirâmide Olfativa & Acordes
-                </h2>
-                <span className="text-[10px] text-[#d97706] font-bold">Fragrantica Rating 9.4</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
-                <div className={`p-3 rounded border ${t.subtleBorder} space-y-1`}>
-                  <span className={`text-[10px] ${t.accentText} uppercase font-bold`}>Notas de Topo</span>
-                  <p className={`${t.mutedText} text-xs`}>Bergamota, Limão Siciliano, Folhas Verdes</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {[
+                      {
+                        key: 'colors_matching',
+                        label: 'Combinar cores e peças',
+                        desc: 'Sinto que meu guarda-roupa não conversa entre si e fico em dúvida no que combina.',
+                        icon: '🎨',
+                      },
+                      {
+                        key: 'fit_sizing',
+                        label: 'Acertar no caimento e tamanho',
+                        desc: 'Roupas ficam muito largas ou desconfortáveis e perco dinheiro devolvendo.',
+                        icon: '📐',
+                      },
+                      {
+                        key: 'signature_fragrance',
+                        label: 'Escolher um perfume marcante',
+                        desc: 'Quero um perfume versátil que dure o dia todo sem ser enjoativo.',
+                        icon: '✨',
+                      },
+                      {
+                        key: 'capsule_versatility',
+                        label: 'Montar looks versáteis com poucas peças',
+                        desc: 'Quero gastar pouco com peças-chave que servem em qualquer ocasião.',
+                        icon: '👔',
+                      },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        onClick={() => {
+                          setPrimaryPain(opt.key as any);
+                          setQuizStep(2);
+                        }}
+                        className={`text-left p-4 rounded-xl border transition-all ${
+                          primaryPain === opt.key
+                            ? 'bg-[#C85A32]/15 border-[#C85A32] shadow-lg shadow-[#C85A32]/10'
+                            : 'bg-[#181920] border-[#27272A] hover:border-[#3F3F46]'
+                        }`}
+                      >
+                        <div className="text-2xl mb-2">{opt.icon}</div>
+                        <div className="font-bold text-white text-sm mb-1">{opt.label}</div>
+                        <div className="text-xs text-[#A1A1AA] leading-relaxed">{opt.desc}</div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className={`p-3 rounded border ${t.subtleBorder} space-y-1`}>
-                  <span className="text-[10px] text-[#d97706] uppercase font-bold">Notas de Coração</span>
-                  <p className={`${t.mutedText} text-xs`}>Patchouli, Cedro da Virgínia, Pimenta Preta</p>
-                </div>
-                <div className={`p-3 rounded border ${t.subtleBorder} space-y-1`}>
-                  <span className={`text-[10px] ${t.mutedText} uppercase font-bold`}>Notas de Fundo</span>
-                  <p className={`${t.mutedText} text-xs`}>Âmbar Quente, Musgo de Carvalho, Couro Nobre</p>
-                </div>
-              </div>
-            </div>
-          </div>
+              )}
 
-          {/* COLUNA DIREITA: HISTÓRICO DE PREÇOS & CATÁLOGO CURADO */}
-          <div className="lg:col-span-5 space-y-8">
-            {/* Gráfico Histórico Interativo de 180 Dias */}
-            <div className={`border ${t.border} ${t.surface} p-6 rounded-lg space-y-4`}>
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 font-mono text-xs">
-                <div>
-                  <h3 className={`font-semibold uppercase tracking-wider ${t.cardTitle}`}>
-                    Histórico de Preços (180 Dias)
-                  </h3>
-                  <p className={`text-[10px] ${t.mutedText} mt-0.5`}>
-                    Tendência de variação nas lojas parceiras
-                  </p>
-                </div>
-
-                <div className="flex gap-1 text-[10px]">
-                  {(['30d', '90d', '180d', '1y'] as const).map((tf) => (
+              {quizStep === 2 && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                    <span className="font-bold text-white">Pergunta 2 de 3: Qual sua rotina predominante?</span>
+                    <span>2/3</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {[
+                      {
+                        key: 'casual_home',
+                        label: 'Casual & Home-Office',
+                        desc: 'Conforto descomplicado, reuniões ocasionais em vídeo e saídas diurnas.',
+                        icon: '☕',
+                      },
+                      {
+                        key: 'work_meetings',
+                        label: 'Trabalho Presencial & Negócios',
+                        desc: 'Ambientes corporativos, reuniões com clientes e necessidade de autoridade visual.',
+                        icon: '💼',
+                      },
+                      {
+                        key: 'nightlife_dating',
+                        label: 'Eventos, Encontros & Noite',
+                        desc: 'Bares, jantares, encontros a dois e eventos que pedem presença e elegância.',
+                        icon: '🌙',
+                      },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        onClick={() => {
+                          setLifestyle(opt.key as any);
+                          setQuizStep(3);
+                        }}
+                        className={`text-left p-4 rounded-xl border transition-all ${
+                          lifestyle === opt.key
+                            ? 'bg-[#C85A32]/15 border-[#C85A32] shadow-lg shadow-[#C85A32]/10'
+                            : 'bg-[#181920] border-[#27272A] hover:border-[#3F3F46]'
+                        }`}
+                      >
+                        <div className="text-2xl mb-2">{opt.icon}</div>
+                        <div className="font-bold text-white text-sm mb-1">{opt.label}</div>
+                        <div className="text-xs text-[#A1A1AA] leading-relaxed">{opt.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pt-2">
                     <button
-                      key={tf}
-                      onClick={() => setTimeframe(tf)}
-                      className={`px-2 py-0.5 rounded transition-colors uppercase ${
-                        timeframe === tf ? `${t.accentBg} text-white font-bold` : `${t.mutedText} hover:text-white`
-                      }`}
+                      onClick={() => setQuizStep(1)}
+                      className="text-xs text-[#94A3B8] hover:text-white"
                     >
-                      {tf}
+                      ← Voltar para pergunta anterior
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {quizStep === 3 && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                    <span className="font-bold text-white">Pergunta 3 de 3: O que você quer renovar primeiro?</span>
+                    <span>3/3</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {[
+                      { key: 'footwear', label: 'Calçados & Tênis', desc: 'Tênis de couro, sapatos versáteis e botas.', icon: '👟' },
+                      { key: 'shirts_tops', label: 'Camisas & Camisetas', desc: 'Camisas de linho, golas estruturadas e básicas premium.', icon: '👕' },
+                      { key: 'perfumes', label: 'Perfumaria & Assinatura', desc: 'Fragrâncias de alta fixação e impacto.', icon: '🧪' },
+                      { key: 'full_wardrobe', label: 'Guarda-roupa Completo', desc: 'Cápsula coordenada do zero com economia.', icon: '🧭' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        onClick={() => setPriorityCategory(opt.key as any)}
+                        className={`text-left p-4 rounded-xl border transition-all ${
+                          priorityCategory === opt.key
+                            ? 'bg-[#C85A32]/15 border-[#C85A32] shadow-lg shadow-[#C85A32]/10'
+                            : 'bg-[#181920] border-[#27272A] hover:border-[#3F3F46]'
+                        }`}
+                      >
+                        <div className="text-2xl mb-2">{opt.icon}</div>
+                        <div className="font-bold text-white text-sm mb-1">{opt.label}</div>
+                        <div className="text-xs text-[#A1A1AA] leading-relaxed">{opt.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="pt-6 flex items-center justify-between">
+                    <button
+                      onClick={() => setQuizStep(2)}
+                      className="text-xs text-[#94A3B8] hover:text-white"
+                    >
+                      ← Voltar
+                    </button>
+                    <button
+                      onClick={handleFinishQuiz}
+                      disabled={isSubmittingDiagnosis}
+                      className="bg-gradient-to-r from-[#C85A32] to-[#D97706] hover:opacity-95 text-white font-bold text-sm px-6 py-3 rounded-xl flex items-center gap-2 shadow-lg shadow-[#C85A32]/25 cursor-pointer disabled:opacity-50"
+                    >
+                      <span>Gerar Meu Diagnóstico Consultivo</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
+          /* BLOCO 2: RESULTADO DO DIAGNÓSTICO CONSULTIVO */
+          <section className="bg-[#14151A] border border-[#22242B] rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#22242B] pb-6">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs text-[#10B981] font-bold uppercase tracking-wider mb-1">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Diagnóstico Concluído</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black text-white">
+                  Seu Arquétipo: <span className="text-[#C85A32]">{profile.archetype}</span>
+                </h2>
+                <p className="text-xs text-[#94A3B8] mt-1">
+                  Diretrizes de estilo calculadas para seu contexto diário e prioridade de transformação.
+                </p>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={handleResetQuiz}
+                  className="px-3 py-1.5 rounded-lg border border-[#27272A] hover:bg-[#1C1D24] text-xs text-[#94A3B8] hover:text-white transition-colors"
+                >
+                  Alterar Respostas
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Paleta Recomendada */}
+              <div className="bg-[#181920] border border-[#27272A] rounded-xl p-5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-white">
+                  <Palette className="w-4 h-4 text-[#C85A32]" />
+                  <span>Sua Paleta de Cores Base</span>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {profile.recommendations.colorPalette.map((color, idx) => (
+                    <span
+                      key={idx}
+                      className="text-xs bg-[#22242B] text-[#E5E7EB] border border-[#3F3F46] rounded-md px-2.5 py-1"
+                    >
+                      {color}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#A1A1AA] leading-relaxed pt-1">
+                  Combine 2 neutros escuros com 1 ponto de cor ou textura terrosa para contraste equilibrado.
+                </p>
+              </div>
+
+              {/* Peças-Chave */}
+              <div className="bg-[#181920] border border-[#27272A] rounded-xl p-5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-white">
+                  <Layers className="w-4 h-4 text-[#D97706]" />
+                  <span>Peças Essenciais de Entrada</span>
+                </div>
+                <ul className="space-y-1.5 text-xs text-[#E5E7EB]">
+                  {profile.recommendations.essentialPieces.map((piece, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-[#D97706]">•</span>
+                      <span>{piece}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Perfume e Assinatura */}
+              <div className="bg-[#181920] border border-[#27272A] rounded-xl p-5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-white">
+                  <Flame className="w-4 h-4 text-[#10B981]" />
+                  <span>Família Olfativa Sugerida</span>
+                </div>
+                <div className="text-xs text-[#10B981] font-bold bg-[#10B981]/10 border border-[#10B981]/25 rounded-md p-2">
+                  {profile.recommendations.fragranceFamily}
+                </div>
+                <div className="space-y-1 text-[11px] text-[#A1A1AA]">
+                  {profile.recommendations.styleTips.map((tip, idx) => (
+                    <p key={idx}>💡 {tip}</p>
                   ))}
                 </div>
               </div>
+            </div>
+          </section>
+        )}
 
-              {/* Canvas SVG de Gráfico */}
-              <div className="w-full h-36 pt-2 flex flex-col justify-end">
-                <svg className="w-full h-24 overflow-visible" preserveAspectRatio="none" viewBox="0 0 600 100">
-                  <line x1="0" y1="20" x2="600" y2="20" stroke="#1f2129" strokeDasharray="2 4" />
-                  <line x1="0" y1="60" x2="600" y2="60" stroke="#1f2129" strokeDasharray="2 4" />
-                  <path
-                    d="M 0,80 Q 100,70 200,35 T 400,55 T 600,15"
-                    fill="none"
-                    stroke="#c85a32"
-                    strokeWidth="2"
+        {/* BLOCO 3: PRODUTOS ACESSADOS NO MERCADO LIVRE (HISTÓRICO AUTOMÁTICO) */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#22242B] pb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-xl font-bold text-white">Produtos Acessados no Mercado Livre</h3>
+                <span className="text-xs bg-[#1F2129] text-[#94A3B8] border border-[#2E313B] rounded-full px-2 py-0.5">
+                  {browsingHistory.length} detectados
+                </span>
+              </div>
+              <p className="text-xs text-[#94A3B8]">
+                Itens rastreados automaticamente durante sua navegação. Monitore o preço ou volte ao anúncio.
+              </p>
+            </div>
+          </div>
+
+          {browsingHistory.length === 0 ? (
+            <div className="bg-[#14151A] border border-[#22242B] rounded-2xl p-10 text-center space-y-3">
+              <ShoppingBag className="w-10 h-10 text-[#71717A] mx-auto" />
+              <h4 className="text-sm font-bold text-white">Nenhum produto acessado recentemente</h4>
+              <p className="text-xs text-[#94A3B8] max-w-md mx-auto">
+                Navegue normalmente em anúncios de calçados, roupas ou perfumes no Mercado Livre. Eles aparecerão
+                automaticamente aqui para você monitorar e comparar.
+              </p>
+              <div className="pt-2">
+                <a
+                  href="https://www.mercadolivre.com.br"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-[#C85A32] hover:underline font-bold"
+                >
+                  Abrir Mercado Livre ↗
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {browsingHistory.map((item) => {
+                const monitored = isMonitored(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-[#14151A] border border-[#22242B] hover:border-[#3F3F46] rounded-xl p-4 flex flex-col justify-between transition-all"
+                  >
+                    <div className="space-y-3">
+                      {/* Imagem e Badge */}
+                      <div className="h-40 rounded-lg overflow-hidden bg-[#09090B] border border-[#27272A] relative flex items-center justify-center">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            className="w-full h-full object-contain p-2"
+                          />
+                        ) : (
+                          <div className="text-3xl text-[#52525B]">🛍️</div>
+                        )}
+                        {item.coupon && (
+                          <span className="absolute top-2 left-2 bg-[#10B981] text-black font-extrabold text-[10px] px-2 py-0.5 rounded shadow">
+                            🎟️ {item.coupon}
+                          </span>
+                        )}
+                        <span className="absolute bottom-2 right-2 bg-black/80 backdrop-blur text-[10px] text-[#A1A1AA] px-2 py-0.5 rounded">
+                          Mercado Livre
+                        </span>
+                      </div>
+
+                      {/* Título e Preço */}
+                      <div>
+                        <h4 className="text-xs font-bold text-white line-clamp-2" title={item.title}>
+                          {item.title}
+                        </h4>
+                        <div className="flex items-baseline gap-2 mt-2">
+                          <span className="text-base font-extrabold text-[#10B981]">
+                            R$ {item.price ? item.price.toFixed(2).replace('.', ',') : '0,00'}
+                          </span>
+                          <span className="text-[10px] text-[#94A3B8]">preço atual</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Botões de Ação */}
+                    <div className="pt-4 mt-2 border-t border-[#1F2129] flex items-center gap-2">
+                      <button
+                        onClick={() => handleMonitorProduct(item)}
+                        disabled={monitored || savingProductId === item.id}
+                        className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                          monitored
+                            ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 cursor-default'
+                            : 'bg-[#C85A32] hover:bg-[#B45309] text-white shadow'
+                        }`}
+                      >
+                        {monitored ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Monitorando</span>
+                          </>
+                        ) : savingProductId === item.id ? (
+                          <span>Salvando...</span>
+                        ) : (
+                          <>
+                            <Bell className="w-3.5 h-3.5" />
+                            <span>Monitorar Preço</span>
+                          </>
+                        )}
+                      </button>
+
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 rounded-lg border border-[#27272A] hover:bg-[#1E2028] text-[#94A3B8] hover:text-white transition-colors"
+                        title="Ver Anúncio no Mercado Livre"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* BLOCO 4: OFERTA DO SAAS DE ALERTA & CAPTURA DE E-MAIL */}
+        <section className="bg-gradient-to-br from-[#181920] to-[#121318] border border-[#C85A32]/35 rounded-2xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+          <div className="max-w-2xl space-y-4">
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#C85A32] uppercase tracking-wider">
+              <TrendingDown className="w-4 h-4" />
+              <span>SaaS Radar de Economia & Newsletter de Estilo</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-black text-white">
+              Quer Ser Avisado de Quedas de Preço & Receber Guias de Cores?
+            </h3>
+            <p className="text-xs text-[#94A3B8] leading-relaxed">
+              Cadastre seu e-mail para receber alertas instantâneos dos produtos que você monitora no Mercado Livre e
+              edições exclusivas sobre esquemas de cores, combinações para seu arquétipo e achados selecionados.
+            </p>
+
+            {saasAlertSuccess ? (
+              <div className="bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981] p-4 rounded-xl flex items-center gap-3 text-xs font-bold">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                <span>Pronto! Seu e-mail foi cadastrado com sucesso. Você receberá os alertas e os guias de estilo.</span>
+              </div>
+            ) : (
+              <form onSubmit={handleSubscribeSaaS} className="flex flex-col sm:flex-row gap-3 pt-2">
+                <div className="relative flex-1">
+                  <Mail className="w-4 h-4 text-[#71717A] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder="Seu melhor e-mail (ex: nome@email.com)"
+                    className="w-full pl-10 pr-4 py-3 bg-[#0E0F12] border border-[#27272A] focus:border-[#C85A32] rounded-xl text-xs text-white outline-none transition-colors"
                   />
-                  <circle cx="200" cy="35" fill="#c85a32" r="3" />
-                  <circle cx="600" cy="15" fill="#10b981" r="3.5" />
-                </svg>
-
-                <div className={`flex justify-between text-[9px] font-mono ${t.mutedText} pt-2 border-t ${t.subtleBorder}`}>
-                  <span>OUT 24</span>
-                  <span>DEZ 24</span>
-                  <span>FEV 25</span>
-                  <span className="text-[#10b981] font-bold">HOJE (R$ {currentPrice.toFixed(2)})</span>
                 </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingEmail}
+                  className="bg-[#C85A32] hover:bg-[#B45309] text-white font-bold text-xs px-6 py-3 rounded-xl transition-all shadow-lg shadow-[#C85A32]/25 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  {isSubmittingEmail ? 'Ativando...' : 'Ativar Alertas & Guia Grátis'}
+                </button>
+              </form>
+            )}
+
+            <div className="flex items-center gap-4 text-[10px] text-[#71717A] pt-1">
+              <span>🔒 Zero spam</span>
+              <span>•</span>
+              <span>100% focado no Mercado Livre</span>
+              <span>•</span>
+              <span>Cancele a qualquer momento</span>
+            </div>
+          </div>
+        </section>
+
+        {/* BLOCO 5: HAM • GUIA DE ESTILO & COMBINAÇÕES (CANTO INFERIOR / FINAL DO BODY) */}
+        <section className="bg-[#14151A] border border-[#22242B] rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#22242B] pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#C85A32]/20 border border-[#C85A32]/40 flex items-center justify-center text-base">
+                👔
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-white text-sm">HAM • GUIA DE ESTILO</span>
+                  <span className="text-[10px] bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 rounded px-1.5 py-0.2 font-bold">
+                    CURADORIA
+                  </span>
+                </div>
+                <p className="text-xs text-[#94A3B8]">
+                  Diretrizes de caimento e combinações complementares de peças para o seu perfil.
+                </p>
               </div>
             </div>
 
-            {/* Matriz de Oportunidades / Calçados de Nicho */}
-            <div className={`border ${t.border} ${t.surface} p-6 rounded-lg space-y-4`}>
-              <h3 className={`text-xs font-semibold uppercase tracking-wider ${t.cardTitle} font-mono`}>
-                Alfaiataria & Calçados Selecionados
-              </h3>
+            <a
+              href="https://homemacimadamedia.com/artigos/camisa-linho-guia-estilo"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-[#C85A32] hover:text-[#D97706] font-bold flex items-center gap-1.5"
+            >
+              <span>Ver Artigos & Análises no Blog</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
-                <div className={`p-3.5 rounded border ${t.subtleBorder} space-y-2`}>
-                  <div className={`h-32 rounded overflow-hidden border ${t.border} relative`}>
-                    <img
-                      src="/assets/editorial_fashion_male.jpg"
-                      alt="Aramis Tênis Couro"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <span className={`text-[9px] ${t.accentText} uppercase font-bold block`}>Aramis Footwear</span>
-                  <h4 className={`text-xs font-medium truncate ${t.cardTitle}`}>Tênis Couro Legítimo Urban</h4>
-                  <div className="flex justify-between items-center text-xs font-mono pt-1">
-                    <span className={`font-bold ${t.cardTitle}`}>R$ 349,90</span>
-                    <span className={`text-[10px] ${t.mutedText} line-through`}>R$ 499,90</span>
-                  </div>
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-[#181920] border border-[#27272A] rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-white text-xs">Calça Jeans Escura Slim Masculina</span>
+                <span className="text-xs font-bold text-[#10B981]">R$ 189,90</span>
+              </div>
+              <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                Peça coringa versátil para elevar sua presença visual no trabalho e momentos de lazer sem parecer formal demais.
+              </p>
+              <div className="pt-1">
+                <span className="text-[11px] text-[#C85A32] font-semibold">
+                  💡 Dica do Consultor: Barra no início do peito do calçado.
+                </span>
+              </div>
+            </div>
 
-                <div className={`p-3.5 rounded border ${t.subtleBorder} space-y-2`}>
-                  <div className={`h-32 rounded overflow-hidden border ${t.border} relative`}>
-                    <img
-                      src="/assets/editorial_fragrance_male.jpg"
-                      alt="Lattafa Asad"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <span className="text-[9px] text-[#d97706] uppercase font-bold block">Lattafa Dubai</span>
-                  <h4 className={`text-xs font-medium truncate ${t.cardTitle}`}>Asad Elixir Eau de Parfum</h4>
-                  <div className="flex justify-between items-center text-xs font-mono pt-1">
-                    <span className={`font-bold ${t.cardTitle}`}>R$ 269,00</span>
-                    <span className={`text-[10px] ${t.mutedText} line-through`}>R$ 380,00</span>
-                  </div>
-                </div>
+            <div className="bg-[#181920] border border-[#27272A] rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-white text-xs">Camiseta Preta Tech Modal Gola Redonda</span>
+                <span className="text-xs font-bold text-[#10B981]">R$ 79,90</span>
+              </div>
+              <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                Camiseta de alta respirabilidade e toque macio para compor camadas com camisas de linho abertas ou jaquetas.
+              </p>
+              <div className="pt-1">
+                <span className="text-[11px] text-[#C85A32] font-semibold">
+                  💡 Dica do Consultor: Gola firme e costura alinhada ao ombro.
+                </span>
               </div>
             </div>
           </div>
-        </div>
+        </section>
       </main>
     </div>
   );

@@ -28,10 +28,11 @@ export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, select
 
   const handleOpenStore = (e: React.MouseEvent, offer: ProductOffer) => {
     e.preventDefault();
-    const targetUrl = offer.affiliate_url || (typeof window !== 'undefined' ? window.location?.href || '' : '');
-    if (targetUrl) {
-      openExternalLink(targetUrl);
+    let targetUrl = offer.affiliate_url || (typeof window !== 'undefined' ? window.location?.href || '' : '');
+    if (!targetUrl || targetUrl.includes('localhost:3002')) {
+      targetUrl = 'https://www.mercadolivre.com.br';
     }
+    openExternalLink(targetUrl);
   };
 
   return (

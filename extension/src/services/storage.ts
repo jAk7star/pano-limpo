@@ -27,6 +27,7 @@ export interface SavedWatchlistItem {
   affiliateUrl?: string;
   coupon?: string;
   whatsapp?: string;
+  email?: string;
 }
 
 export async function setDetectedProduct(data: ActiveProductContext): Promise<void> {
@@ -130,5 +131,87 @@ export async function getActiveDiscoveredProduct(): Promise<any | null> {
   }
   const raw = localStorage.getItem('activeDiscoveredProduct');
   return raw ? JSON.parse(raw) : null;
+}
+
+/**
+ * Diagnóstico de Perfil do Cliente & Filtragem Consultiva
+ */
+export interface UserProfileDiagnosis {
+  primaryPain: 'colors_matching' | 'fit_sizing' | 'signature_fragrance' | 'capsule_versatility';
+  lifestyle: 'casual_home' | 'work_meetings' | 'nightlife_dating';
+  priorityCategory: 'footwear' | 'shirts_tops' | 'perfumes' | 'full_wardrobe';
+  archetype: string;
+  recommendations: {
+    colorPalette: string[];
+    essentialPieces: string[];
+    fragranceFamily: string;
+    styleTips: string[];
+  };
+  completedAt: number;
+}
+
+export async function getUserProfile(): Promise<UserProfileDiagnosis | null> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    const res = await chrome.storage.local.get('userProfileDiagnosis');
+    return (res.userProfileDiagnosis as UserProfileDiagnosis) || null;
+  }
+  const raw = localStorage.getItem('userProfileDiagnosis');
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function saveUserProfile(profile: UserProfileDiagnosis): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.set({ userProfileDiagnosis: profile });
+  } else {
+    localStorage.setItem('userProfileDiagnosis', JSON.stringify(profile));
+  }
+}
+
+/**
+ * Histórico Local de Produtos Acessados no Mercado Livre
+ */
+export interface AccessedProduct {
+  id: string;
+  title: string;
+  price: number;
+  lowestPrice90d?: number;
+  url: string;
+  imageUrl?: string;
+  coupon?: string;
+  marketplace?: string;
+  accessedAt: number;
+}
+
+export async function getBrowsingHistory(): Promise<AccessedProduct[]> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    const res = await chrome.storage.local.get('browsingHistory');
+    return (res.browsingHistory as AccessedProduct[]) || [];
+  }
+  const raw = localStorage.getItem('browsingHistory');
+  return raw ? JSON.parse(raw) : [];
+}
+
+export async function appendToBrowsingHistory(item: AccessedProduct): Promise<void> {
+  const current = await getBrowsingHistory();
+  // Remove duplicata prévia pelo id ou url
+  const filtered = current.filter((p) => p.id !== item.id && p.url !== item.url);
+  // Adiciona no topo
+  filtered.unshift(item);
+  // Mantém os últimos 15 itens
+  const trimmed = filtered.slice(0, 15);
+
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.set({ browsingHistory: trimmed });
+  } else {
+    localStorage.setItem('browsingHistory', JSON.stringify(trimmed));
+  }
+}
+
+export async function clearBrowsingHistory(): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.remove('browsingHistory');
+  } else {
+    localStorage.removeItem('browsingHistory');
+  }
 }
 

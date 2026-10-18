@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Elite Bot — Guia do Homem Barato",
+  "name": "FORTUNATO — O Parceiro do Drip & Desconto",
   "version": "1.0.0",
-  "description": "Assistente inteligente de comparador de preços e ofertas para moda, sapatos e perfumaria masculina.",
+  "description": "Seu copiloto de compras para se vestir bem pagando pouco. Achados de roupas, tênis e perfumes com radar de preços e cupons marotos.",
   "permissions": [
     "sidePanel",
     "storage",
@@ -46,7 +46,6 @@
     "default_path": "index.html"
   },
   "action": {
-    "default_popup": "index.html",
-    "default_title": "Elite Bot — Comparador de Preços"
+    "default_title": "FORTUNATO — O Parceiro do Drip & Desconto"
   }
 }

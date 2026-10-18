@@ -16,6 +16,18 @@ import {
   MockDOMDocument,
   MockChrome,
 } from './e2e_harness.js';
+import {
+  extractCouponFromDOM,
+  isPromotionalCouponText,
+  parseBrazilianPrice,
+} from '../extension/src/content-script/index.ts';
+import { apiRegisterLeadAndAlert } from '../extension/src/services/api.ts';
+import {
+  dispatchChromeNotification,
+  handleNotificationClick,
+  handleNotificationClosed,
+  notificationUrlMap,
+} from '../extension/src/background/index.ts';
 
 describe('Tier 4 — Scenario 1: Authoritative QA Benchmark Acceptance Flow (MLB98765432)', () => {
   const db = new MockEcosystemDB();
@@ -330,8 +342,9 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
   const db = new MockEcosystemDB();
   const dom = new MockDOMDocument();
   const chrome = new MockChrome();
+  (globalThis as any).chrome = chrome;
 
-  // Setup service worker listeners including DISPATCH_CHROME_NOTIFICATION
+  // Setup service worker listeners calling real background dispatchChromeNotification
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.action === 'CHECK_PRODUCT') {
       const res = db.rpcUpsertDiscoveredProduct(msg.payload);
@@ -354,24 +367,15 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
       return true;
     }
     if (msg.action === 'DISPATCH_CHROME_NOTIFICATION') {
-      const payload = msg.payload || {};
-      const notifId = `mlb-alert-${Date.now()}`;
-      chrome.notificationUrlMap.set(notifId, payload.url || 'https://www.mercadolivre.com.br');
-      chrome.notifications.create(notifId, {
-        type: 'basic',
-        title: `🔥 Alerta de Preço: ${payload.title}`,
-        message: `Preço atingido: R$ ${Number(payload.promoPrice).toFixed(2).replace('.', ',')}! Clique para conferir no Mercado Livre.`,
-      });
+      const notifId = dispatchChromeNotification(msg.payload || {});
       sendResponse({ success: true, notificationId: notifId });
       return true;
     }
   });
 
-  // Setup notification click listener simulating background/index.ts
-  chrome.notifications.onClicked.addListener((notifId: string) => {
-    const url = chrome.notificationUrlMap.get(notifId) || 'https://www.mercadolivre.com.br';
-    chrome.tabs.create({ url });
-  });
+  // Setup notification click and close listeners using real background/index.ts implementation
+  chrome.notifications.onClicked.addListener(handleNotificationClick);
+  chrome.notifications.onClosed.addListener(handleNotificationClosed);
 
   it('executes end-to-end flow: coupon detection, 1-click target prices, Supabase tracking and hybrid alert delivery', async () => {
     db.reset();
@@ -379,22 +383,34 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
     chrome.reset();
 
     // ------------------------------------------------------------------------
-    // Step 1: DOM PDP with Mercado Livre Active Coupon Tag
+    // Step 1: DOM PDP with multiple pills (Frete Grátis, 10x sem juros, and Active Coupon Tag)
     // ------------------------------------------------------------------------
     const titleEl = dom.createElement('h1');
     titleEl.className = 'ui-pdp-title';
     titleEl.textContent = 'Perfume Malbec Black Desodorante Colônia 100ml';
     dom.appendChild(titleEl);
 
+    // Pill 1: Non-coupon pill (e.g. shipping benefit)
+    const shippingEl = dom.createElement('span');
+    shippingEl.className = 'ui-pdp-promotions-pill-label';
+    shippingEl.textContent = 'Frete Grátis';
+    dom.appendChild(shippingEl);
+
+    // Pill 2: Installment payment option containing R$ that must NOT be detected as a coupon
+    const installmentEl = dom.createElement('span');
+    installmentEl.className = 'ui-pdp-promotions-pill-label';
+    installmentEl.textContent = '10x R$ 24,90 sem juros';
+    dom.appendChild(installmentEl);
+
+    // Pill 3: Active coupon tag
     const couponEl = dom.createElement('span');
     couponEl.className = 'ui-pdp-promotions-pill-label';
     couponEl.textContent = 'Cupom 15% OFF';
     dom.appendChild(couponEl);
 
-    // Verify DOM coupon extraction
-    const foundCouponEl = dom.querySelector('.ui-pdp-promotions-pill-label');
-    expect(foundCouponEl).toBeTruthy();
-    expect(foundCouponEl?.textContent).toBe('Cupom 15% OFF');
+    // Verify DOM coupon extraction evaluates all pills, rejects installments, and extracts real coupon
+    const detectedCoupon = extractCouponFromDOM(dom as any);
+    expect(detectedCoupon).toBe('Cupom 15% OFF');
 
     // ------------------------------------------------------------------------
     // Step 2: Content Script / Storage registers product with coupon
@@ -410,7 +426,7 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
         p_title: titleEl.textContent,
         p_detected_price: detectedPrice,
         p_clean_url: cleanUrl,
-        coupon: foundCouponEl?.textContent,
+        coupon: detectedCoupon,
       },
     });
 
@@ -517,11 +533,19 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
     expect(createdNotif.options.title).toContain('Alerta de Preço');
     expect(createdNotif.options.title).toContain(prod.title);
     expect(createdNotif.options.message).toContain('R$ 209,90');
+    expect(createdNotif.options.message).toContain('Cupom: Cupom 15% OFF');
+    expect(createdNotif.options.message).toContain('-16% OFF');
 
-    // 3. User clicks notification -> Redirects directly to Mercado Livre announcement
-    chrome.simulateNotificationClick(createdNotif.id);
+    // 3. User clicks notification after Service Worker idle memory loss (survives MV3 restart via chrome.storage.local)
+    notificationUrlMap.clear(); // Simulates Service Worker memory flush in background/index.ts
+    chrome.notificationUrlMap.clear();
+    await chrome.simulateNotificationClick(createdNotif.id);
     expect(chrome.tabsCreated).toHaveLength(1);
     expect(chrome.tabsCreated[0].url).toBe(cleanUrl);
+
+    // 4. Verify storage cleanup: notif_url_ is wiped upon interaction
+    const storedAfterClick = await chrome.storage.local.get(`notif_url_${createdNotif.id}`);
+    expect(storedAfterClick[`notif_url_${createdNotif.id}`]).toBeUndefined();
   });
 
   it('supports optional WhatsApp by registering tracked item with default lead identifier', async () => {
@@ -548,5 +572,190 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
     expect(item).toBeTruthy();
     expect(item?.target_price).toBe(240.00);
   });
+
+  it('rejects invalid non-empty WhatsApp inputs during TRACK_ITEM', async () => {
+    db.reset();
+    chrome.reset();
+    const { mainProduct } = db.seedBenchmarkQAData();
+
+    const trackRes = await chrome.runtime.sendMessage({
+      action: 'TRACK_ITEM',
+      payload: {
+        p_product_id: mainProduct.id,
+        p_target_price: 240.00,
+        p_whatsapp: '123', // invalid phone number
+      },
+    });
+
+    expect(trackRes.success).toBe(false);
+    expect(trackRes.error).toContain('WhatsApp');
+  });
+
+  it('cleans up notification mapping on notification close event', async () => {
+    db.reset();
+    chrome.reset();
+
+    const notifId = 'mlb-alert-close-test';
+    const notifUrl = 'https://www.mercadolivre.com.br/item/MLB999';
+    notificationUrlMap.set(notifId, notifUrl);
+    chrome.notificationUrlMap.set(notifId, notifUrl);
+    await chrome.storage.local.set({ [`notif_url_${notifId}`]: notifUrl });
+
+    await chrome.simulateNotificationClose(notifId, true);
+    const stored = await chrome.storage.local.get(`notif_url_${notifId}`);
+    expect(stored[`notif_url_${notifId}`]).toBeUndefined();
+    expect(notificationUrlMap.get(notifId)).toBeUndefined();
+  });
+
+  it('defaults to Mercado Livre url when omitted and saves to storage in dispatchChromeNotification', async () => {
+    chrome.reset();
+    notificationUrlMap.clear();
+
+    const notifId = dispatchChromeNotification({
+      title: 'Item sem URL',
+      promoPrice: 99.90,
+      url: '',
+    });
+
+    expect(notificationUrlMap.get(notifId)).toBe('https://www.mercadolivre.com.br');
+    const stored = await chrome.storage.local.get(`notif_url_${notifId}`);
+    expect(stored[`notif_url_${notifId}`]).toBe('https://www.mercadolivre.com.br');
+  });
+
+  it('rejects invalid target prices and invalid phones offline in apiRegisterLeadAndAlert', async () => {
+    // 1. Target price <= 0
+    const resNegative = await apiRegisterLeadAndAlert({
+      product_id: 'prod-123',
+      target_price: -10,
+      whatsapp: '11999998888',
+    });
+    expect(resNegative.success).toBe(false);
+    expect(resNegative.error).toContain('maior que zero');
+
+    // 2. Missing product id
+    const resMissingProd = await apiRegisterLeadAndAlert({
+      product_id: '',
+      target_price: 100,
+      whatsapp: '11999998888',
+    });
+    expect(resMissingProd.success).toBe(false);
+    expect(resMissingProd.error).toContain('Produto');
+
+    // 3. Short / invalid non-empty WhatsApp
+    const resInvalidPhone = await apiRegisterLeadAndAlert({
+      product_id: 'prod-123',
+      target_price: 100,
+      whatsapp: '123',
+    });
+    expect(resInvalidPhone.success).toBe(false);
+    expect(resInvalidPhone.error).toContain('WhatsApp');
+  });
+
+  it('handles string target prices and rejects negative string prices in apiRegisterLeadAndAlert', async () => {
+    // 1. Valid string price with comma
+    const resStringComma = await apiRegisterLeadAndAlert({
+      product_id: 'prod-123',
+      target_price: '224,91' as any,
+      whatsapp: '11999998888',
+    });
+    expect(resStringComma.success).toBe(true);
+
+    // 2. Valid string price with thousand dot and comma
+    const resStringThousand = await apiRegisterLeadAndAlert({
+      product_id: 'prod-123',
+      target_price: '1.250,50' as any,
+      whatsapp: '11999998888',
+    });
+    expect(resStringThousand.success).toBe(true);
+
+    // 3. Negative string price
+    const resNegativeString = await apiRegisterLeadAndAlert({
+      product_id: 'prod-123',
+      target_price: '-50,00' as any,
+      whatsapp: '11999998888',
+    });
+    expect(resNegativeString.success).toBe(false);
+    expect(resNegativeString.error).toContain('maior que zero');
+  });
+
+  it('correctly validates promotional coupon texts and handles Brazilian comma formatting with parseBrazilianPrice', () => {
+    // Test coupon text validator
+    expect(isPromotionalCouponText('Cupom 15% OFF')).toBe(true);
+    expect(isPromotionalCouponText('R$ 20 OFF')).toBe(true);
+    expect(isPromotionalCouponText('Desconto de R$ 30')).toBe(true);
+    expect(isPromotionalCouponText('Economize R$ 10')).toBe(true);
+    expect(isPromotionalCouponText('10x R$ 24,90 sem juros')).toBe(false);
+    expect(isPromotionalCouponText('até 12x de R$ 20')).toBe(false);
+    expect(isPromotionalCouponText('ou 6x com desconto')).toBe(false);
+    expect(isPromotionalCouponText('Frete Grátis')).toBe(false);
+    expect(isPromotionalCouponText('Desconto no frete')).toBe(false);
+    expect(isPromotionalCouponText('Garantia de 30 dias')).toBe(false);
+
+    // Test parseBrazilianPrice utility
+    expect(parseBrazilianPrice('219,90')).toBe(219.90);
+    expect(parseBrazilianPrice('219.90')).toBe(219.90);
+    expect(parseBrazilianPrice('R$ 1.250,50')).toBe(1250.50);
+    expect(parseBrazilianPrice('1.250,50')).toBe(1250.50);
+    expect(parseBrazilianPrice('1,250.50')).toBe(1250.50);
+    expect(parseBrazilianPrice('-50')).toBe(-50);
+    expect(parseBrazilianPrice('-10,00')).toBe(-10);
+    expect(parseBrazilianPrice(150.25)).toBe(150.25);
+    expect(parseBrazilianPrice('')).toBe(0);
+    expect(parseBrazilianPrice(undefined)).toBe(0);
+  });
+
+  it('correctly persists monitored product in cache and handles stop tracking deletion', async () => {
+    // Inject MockChrome into global scope for storage.ts
+    const mockChrome = new MockChrome();
+    (globalThis as any).chrome = mockChrome;
+
+    const {
+      saveProductToCache,
+      getSavedProductsFromCache,
+      removeProductFromCache,
+      isProductSaved,
+    } = await import('../extension/src/services/storage.ts');
+
+    const testItem = {
+      id: 'MLB98765432',
+      name: 'Camisa Linho Masculina Premium Manga Longa',
+      targetPrice: 242.10,
+      currentBestPrice: 269.00,
+      coupon: 'CUPOM10',
+      whatsapp: '11999998888',
+      savedAt: Date.now(),
+      targetReached: false,
+    };
+
+    // 1. Initial state: not saved
+    expect(await isProductSaved(testItem.id)).toBe(false);
+
+    // 2. Save product (active monitoring starts)
+    await saveProductToCache(testItem);
+    expect(await isProductSaved(testItem.id)).toBe(true);
+
+    const savedList = await getSavedProductsFromCache();
+    expect(savedList).toHaveLength(1);
+    expect(savedList[0].id).toBe(testItem.id);
+    expect(savedList[0].targetPrice).toBe(242.10);
+    expect(savedList[0].whatsapp).toBe('11999998888');
+    expect(savedList[0].coupon).toBe('CUPOM10');
+
+    // 3. Edit / Update target price
+    await saveProductToCache({
+      ...testItem,
+      targetPrice: 215.20,
+    });
+    const updatedList = await getSavedProductsFromCache();
+    expect(updatedList).toHaveLength(1);
+    expect(updatedList[0].targetPrice).toBe(215.20);
+
+    // 4. Parar de Monitorar (Stop Tracking / Deletion)
+    await removeProductFromCache(testItem.id);
+    expect(await isProductSaved(testItem.id)).toBe(false);
+    const emptyList = await getSavedProductsFromCache();
+    expect(emptyList).toHaveLength(0);
+  });
 });
+
 

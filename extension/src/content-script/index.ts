@@ -18,11 +18,15 @@ import {
   sendCheckProduct,
   sendTrackItem,
   sendLogAffiliateClick,
-  DiscoveredProductData,
-  StyleCombinationItem,
+  type DiscoveredProductData,
+  type StyleCombinationItem,
 } from '../services/messaging.ts';
 
-import { setDetectedProduct, ActiveProductContext } from '../services/storage.ts';
+import {
+  setDetectedProduct,
+  appendToBrowsingHistory,
+  type ActiveProductContext,
+} from '../services/storage.ts';
 
 /**
  * Normaliza URLs removendo parâmetros de rastreamento (UTM, gclid, ref, etc.)
@@ -48,6 +52,47 @@ export function normalizeUrl(rawUrl: string): string {
   } catch {
     return rawUrl;
   }
+}
+
+/**
+ * Converte strings de preço em formato brasileiro (ex: "R$ 1.250,50", "224,91", "224.91", "-50")
+ * para número float de ponto flutuante em JavaScript, preservando centavos, separadores de milhar e sinal negativo.
+ */
+export function parseBrazilianPrice(val: string | number | undefined | null): number {
+  if (val === undefined || val === null) return 0;
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  const str = val.toString().trim();
+  if (!str) return 0;
+  const isNegative = str.startsWith('-') || str.includes(' -');
+
+  // Isola o primeiro bloco contíguo de valor numérico para evitar concatenar "399,00" e "249,90"
+  // em banners como "De R$ 399,00 por R$ 249,90"
+  const tokenMatch = str.match(/[-]?\d+(?:[.,]\d+)*/);
+  const token = tokenMatch ? tokenMatch[0] : str;
+  const cleaned = token.replace(/[^\d.,]/g, '');
+  if (!cleaned) return 0;
+
+  let num = 0;
+  if (cleaned.includes('.') && cleaned.includes(',')) {
+    const lastDot = cleaned.lastIndexOf('.');
+    const lastComma = cleaned.lastIndexOf(',');
+    if (lastComma > lastDot) {
+      // Formato Brasileiro: 1.250,50 -> remove separador de milhar (.) e substitui decimal (,) por (.)
+      num = parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
+    } else {
+      // Formato Internacional: 1,250.50 -> remove separador de milhar (,)
+      num = parseFloat(cleaned.replace(/,/g, ''));
+    }
+  } else if (cleaned.includes(',')) {
+    // Apenas vírgula decimal: "219,90" -> 219.90
+    num = parseFloat(cleaned.replace(',', '.'));
+  } else {
+    // Apenas ponto ou inteiro: "219.90" -> 219.90
+    num = parseFloat(cleaned);
+  }
+
+  if (isNaN(num)) return 0;
+  return isNegative ? -Math.abs(num) : num;
 }
 
 /**
@@ -132,9 +177,8 @@ function extractPriceFromDOM(): number | undefined {
   if (itempropEl) {
     const content = itempropEl.getAttribute('content') || itempropEl.getAttribute('value') || itempropEl.textContent;
     if (content) {
-      const raw = content.replace(/[^\d,.]/g, '').replace(',', '.');
-      const parsed = parseFloat(raw);
-      if (!isNaN(parsed) && parsed > 0) return parsed;
+      const parsed = parseBrazilianPrice(content);
+      if (parsed > 0) return parsed;
     }
   }
 
@@ -168,9 +212,8 @@ function extractPriceFromDOM(): number | undefined {
       continue;
     }
     if (el.textContent) {
-      const raw = el.textContent.replace(/[^\d,.]/g, '').replace(',', '.');
-      const parsed = parseFloat(raw);
-      if (!isNaN(parsed) && parsed > 0) return parsed;
+      const parsed = parseBrazilianPrice(el.textContent);
+      if (parsed > 0) return parsed;
     }
   }
 
@@ -237,15 +280,38 @@ function extractImageUrlFromDOM(): string | undefined {
  * Extrator Robusto de Cupons de Desconto no DOM (Mercado Livre)
  * Identifica tags, banners, pills promocionais e elementos de desconto aplicável
  */
-export function extractCouponFromDOM(): string | undefined {
-  if (typeof document === 'undefined') return undefined;
+/**
+ * Validador anti-falso-positivo para textos de cupons e descontos promocionais
+ * Rejeita expressamente parcelamentos de pagamento, frete grátis e ruídos operacionais
+ */
+export function isPromotionalCouponText(text: string): boolean {
+  if (!text || text.length < 3) return false;
+  const clean = text.trim();
+
+  // Rejeita qualquer parcelamento financeiro (ex: "10x R$ 24,90 sem juros", "12x de", "em até 10x", "até 12x", "ou 6x")
+  if (/\b\d+x\b|sem juros|com juros|parcela/i.test(clean)) {
+    return false;
+  }
+
+  // Rejeita benefícios de frete, envio, devolução ou garantia (não são cupons do produto)
+  if (/frete|envio\s+gr[aá]tis|chegar[aá]\s+gr[aá]tis|devolu[cç][aã]o|garantia/i.test(clean)) {
+    return false;
+  }
+
+  // Valida presença de palavras ou termos inequívocos de cupom ou desconto promocional
+  return /cupom|coupon|voucher|\b\d+%\s*off\b|\boff\b|\bdesconto\b|\beconomize\b/i.test(clean);
+}
+
+export function extractCouponFromDOM(doc?: Document | any): string | undefined {
+  const targetDoc: any = doc || (typeof document !== 'undefined' ? document : undefined);
+  if (!targetDoc) return undefined;
 
   // 1. Seletores específicos de pílulas e tags de cupom no Mercado Livre
   const couponSelectors = [
-    '.ui-pdp-promotions-pill-label',
     '.ui-pdp-promotions-pill',
-    '.ui-pdp-coupons__title',
+    '.ui-pdp-promotions-pill-label',
     '.ui-pdp-coupons__pill',
+    '.ui-pdp-coupons__title',
     '.ui-pdp-coupon-label',
     '.ui-pdp-action-modal__link',
     '.andes-badge--coupon',
@@ -257,33 +323,45 @@ export function extractCouponFromDOM(): string | undefined {
   ];
 
   for (const sel of couponSelectors) {
-    const el = document.querySelector(sel);
-    if (el) {
-      const dataAttr = el.getAttribute('data-coupon');
+    const elements: any[] = Array.from(targetDoc.querySelectorAll(sel));
+    for (const el of elements) {
+      const dataAttr = el.getAttribute ? el.getAttribute('data-coupon') : null;
       if (dataAttr && dataAttr.trim()) return dataAttr.trim();
-      const text = el.textContent?.trim().replace(/\s+/g, ' ');
-      if (text && text.length >= 3 && (/cupom|off|desconto|economize|\%/i.test(text) || text.includes('R$'))) {
-        return text;
+      let rawText = el.textContent?.trim().replace(/\s+/g, ' ');
+
+      // Se a pílula tiver filhos ou se for um rótulo parcial (ex: apenas "Cupom"), tenta obter o texto completo do container pai
+      if (rawText && rawText.toLowerCase() === 'cupom' && el.parentElement) {
+        const parentText = el.parentElement.textContent?.trim().replace(/\s+/g, ' ');
+        if (parentText && isPromotionalCouponText(parentText) && parentText.length > rawText.length) {
+          rawText = parentText;
+        }
+      }
+
+      if (rawText && isPromotionalCouponText(rawText)) {
+        return rawText.length > 50 ? rawText.slice(0, 47) + '...' : rawText;
       }
     }
   }
 
   // 2. Elementos com badges ou pills genéricas que contenham a palavra 'cupom'
-  const badgeEls = document.querySelectorAll('.andes-badge, .andes-tag, [class*="badge"], [class*="pill"]');
-  for (const b of Array.from(badgeEls)) {
+  const badgeEls: any[] = Array.from(targetDoc.querySelectorAll('.andes-badge, .andes-tag, [class*="badge"], [class*="pill"]'));
+  for (const b of badgeEls) {
     const text = b.textContent?.trim().replace(/\s+/g, ' ');
-    if (text && /cupom/i.test(text)) {
-      return text;
+    if (text && isPromotionalCouponText(text)) {
+      return text.length > 50 ? text.slice(0, 47) + '...' : text;
     }
   }
 
   // 3. Bloco de subtítulo de preços ou promoções
-  const promoEl = document.querySelector('.ui-pdp-price__subtitles, .ui-pdp-promotions, .ui-pdp-price__main-container');
+  const promoEl = targetDoc.querySelector('.ui-pdp-price__subtitles, .ui-pdp-promotions, .ui-pdp-price__main-container');
   if (promoEl) {
     const text = promoEl.textContent || '';
     const match = text.match(/([^\n.!?]{0,35}cupom[^\n.!?]{0,35})/i);
     if (match && match[1]) {
-      return match[1].trim().replace(/\s+/g, ' ');
+      const matched = match[1].trim().replace(/\s+/g, ' ');
+      if (isPromotionalCouponText(matched)) {
+        return matched.length > 50 ? matched.slice(0, 47) + '...' : matched;
+      }
     }
   }
 
@@ -431,7 +509,8 @@ function renderShadowWidget(
       bottom: 24px;
       right: 24px;
       z-index: 2147483647;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       color-scheme: dark;
       margin: 16px 0;
     }
@@ -647,20 +726,28 @@ function renderShadowWidget(
     }
 
     .ham-btn-track {
-      background: #D97706;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #D97706 0%, #B45309 100%);
       color: #FFFFFF;
       border: none;
-      border-radius: 6px;
-      padding: 8px 14px;
+      border-radius: 8px;
+      padding: 8px 16px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
-      transition: background 0.15s, opacity 0.15s;
+      will-change: transform;
+      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.16s ease, opacity 0.15s;
     }
 
     .ham-btn-track:hover:not(:disabled) {
-      background: #B45309;
+      transform: translate3d(0, -1px, 0);
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.3);
+    }
+
+    .ham-btn-track:active:not(:disabled) {
+      transform: translate3d(0, 0.5px, 0) scale3d(0.97, 0.97, 1);
     }
 
     .ham-btn-track:disabled {
@@ -682,8 +769,96 @@ function renderShadowWidget(
       color: #EF4444;
     }
 
-    .ham-card.collapsed .ham-body {
-      display: none;
+    .ham-btn-dashboard {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      background: linear-gradient(135deg, #C85A32 0%, #D97706 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+      will-change: transform;
+      transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.18s ease, opacity 0.15s;
+      box-shadow: 0 4px 14px rgba(200, 90, 50, 0.28);
+    }
+
+    .ham-btn-dashboard:hover {
+      transform: translate3d(0, -1.5px, 0);
+      box-shadow: 0 8px 20px rgba(200, 90, 50, 0.35);
+    }
+
+    .ham-btn-dashboard:active {
+      transform: translate3d(0, 0.5px, 0) scale3d(0.98, 0.98, 1);
+    }
+
+    .ham-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #121214;
+      color: #F4F4F5;
+      border: 1px solid rgba(217, 119, 6, 0.45);
+      border-radius: 9999px;
+      padding: 8px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 15px rgba(217, 119, 6, 0.2);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      user-select: none;
+    }
+
+    .ham-pill:hover {
+      background: #1A1A1E;
+      border-color: #D97706;
+      transform: translateY(-2px);
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.75), 0 0 20px rgba(217, 119, 6, 0.35);
+    }
+
+    .ham-pill-brand {
+      color: #D97706;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+
+    .ham-pill-price {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10B981;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .ham-card {
+      width: 380px;
+      max-width: calc(100vw - 48px);
+      background: #121214;
+      color: #F4F4F5;
+      border: 1px solid #27272A;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 20px rgba(217, 119, 6, 0.15);
+      font-size: 13px;
+      line-height: 1.4;
+      position: relative;
+    }
+
+    .ham-card.ham-hidden,
+    .ham-pill.ham-hidden {
+      display: none !important;
     }
   `;
 
@@ -700,20 +875,35 @@ function renderShadowWidget(
     product.blog_article_url ||
     'https://homemacimadamedia.com/artigos/camisa-linho-guia-estilo';
 
-  // 4. Constrói o HTML estrutural
-  const widgetContainer = document.createElement('div');
-  widgetContainer.className = 'ham-card';
+  // 4. Pílula Flutuante Discreta (inicia visível no canto da tela, sem obstruir botões)
+  const pillDiv = document.createElement('div');
+  pillDiv.id = 'hamFloatingPill';
+  pillDiv.className = 'ham-pill';
+  pillDiv.title = 'Clique para ver o Drip, Preço Histórico e Cupons no FORTUNATO';
+  pillDiv.innerHTML = `
+    <span class="ham-pill-brand">🎲 FORTUNATO</span>
+    <span class="ham-pill-price">R$ ${curPriceStr}</span>
+    <span style="color: #A1A1AA; font-size: 11px;">↗</span>
+  `;
 
-  // Header
+  // 5. Card Estrutural Completo (inicia recolhido por padrão)
+  const widgetContainer = document.createElement('div');
+  widgetContainer.id = 'hamWidgetCard';
+  widgetContainer.className = 'ham-card ham-hidden';
+
+  // Header com botões de recolher e fechar
   const headerDiv = document.createElement('div');
   headerDiv.className = 'ham-header';
   headerDiv.innerHTML = `
     <div class="ham-brand">
-      <span>HAM</span>
+      <span>🎲 FORTUNATO</span>
       <span>•</span>
-      <span>GUIA DE ESTILO</span>
+      <span>DRIP & DESCONTO</span>
     </div>
-    <button class="ham-btn-toggle" id="hamBtnToggle" title="Minimizar / Fechar">−</button>
+    <div style="display: flex; align-items: center; gap: 4px;">
+      <button class="ham-btn-toggle" id="hamBtnToggle" title="Recolher para botão">−</button>
+      <button class="ham-btn-toggle" id="hamBtnClose" title="Fechar" style="font-weight: bold;">✕</button>
+    </div>
   `;
 
   // Body container (permite minimizar)
@@ -803,28 +993,48 @@ function renderShadowWidget(
   // Monta a hierarquia dentro de bodyDiv
   bodyDiv.appendChild(pricesDiv);
   bodyDiv.appendChild(blogDiv);
-  if (displayCombos.length > 0) {
-    bodyDiv.appendChild(combosDiv);
-  }
-  bodyDiv.appendChild(leadFormDiv);
+  // Botão em destaque para abrir a Página Completa de Acompanhamento & Diagnóstico
+  const dashboardBtnDiv = document.createElement('div');
+  dashboardBtnDiv.innerHTML = `
+    <button id="hamBtnOpenDashboard" class="ham-btn-dashboard" type="button">
+      🧭 Ver Meu Diagnóstico & Produtos Acessados ↗
+    </button>
+  `;
+  bodyDiv.appendChild(dashboardBtnDiv);
 
   widgetContainer.appendChild(headerDiv);
   widgetContainer.appendChild(bodyDiv);
 
-  // 5. Anexa estilo e widget ao Shadow DOM
+  // 5. Anexa estilo, pílula discreta e card expandido ao Shadow DOM
   shadow.appendChild(styleEl);
+  shadow.appendChild(pillDiv);
   shadow.appendChild(widgetContainer);
 
   // 6. Configura Interações Imperativas (Zero Inline Scripts)
   const toggleBtn = shadow.getElementById('hamBtnToggle');
-  toggleBtn?.addEventListener('click', () => {
-    widgetContainer.classList.toggle('collapsed');
-    if (widgetContainer.classList.contains('collapsed')) {
-      toggleBtn.textContent = '+';
-      toggleBtn.title = 'Expandir';
-    } else {
-      toggleBtn.textContent = '−';
-      toggleBtn.title = 'Minimizar';
+  const closeBtn = shadow.getElementById('hamBtnClose');
+
+  // Ao clicar na pílula flutuante discreta, abre direto a Página Completa de Diagnóstico & Histórico (sem obstruir a tela de compra)
+  pillDiv.addEventListener('click', () => {
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage({ action: 'OPEN_FULL_DASHBOARD' });
+    }
+  });
+
+  // Ao clicar em recolher ou fechar no header do card, volta para a pílula discreta
+  const collapseToPill = () => {
+    widgetContainer.classList.add('ham-hidden');
+    pillDiv.classList.remove('ham-hidden');
+  };
+
+  toggleBtn?.addEventListener('click', collapseToPill);
+  closeBtn?.addEventListener('click', collapseToPill);
+
+  // Ao clicar em Ver Meu Diagnóstico & Produtos Acessados, abre a Página Completa em nova aba
+  const openDashboardBtn = shadow.getElementById('hamBtnOpenDashboard');
+  openDashboardBtn?.addEventListener('click', () => {
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime.sendMessage({ action: 'OPEN_FULL_DASHBOARD' });
     }
   });
 
@@ -928,6 +1138,25 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
   // 1. Sempre persiste no storage local imediatamente
   await setDetectedProduct(productContext);
 
+  // Registra no histórico de navegação local (últimos 15 acessados)
+  if (productContext.price && productContext.price > 0) {
+    try {
+      await appendToBrowsingHistory({
+        id: externalId || cleanUrl,
+        title: productContext.title,
+        price: productContext.price,
+        lowestPrice90d: undefined,
+        url: productContext.url,
+        imageUrl: productContext.imageUrl,
+        coupon: productContext.coupon,
+        marketplace: productContext.marketplace,
+        accessedAt: Date.now(),
+      });
+    } catch {
+      // Ignora erro de histórico local
+    }
+  }
+
   // Notifica o background service worker para atualizar badge se aplicável
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
     chrome.runtime
@@ -1026,6 +1255,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
 // ============================================================================
 
 function setupSpaNavigationObserver(): void {
+  if (typeof window === 'undefined') return;
   const checkUrlChange = () => {
     if (window.location.href !== lastObservedUrl) {
       lastObservedUrl = window.location.href;
@@ -1065,29 +1295,35 @@ function setupSpaNavigationObserver(): void {
 // ============================================================================
 
 let debounceTimeout: number | undefined;
-const observer = new MutationObserver(() => {
-  if (window.location.href !== lastObservedUrl) {
-    lastObservedUrl = window.location.href;
-    lastExtractedKey = '';
-  }
-  if (debounceTimeout) window.clearTimeout(debounceTimeout);
-  debounceTimeout = window.setTimeout(() => {
-    handleProductDiscovery();
-  }, 400);
-});
+const observer =
+  typeof MutationObserver !== 'undefined'
+    ? new MutationObserver(() => {
+        if (typeof window !== 'undefined' && window.location.href !== lastObservedUrl) {
+          lastObservedUrl = window.location.href;
+          lastExtractedKey = '';
+        }
+        if (debounceTimeout) window.clearTimeout(debounceTimeout);
+        debounceTimeout = window.setTimeout(() => {
+          handleProductDiscovery();
+        }, 400);
+      })
+    : null;
 
 function initContentScript(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
   setupSpaNavigationObserver();
   handleProductDiscovery();
-  if (document.body) {
+  if (document.body && observer) {
     observer.observe(document.body, { childList: true, subtree: true });
   }
 }
 
-if (document.readyState === 'complete' || document.readyState === 'interactive') {
-  initContentScript();
-} else {
-  window.addEventListener('DOMContentLoaded', () => {
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
     initContentScript();
-  });
+  } else if (typeof window !== 'undefined') {
+    window.addEventListener('DOMContentLoaded', () => {
+      initContentScript();
+    });
+  }
 }

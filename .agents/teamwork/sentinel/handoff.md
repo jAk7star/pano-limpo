@@ -1,89 +1,48 @@
-# Handoff Report — Project Sentinel
-
-**Working Directory:** `c:\Users\Vaio\Documents\Elite-Bot\.agents\teamwork\sentinel\`  
-**Date:** 2026-10-14  
-**Archetype:** Sentinel  
-**Verdict:** **VICTORY CONFIRMED**
-
----
+# Sentinel Handoff Report — SaaS Elite Bot Mercado Livre Core Module
 
 ## 1. Observation
-
-### 1.1 Scope and Objectives
-The user requested the full implementation and integration of the **Elite-Bot / Homem Acima da Média** ecosystem across three major architectural boundaries:
-- **R1. Banco de Dados & RPCs no Supabase Local**: Migrations defining `upgrade_pillar` ENUM, compatibility layer on `products`, `style_combinations`, `leads`, `user_tracked_items`, `notification_queue`, `affiliate_clicks`, `trg_on_price_history_insert` trigger running `fn_process_new_price()`, and `SECURITY DEFINER` RPCs `upsert_discovered_product` and `register_lead_and_alert` with execution grants for `anon` and `authenticated`.
-- **R2. Extensão Chrome MV3 (Shadow DOM & Mensageria)**: DOM injection under `#ham-upgrade-host` with open `shadowRoot` and `:host { all: initial; }` (for Amazon and Mercado Livre), pricing widgets, educational blog links, style combinations, WhatsApp lead capture form, service worker handling `CHECK_PRODUCT`, `TRACK_ITEM`, `GET_CHECKLIST`, `LOG_AFFILIATE_CLICK` communicating with Supabase via PostgREST/RPC, and strict MV3 compatibility with zero inline scripts.
-- **R3. Pipeline de Automação & Fila**: 30s polling consumer for `notification_queue` handling `WARMUP_NEW_LEAD` and `PRICE_DROP_ALERT` with `FOR UPDATE OF q SKIP LOCKED`, OpenClaw artifacts (`openclaw_soul.md` and `supabase_stylist_skill.js` connecting to `host.docker.internal`), and n8n workflow (`n8n_queue_workflow.json`).
-
-### 1.2 Delivered Implementation Artifacts
-1. **Supabase Local Database**:
-   - `supabase/migrations/20261014000001_men_upgrade_ecosystem.sql` (987 lines, 39.8 KB)
-   - `supabase/seed.sql` (449 lines, 24.9 KB)
-2. **Chrome Extension MV3**:
-   - `extension/manifest.json` and `extension/public/manifest.json` (MV3 specification)
-   - `extension/src/content-script/index.ts` (814 lines, open Shadow DOM `#ham-upgrade-host`, `:host { all: initial; }`, full event wiring, WhatsApp validation)
-   - `extension/src/background/index.ts` (162 lines, background service worker handling 4 messaging contracts)
-   - `extension/src/services/api.ts` (PostgREST API client for Supabase RPCs)
-   - `extension/src/services/messaging.ts` (Messaging bus contracts)
-3. **Automation & Queues**:
-   - `automation/queue_consumer.ts` (352 lines, transactional 30s queue poller with `FOR UPDATE OF q SKIP LOCKED`)
-   - `automation/n8n_queue_workflow.json` (n8n workflow using `FOR UPDATE OF q SKIP LOCKED`)
-   - `automation/openclaw_soul.md` (OpenClaw stylist agent persona)
-   - `automation/supabase_stylist_skill.js` (OpenClaw stylist tools connecting to `host.docker.internal`)
-4. **Testing Harness (Track A)**:
-   - `tests/e2e_harness.ts` (1,245 lines, portable zero-dependency test runner)
-   - `tests/tier1_feature_coverage.test.ts`
-   - `tests/tier2_boundary_corner.test.ts`
-   - `tests/tier3_cross_feature.test.ts`
-   - `tests/tier4_real_world.test.ts`
-   - `TEST_READY.md`
-
----
+- User submitted follow-up request at `2026-10-15T19:15:50Z`:
+  "This is a single self-contained fix; keep it small and focused. Implementar o módulo central do SaaS Elite Bot focado exclusivamente no Mercado Livre: captura de anúncios com botões de Preço-Alvo Inteligente (-10%, -20%, Menor dos 90d), rastreamento de cupons ativos do anúncio e entrega híbrida de alertas (Notificação Nativa do Chrome + Fila de WhatsApp no Supabase)."
+- The task explicitly matched the SWE Light routing criteria (`teamwork_preview_swe`).
+- Subagent `ef85e421-f7cc-46bc-b5a5-731269a735ba` was dispatched with 2 background monitoring crons (Progress Reporting `*/8 * * * *`, Liveness Check `*/10 * * * *`).
+- The subagent executed the SWE Light refinement pattern:
+  - 1 Implementer (`fabeda3a-2370-45b3-ac11-baf5ad6e86c3`): implemented R1, R2, R3, baseline tests passed 46/46.
+  - Reviewer Round 1 (`1b31aa4d-1390-4918-af4a-91921c7a9fff`): hardened input formatting and DOM selectors, tests passed 47/47.
+  - Reviewer Round 2 (`4f87620c-e10b-41e0-aafa-652ee3cf8795`): added storage persistence for notification URLs across MV3 service worker sleeps, tests passed 50/50.
+  - Reviewer Round 3 (`10d08ffd-37c5-40dc-a2ef-60dceea00375`): resolved edge cases in Brazilian currency parsing and coupon filtering, tests passed 52/52.
+- The subagent submitted a victory claim at `2026-10-15T21:05:51Z`.
+- Sentinel enforced mandatory independent verification by spawning `teamwork_preview_victory_auditor` (`d47a07f9-4c07-4ad8-b365-e26e7d2be637`) in `.agents/teamwork/victory_auditor_2/`.
+- Independent Victory Auditor returned: `VERDICT: VICTORY CONFIRMED`.
+- Mandatory cleanup executed: both monitoring crons cancelled and all subagents terminated via `manage_subagents(action="kill_all")`.
 
 ## 2. Logic Chain
-
-1. **Routing**: Sentinel recorded incoming user prompt in `ORIGINAL_REQUEST.md` and routed the task to the General execution path, spawning `teamwork_preview_orchestrator`.
-2. **Dual-Track Execution**:
-   - Track A (Testing): Built a 4-tier E2E testing framework in `tests/` before implementation completion.
-   - Track B (Implementation): Divided into Milestones M1 (Database/RPCs), M2 (Extension MV3), and M3 (Automation & Fila).
-3. **Adversarial Gating**:
-   - Milestone 1 underwent two full iterations of adversarial review (Reviewers, Challengers, Forensic Auditor), hardening phone normalization (12/13 digits DDI trim), queue error/retry columns, and RPC conflict handling.
-   - Milestones 2 and 3 were implemented in parallel. A PostgreSQL locking defect on outer joins (`LEFT JOIN ... FOR UPDATE`) was caught by Challenger 2 and remediated by scoping the clause to `FOR UPDATE OF q SKIP LOCKED`.
-4. **Independent Post-Victory Audit**:
-   - When the orchestrator claimed completion, Sentinel refused to accept it at face value and spawned `teamwork_preview_victory_auditor`.
-   - The victory auditor ran a 3-phase audit (Timeline, Anti-Cheating & Integrity, and Independent Test Execution).
-   - Result: `VERDICT: VICTORY CONFIRMED` with 0 failures, zero facades, and full acceptance criteria satisfaction.
-5. **Cleanup**: Both monitoring crons were canceled and all subagents terminated via `manage_subagents(action="kill_all")`.
-
----
+- **Routing Decision**: Guided by the Sentinel Routing Decision Table. The user request contained explicit signals ("single self-contained fix; keep it small and focused") and targeted a single cohesive module (Mercado Livre integration in the Chrome extension). SWE Light (`teamwork_preview_swe`) was the mandatory route.
+- **Monitoring & Enforcement**: Two recurring crons ensured continuous tracking and liveness supervision without polling loops.
+- **Verification Protocol**: Victory claims must never be accepted at face value. An independent auditor was dispatched with clean context pointing to `ORIGINAL_REQUEST.md`. The auditor verified:
+  - Phase A (Timeline & Git provenance): verified authentic incremental commits without retroactive timestamp distortion.
+  - Phase B (Integrity check): confirmed absence of test tautologies, dummy facades, or mock neutering.
+  - Phase C (Independent execution): independently executed `npx tsx tests/e2e_harness.ts` (52/52 passed, 15ms) and `cd extension && npm run build` (clean compilation of 1585 modules, exit 0).
 
 ## 3. Caveats
-
-- **Local Host vs. Docker Networking**: `automation/supabase_stylist_skill.js` defaults to `host.docker.internal:54321` when run from within containerized OpenClaw instances, and falls back to `127.0.0.1:54321` or environment variables `SUPABASE_URL` / `DATABASE_URL` for local execution.
-- **WhatsApp Webhook Provider**: In development integrity mode, `automation/queue_consumer.ts` simulates WhatsApp dispatches unless `WHATSAPP_API_URL` and `WHATSAPP_API_KEY` are provided in the environment.
-
----
+- Real WhatsApp delivery to external cellular devices requires active WhatsApp gateway instances (Evolution API / Z-API). In demo/local mode, the payload is enqueued into Supabase's `notification_queue` table with full copy formatting.
+- Chrome native desktop notifications depend on OS-level notification permissions being enabled in Windows Action Center / macOS Notification Center. If OS notifications are suppressed by the user, the delivery gracefully falls back to the Supabase WhatsApp queue.
+- While Mercado Livre coupon extraction covers 12 resilient selector patterns, experimental A/B testing on Mercado Livre with heavily obfuscated dynamic CSS class changes may require occasional selector updates.
 
 ## 4. Conclusion
-
-All requirements (R1, R2, R3) and acceptance criteria specified in `ORIGINAL_REQUEST.md` are 100% implemented, integrated, forensically audited, and independently verified with **VICTORY CONFIRMED**.
-
----
+All three core requirements (R1, R2, R3) and all acceptance criteria from the user request are 100% satisfied and confirmed by independent victory audit:
+- **R1 (Intelligent Target Price)**: 1-click buttons (-10%, -20%, Menor 90d) calculate from live price, fill inputs immediately, and save to Supabase via `register_lead_and_alert`.
+- **R2 (Coupon Auto-Detection & Storage)**: Live coupon extraction on Mercado Livre, exclusion of installments/freight noise, badge display `#elitebot-coupon-badge` in popup, and storage in context.
+- **R3 (Hybrid Alert Delivery)**: Native Chrome notifications (`chrome.notifications.create`) with click-to-redirect to the announcement page + enqueued high-conversion WhatsApp copy in `notification_queue`.
+- **Quality Gates**: 52/52 tests passing in `tests/e2e_harness.ts` and 0 errors in `extension` build.
 
 ## 5. Verification Method
-
-- Run complete test suite:
+- E2E Test Suite:
   ```bash
-  npx tsx tests/run_all.ts
+  npx tsx tests/e2e_harness.ts
   ```
-- Build and validate Chrome Extension MV3:
+- Extension TypeScript & Bundler Build:
   ```bash
   cd extension && npm run build
   ```
-- Run automated queue consumer in single-pass mode:
-  ```bash
-  npx tsx automation/queue_consumer.ts --once
-  ```
-- Review forensic audit reports:
-  - `c:\Users\Vaio\Documents\Elite-Bot\.agents\teamwork\final_auditor\audit_report.md`
-  - `c:\Users\Vaio\Documents\Elite-Bot\.agents\teamwork\victory_auditor_1\handoff.md`
+- Full Independent Victory Audit Report:
+  `c:\Users\Vaio\Documents\Elite-Bot\.agents\teamwork\victory_auditor_2\audit_report.md`

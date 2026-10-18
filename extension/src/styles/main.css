@@ -10,8 +10,17 @@
     min-height: 100vh;
     background-color: #0e0f12;
     color: #F3F4F6;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+}
+
+/* ===== TABULAR & MONOSPACE FIGURES ===== */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 /* ===== SLIM SCROLLBAR PARA CADA TEMA ===== */
@@ -51,18 +60,120 @@
   background: rgba(16, 185, 129, 0.7);
 }
 
-/* Custom Anti-Vibe Animations (GPU-Only) */
+/* ===== HIGH-PERFORMANCE GPU BUTTON ANIMATIONS (Zero Layout Reflow) ===== */
+
+/* Botão Primário de Autoridade (Copper / Terracotta com Specular Sheen) */
+.btn-authority-primary {
+  position: relative;
+  overflow: hidden;
+  will-change: transform, opacity;
+  transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.18s ease-out, background-color 0.18s ease;
+}
+
+.btn-authority-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  transition: transform 0.65s cubic-bezier(0.19, 1, 0.22, 1);
+  pointer-events: none;
+}
+
+.btn-authority-primary:hover:not(:disabled) {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 8px 24px rgba(200, 90, 50, 0.28);
+}
+
+.btn-authority-primary:hover:not(:disabled)::after {
+  transform: translate3d(100%, 0, 0);
+}
+
+.btn-authority-primary:active:not(:disabled) {
+  transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
+  box-shadow: 0 2px 10px rgba(200, 90, 50, 0.15);
+}
+
+/* Botão Secundário de Superfície com Micro-Lift */
+.btn-authority-secondary {
+  will-change: transform, border-color, background-color;
+  transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.btn-authority-secondary:hover:not(:disabled) {
+  transform: translate3d(0, -1.5px, 0);
+}
+
+.btn-authority-secondary:active:not(:disabled) {
+  transform: translate3d(0, 0.5px, 0) scale3d(0.98, 0.98, 1);
+}
+
+/* Botão de Preço-Alvo em 1 Clique (-10%, -20%, Menor 90d) */
+.btn-authority-target {
+  will-change: transform, border-color;
+  transition: transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-authority-target:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.btn-authority-target:active {
+  transform: translate3d(0, 0.5px, 0) scale3d(0.97, 0.97, 1);
+}
+
+/* Micro-interação Geral para Botões e Ícones Clicáveis */
+.js-animate-btn {
+  will-change: transform;
+  transition: transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.15s ease;
+}
+
+.js-animate-btn:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.js-animate-btn:active {
+  transform: translate3d(0, 0.5px, 0) scale3d(0.96, 0.96, 1);
+}
+
+/* Card Anti-Vibe Hover Elevation */
 .js-animate-card {
-  transition: transform 0.25s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.25s ease-out;
+  will-change: transform, border-color;
+  transition: transform 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .js-animate-card:hover {
-  transform: translateY(-2px);
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
 }
 
+/* ===== ACESSIBILIDADE WCAG: PREFERS-REDUCED-MOTION ===== */
 @media (prefers-reduced-motion: reduce) {
-  .js-animate-card {
-    transition: none !important;
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn-authority-primary::after {
+    display: none !important;
+  }
+
+  .btn-authority-primary:hover,
+  .btn-authority-secondary:hover,
+  .btn-authority-target:hover,
+  .js-animate-btn:hover,
+  .js-animate-card:hover {
     transform: none !important;
   }
 }
+

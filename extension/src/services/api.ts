@@ -11,7 +11,7 @@
  * 3. Rotas legadas do microserviço e catálogo local (portas 3001 e 3002)
  */
 
-import {
+import type {
   CheckProductPayload,
   CheckProductResponse,
   TrackItemPayload,
@@ -22,6 +22,7 @@ import {
   LogAffiliateClickResponse,
   ChecklistProductItem,
 } from './messaging.ts';
+import { parseBrazilianPrice } from '../content-script/index.ts';
 
 // Supabase Local Endpoints & Anon Key
 export const SUPABASE_URL = 'http://127.0.0.1:54321';
@@ -302,9 +303,33 @@ export async function apiRegisterLeadAndAlert(
   payload: TrackItemPayload
 ): Promise<TrackItemResponse> {
   const productId = payload.product_id || payload.p_product_id || '';
-  const targetPrice = payload.target_price ?? payload.p_target_price ?? 0;
+  const rawTargetPrice = payload.target_price ?? payload.p_target_price ?? 0;
+  const targetPrice = typeof rawTargetPrice === 'number' ? rawTargetPrice : parseBrazilianPrice(rawTargetPrice);
   const rawWhatsapp = (payload.whatsapp || payload.p_whatsapp || '').trim();
   const digitsOnly = rawWhatsapp.replace(/\D/g, '');
+
+  // Validação estrita alinhada à RPC register_lead_and_alert
+  if (targetPrice <= 0) {
+    return {
+      success: false,
+      error: 'Preço-alvo deve ser maior que zero.',
+    };
+  }
+
+  if (!productId) {
+    return {
+      success: false,
+      error: 'Produto não encontrado para o ID fornecido.',
+    };
+  }
+
+  if (rawWhatsapp !== '' && digitsOnly.length < 10) {
+    return {
+      success: false,
+      error: 'Número de WhatsApp inválido. Digite DDD + número (ex: 11999998888).',
+    };
+  }
+
   // Se for vazio (opcional no popup), usa telefone demo do lead para registrar no Supabase;
   // Se tiver dígitos válidos, usa os dígitos normalizados; se for inválido, preserva para disparar erro da RPC.
   const whatsapp = rawWhatsapp === '' ? '11999998888' : (digitsOnly.length >= 10 ? digitsOnly : rawWhatsapp);
@@ -328,31 +353,34 @@ export async function apiRegisterLeadAndAlert(
     `${SUPABASE_FALLBACK_URL}/rest/v1/rpc/register_lead_and_alert`,
   ];
 
-  for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(rpcBody),
-      });
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId);
+  if (isUuid) {
+    for (const endpoint of endpoints) {
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(rpcBody),
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        return {
-          success: data.success ?? true,
-          lead_id: data.lead_id,
-          tracked_item_id: data.tracked_item_id,
-          event_id: data.event_id,
-        };
-      } else {
-        const errJson = await res.json().catch(() => ({}));
-        return {
-          success: false,
-          error: errJson.message || `Erro HTTP ${res.status}`,
-        };
+        if (res.ok) {
+          const data = await res.json();
+          return {
+            success: data.success ?? true,
+            lead_id: data.lead_id,
+            tracked_item_id: data.tracked_item_id,
+            event_id: data.event_id,
+          };
+        } else if (res.status === 400 || res.status === 422) {
+          const errJson = await res.json().catch(() => ({}));
+          return {
+            success: false,
+            error: errJson.message || `Erro HTTP ${res.status}`,
+          };
+        }
+      } catch (err) {
+        console.warn(`[API] Endpoint ${endpoint} indisponível para TRACK_ITEM:`, err);
       }
-    } catch (err) {
-      console.warn(`[API] Endpoint ${endpoint} indisponível para TRACK_ITEM:`, err);
     }
   }
 
@@ -852,6 +880,11 @@ export function getMonetizedRedirectUrl(
 
 export function openExternalLink(targetUrl: string): void {
   let finalUrl = targetUrl;
+
+  // Previne tentativas de navegação para a porta 3002 do redirect worker quando inativo
+  if (finalUrl.includes('localhost:3002')) {
+    finalUrl = 'https://www.mercadolivre.com.br';
+  }
 
   if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
     finalUrl = `https://${finalUrl}`;

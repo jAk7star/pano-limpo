@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Header } from './components/Header.tsx';
 import { ProductHero } from './components/ProductHero.tsx';
-import { DealBadge } from './components/DealBadge.tsx';
-import { OlfactoryAccords } from './components/OlfactoryAccords.tsx';
-import { StoreComparison } from './components/StoreComparison.tsx';
 import { PriceAlertForm } from './components/PriceAlertForm.tsx';
-import { PriceHistoryChart } from './components/PriceHistoryChart.tsx';
 import { SavedProductsList } from './components/SavedProductsList.tsx';
 import { ExpandedDashboard } from './components/ExpandedDashboard.tsx';
+import { ShaderBackground } from './components/ShaderBackground.tsx';
 import {
   searchProducts,
   matchProductContext,
@@ -188,13 +185,27 @@ async function syncFromActiveTab(tab: chrome.tabs.Tab): Promise<ActiveProductCon
           }
 
           let coupon: string | undefined;
-          const couponEl = document.querySelector(
-            '.ui-pdp-promotions-pill-label, .ui-pdp-promotions-pill, .ui-pdp-coupons__title, .ui-pdp-coupons__pill, .andes-badge--coupon, [data-testid="coupon-tag"], [class*="coupon"], [class*="cupom"]'
+          const couponEls = document.querySelectorAll(
+            '.ui-pdp-promotions-pill, .ui-pdp-promotions-pill-label, .ui-pdp-coupons__pill, .ui-pdp-coupons__title, .ui-pdp-coupon-label, .ui-pdp-action-modal__link, .andes-badge--coupon, [data-testid="coupon-tag"], [class*="coupon"], [class*="cupom"]'
           );
-          if (couponEl) {
-            const dataCoupon = couponEl.getAttribute('data-coupon');
-            const text = dataCoupon || couponEl.textContent?.trim().replace(/\s+/g, ' ');
-            if (text && text.length >= 3) coupon = text;
+          for (const el of Array.from(couponEls)) {
+            const dataCoupon = el.getAttribute('data-coupon');
+            let text = dataCoupon?.trim() || el.textContent?.trim().replace(/\s+/g, ' ');
+
+            if (text && text.toLowerCase() === 'cupom' && el.parentElement) {
+              const pText = el.parentElement.textContent?.trim().replace(/\s+/g, ' ');
+              if (pText && pText.length > text.length) text = pText;
+            }
+
+            if (
+              text &&
+              text.length >= 3 &&
+              !/sem juros|^\d+x\b|em\s+(?:at[eé]\s+)?\d+x|frete gr[aá]tis|envio gr[aá]tis/i.test(text) &&
+              /cupom|coupon|voucher|\b\d+%\s*off\b|\boff\b|\bdesconto\b|\beconomize\b/i.test(text)
+            ) {
+              coupon = text.length > 50 ? text.slice(0, 47) + '...' : text;
+              break;
+            }
           }
 
           return {
@@ -288,7 +299,8 @@ export const Popup: React.FC = () => {
 
   // Detecta se a página foi aberta em Modo Widescreen / Aba Completa
   const isExpandedMode =
-    typeof window !== 'undefined' && window.location.search.includes('mode=expanded');
+    typeof window !== 'undefined' &&
+    (window.location.search.includes('mode=expanded') || window.innerWidth > 600);
 
   // Dispara a Raspagem Ao Vivo das Lojas Parceiras via Worker Microservice (/api/live-compare)
   useEffect(() => {
@@ -547,8 +559,9 @@ export const Popup: React.FC = () => {
       setIsSupportedStore(storeDetected);
       setActiveStoreName(getStoreNameFromUrl(currentTab?.url));
 
-      // Se a aba ativa for uma loja suportada, prioriza sincronização com a página aberta
-      if (storeDetected && currentTab) {
+      // Se a aba ativa for uma loja suportada, prioriza sincronização imediata com a página aberta
+      if (storeDetected && currentTab && currentTab.url) {
+        // 1. Tenta sincronização direta com a página aberta
         const synced = await syncFromActiveTab(currentTab);
         if (synced && synced.title) {
           await setDetectedProduct(synced);
@@ -556,14 +569,7 @@ export const Popup: React.FC = () => {
           return;
         }
 
-        // Se a sincronização direta não respondeu, tenta ler do storage local se for do mesmo domínio
-        const stored = await getDetectedProduct();
-        if (stored && stored.title && stored.domain && currentTab.url?.includes(stored.domain)) {
-          await loadProductContext(stored);
-          return;
-        }
-
-        // Tenta fallback imediato de emergência via URL da aba aberta
+        // 2. Extração imediata e limpa a partir da URL da aba ativa (sem vazar dados de outro anúncio)
         const fromUrl = extractProductFromTabUrl(currentTab.url);
         if (fromUrl && fromUrl.title) {
           await setDetectedProduct(fromUrl);
@@ -571,16 +577,15 @@ export const Popup: React.FC = () => {
           return;
         }
 
-        // Se está na loja suportada mas não sincronizou nem tem cache da mesma loja,
-        // sinaliza necessidade de recarregar a aba
-        setNeedsTabRefresh(true);
-      }
+        // 3. Só consulta storage se a URL armazenada for EXATAMENTE a mesma da aba aberta
+        const stored = await getDetectedProduct();
+        if (stored && stored.url && stored.url === currentTab.url) {
+          await loadProductContext(stored);
+          return;
+        }
 
-      // Fallback para storage existente
-      const active = await getDetectedProduct();
-      if (active && active.title && active.title.length > 3) {
-        await loadProductContext(active);
-        return;
+        // Sinaliza necessidade de recarregar aba apenas se não conseguiu ler
+        setNeedsTabRefresh(true);
       }
 
       // Se não há página ativa detectada, abre busca/lista de catálogo padrão
@@ -619,7 +624,10 @@ export const Popup: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-[390px] min-h-screen bg-[#0e0f12] text-[#F3F4F6] flex flex-col font-mono border-r border-[#22242b] overflow-x-hidden">
+    <div className="relative w-full max-w-[390px] min-h-screen bg-[#0e0f12] text-[#F3F4F6] flex flex-col font-sans border-r border-[#22242b] overflow-x-hidden selection:bg-[#C85A32] selection:text-white">
+      {/* Paper Shaders WebGL Background */}
+      <ShaderBackground />
+
       <Header
         canGoBack={viewMode === 'detail' || viewMode === 'saved'}
         onBack={() => setViewMode('list')}
@@ -627,44 +635,44 @@ export const Popup: React.FC = () => {
       />
 
       {/* Tabs de Navegação Principal */}
-      <div className="flex border-b border-[#22242b] bg-[#14151a] shrink-0 text-xs font-bold">
+      <div className="flex border-b border-[#22242b]/80 bg-[#14151a]/80 backdrop-blur-md shrink-0 text-xs font-bold relative z-10">
         <button
           onClick={() => setViewMode(selectedProduct ? 'detail' : 'list')}
-          className={`flex-1 py-2.5 text-center transition-colors border-b-2 flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 py-2.5 text-center transition-all border-b-2 flex items-center justify-center gap-1.5 cursor-pointer js-animate-btn ${
             viewMode === 'detail' || viewMode === 'list'
-              ? 'border-[#C85A32] text-[#C85A32] bg-[#1A1C22]'
-              : 'border-transparent text-[#94A3B8] hover:text-white'
+              ? 'border-[#C85A32] text-[#C85A32] bg-[#1A1C22]/60'
+              : 'border-transparent text-[#94A3B8] hover:text-white hover:bg-white/[0.02]'
           }`}
         >
           <Compass className="w-3.5 h-3.5" />
-          <span>Comparador</span>
+          <span className="tracking-wide">Comparador</span>
         </button>
 
         <button
           onClick={() => setViewMode('saved')}
-          className={`flex-1 py-2.5 text-center transition-colors border-b-2 flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 py-2.5 text-center transition-all border-b-2 flex items-center justify-center gap-1.5 cursor-pointer js-animate-btn ${
             viewMode === 'saved'
-              ? 'border-[#C85A32] text-[#C85A32] bg-[#1A1C22]'
-              : 'border-transparent text-[#94A3B8] hover:text-white'
+              ? 'border-[#C85A32] text-[#C85A32] bg-[#1A1C22]/60'
+              : 'border-transparent text-[#94A3B8] hover:text-white hover:bg-white/[0.02]'
           }`}
         >
           <BookmarkCheck className="w-3.5 h-3.5" />
-          <span>Meus Salvos (Cache)</span>
+          <span className="tracking-wide">Meus Salvos (Cache)</span>
         </button>
       </div>
 
       {/* Barra de Sincronização com a Página Ativa da Loja */}
       {isSupportedStore && (
-        <div className="px-3.5 py-2.5 bg-[#14151a] border-b border-[#22242b] shrink-0 space-y-2">
+        <div className="px-3.5 py-2.5 bg-[#14151a]/75 backdrop-blur-md border-b border-[#22242b]/80 shrink-0 space-y-2 relative z-10">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-[#94A3B8] truncate">
-              Página ativa: <strong className="text-[#E5E7EB]">{activeStoreName}</strong>
+            <span className="text-[10px] text-[#94A3B8] truncate font-mono">
+              Página ativa: <strong className="text-[#E5E7EB] font-bold">{activeStoreName}</strong>
             </span>
             <button
               id="elitebot-sync-active-tab"
               onClick={handleManualSync}
               disabled={syncingDom}
-              className="px-2.5 py-1.5 min-h-[34px] rounded bg-[#C85A32] hover:bg-[#9A3412] disabled:opacity-60 text-white text-[11px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+              className="px-3 py-1.5 min-h-[34px] rounded-xl bg-gradient-to-r from-[#C85A32] to-[#B8522B] disabled:opacity-60 text-white text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 btn-authority-primary js-animate-btn shadow-md shadow-[#C85A32]/20"
             >
               {syncingDom ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -678,8 +686,8 @@ export const Popup: React.FC = () => {
           </div>
 
           {needsTabRefresh && (
-            <div className="p-2.5 rounded-lg bg-[#1A1C22] border border-[#C85A32]/40 text-[10px] text-[#94A3B8] space-y-1.5">
-              <p>
+            <div className="p-2.5 rounded-xl bg-[#1A1C22]/90 border border-[#C85A32]/40 text-[10px] text-[#94A3B8] space-y-1.5">
+              <p className="leading-relaxed">
                 Não consegui ler esta página. Se a extensão foi recarregada, a aba precisa ser
                 atualizada para reativar a leitura.
               </p>
@@ -687,7 +695,7 @@ export const Popup: React.FC = () => {
                 id="elitebot-reload-active-tab"
                 onClick={handleReloadActiveTab}
                 disabled={syncingDom}
-                className="w-full py-1.5 min-h-[34px] rounded bg-[#282B34] hover:bg-[#33363f] text-[#C85A32] font-bold cursor-pointer"
+                className="w-full py-2 min-h-[34px] rounded-xl bg-[#282B34] hover:bg-[#33363f] text-[#C85A32] font-bold cursor-pointer btn-authority-secondary js-animate-btn"
               >
                 Recarregar aba e sincronizar
               </button>
@@ -696,23 +704,23 @@ export const Popup: React.FC = () => {
         </div>
       )}
 
-      {/* Barra de Busca Minimalista */}
-      {viewMode !== 'saved' && (
-        <div className="px-3.5 py-2.5 bg-[#14151a] border-b border-[#22242b] shrink-0">
+      {/* Barra de Busca apenas na listagem de catálogo */}
+      {viewMode === 'list' && (
+        <div className="px-3.5 py-2.5 bg-[#14151a]/75 backdrop-blur-md border-b border-[#22242b]/80 shrink-0 relative z-10">
           <form onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="flex-1 flex items-center bg-[#0e0f12] border border-[#27272a] rounded px-3 py-1.5 text-xs focus-within:border-[#c85a32]">
+            <div className="flex-1 flex items-center bg-[#0e0f12]/90 border border-[#27272a] rounded-xl px-3 py-1.5 text-xs focus-within:border-[#c85a32] shadow-inner">
               <Search className="w-3.5 h-3.5 text-[#71717a] mr-2 shrink-0" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar produto, marca ou sapato..."
-                className="bg-transparent border-none p-0 text-xs text-white placeholder-[#52525b] focus:outline-none w-full font-mono"
+                className="bg-transparent border-none p-0 text-xs text-white placeholder-[#52525b] focus:outline-none w-full font-sans"
               />
             </div>
             <button
               type="submit"
-              className="px-3 py-1.5 rounded bg-[#c85a32] hover:bg-[#b54f2a] text-white text-xs font-mono font-medium transition-colors"
+              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#c85a32] to-[#b54f2a] text-white text-xs font-bold transition-all btn-authority-primary js-animate-btn shadow-sm"
             >
               Buscar
             </button>
@@ -721,7 +729,7 @@ export const Popup: React.FC = () => {
       )}
 
       {/* Conteúdo Principal com Scroll Interno */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 scrollbar-thin relative z-10">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-2 text-[#94A3B8]">
             <Loader2 className="w-6 h-6 animate-spin text-[#C85A32]" />
@@ -759,7 +767,7 @@ export const Popup: React.FC = () => {
           /* Visão da Lista de Salvos no Cache Local */
           <SavedProductsList />
         ) : viewMode === 'detail' && selectedProduct ? (
-          /* Visão de Detalhes do Produto */
+          /* Visão de Detalhes do Produto: Limpa & Direta para Monitoramento */
           <div className="space-y-3">
             <ProductHero product={selectedProduct} />
 
@@ -780,24 +788,6 @@ export const Popup: React.FC = () => {
                 </span>
               </div>
             )}
-
-            <DealBadge
-              classification={selectedProduct.offers[0]?.classification || 'excellent'}
-              savingsPercent={20}
-            />
-
-            {/* Exibe notas olfativas APENAS se for perfume */}
-            {selectedProduct.accords && (
-              <OlfactoryAccords accords={selectedProduct.accords} />
-            )}
-
-            <PriceHistoryChart
-              currentPrice={selectedProduct.offers[0]?.current_price || 149.9}
-              lowestPrice={selectedProduct.lowest_price_90d || 139.9}
-              timeframe="180 Dias"
-            />
-
-            <StoreComparison offers={selectedProduct.offers} isLiveSyncing={isLiveSyncing} />
 
             <PriceAlertForm
               productId={selectedProduct.id}
@@ -839,20 +829,20 @@ export const Popup: React.FC = () => {
                     <div
                       key={item.id}
                       onClick={() => handleSelectProduct(item)}
-                      className="p-3 bg-[#1A1C22] border border-[#282B34] hover:border-[#C85A32]/60 rounded-xl transition-all cursor-pointer flex items-center justify-between gap-3 group"
+                      className="p-3 bg-[#1A1C22]/90 backdrop-blur-sm border border-[#282B34] hover:border-[#C85A32]/60 rounded-xl transition-all cursor-pointer flex items-center justify-between gap-3 group js-animate-card shadow-sm"
                     >
                       <div className="flex items-center gap-3 truncate">
-                        <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#282B34] flex items-center justify-center text-[#C85A32] shrink-0 font-bold text-xs">
+                        <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#282B34] flex items-center justify-center text-[#C85A32] shrink-0 font-bold text-xs font-mono">
                           {item.name.charAt(0)}
                         </div>
                         <div className="truncate space-y-0.5">
-                          <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-[#282B34] text-[#C85A32] uppercase">
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-[#282B34] text-[#C85A32] uppercase tracking-wide">
                             {item.category_name}
                           </span>
-                          <h3 className="text-xs font-bold text-[#F3F4F6] group-hover:text-[#C85A32] transition-colors truncate">
+                          <h3 className="text-xs font-bold text-[#F3F4F6] group-hover:text-[#C85A32] transition-colors truncate font-sans">
                             {item.name}
                           </h3>
-                          <p className="text-[10px] text-[#94A3B8]">
+                          <p className="text-[10px] text-[#94A3B8] font-mono">
                             Melhor loja:{' '}
                             <strong className="text-[#E5E7EB]">
                               {best?.store_name || 'Loja Parceira'}
@@ -862,10 +852,10 @@ export const Popup: React.FC = () => {
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className="text-xs font-extrabold text-[#F3F4F6]">
-                          R$ {best?.current_price.toFixed(2) || '0.00'}
+                        <div className="text-xs font-extrabold text-[#F3F4F6] font-mono tabular-nums">
+                          R$ {best?.current_price.toFixed(2).replace('.', ',') || '0,00'}
                         </div>
-                        <span className="text-[9.5px] font-bold text-[#C85A32] flex items-center justify-end gap-0.5">
+                        <span className="text-[9.5px] font-bold text-[#C85A32] flex items-center justify-end gap-0.5 group-hover:translate-x-0.5 transition-transform">
                           Ver Lojas <ArrowRight className="w-3 h-3" />
                         </span>
                       </div>
@@ -878,15 +868,9 @@ export const Popup: React.FC = () => {
         )}
       </div>
 
-      <footer className="px-4 py-2 bg-[#1A1C22] border-t border-[#282B34] flex items-center justify-between text-[10px] text-[#94A3B8] shrink-0">
-        <span>Elite Bot v1.0 • Guia do Homem Barato</span>
-        <button
-          onClick={() => openExternalLink('http://localhost:3002/r')}
-          className="text-[#C85A32] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-        >
-          <span>Links Afiliados 302</span>
-          <ExternalLink className="w-2.5 h-2.5" />
-        </button>
+      <footer className="px-4 py-2.5 bg-[#14151A]/85 backdrop-blur-md border-t border-[#22242B] flex items-center justify-between text-[10px] text-[#94A3B8] shrink-0 font-mono relative z-10">
+        <span className="tracking-wide">Elite Bot • Guia do Homem Barato</span>
+        <span className="text-[9px] text-[#64748B]">Mercado Livre Intelligence</span>
       </footer>
     </div>
   );
