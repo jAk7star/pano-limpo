@@ -818,40 +818,41 @@ function renderShadowWidget(
       gap: 8px;
       background: #121214;
       color: #F4F4F5;
-      border: 1px solid rgba(217, 119, 6, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 9999px;
-      padding: 8px 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 15px rgba(217, 119, 6, 0.2);
+      padding: 8px 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
       cursor: pointer;
       font-size: 12px;
-      font-weight: 700;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      font-weight: 600;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
       user-select: none;
     }
 
     .ham-pill:hover {
-      background: #1A1A1E;
-      border-color: #D97706;
-      transform: translateY(-2px);
-      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.75), 0 0 20px rgba(217, 119, 6, 0.35);
+      background: #18191E;
+      border-color: rgba(217, 119, 6, 0.4);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
     }
 
     .ham-pill-brand {
       color: #D97706;
-      font-weight: 800;
-      letter-spacing: 0.05em;
+      font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       font-size: 11px;
     }
 
     .ham-pill-price {
-      background: rgba(16, 185, 129, 0.15);
-      color: #10B981;
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      padding: 2px 7px;
+      background: rgba(16, 185, 129, 0.1);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      padding: 2px 8px;
       border-radius: 9999px;
       font-size: 11px;
-      font-weight: 800;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     .ham-card {
@@ -893,9 +894,9 @@ function renderShadowWidget(
   pillDiv.className = 'ham-pill';
   pillDiv.title = 'Clique para ver o Drip, Preço Histórico e Cupons no FORTUNATO';
   pillDiv.innerHTML = `
-    <span class="ham-pill-brand">🎲 FORTUNATO</span>
+    <span class="ham-pill-brand">FORTUNATO</span>
     <span class="ham-pill-price">R$ ${curPriceStr}</span>
-    <span style="color: #A1A1AA; font-size: 11px;">↗</span>
+    <span style="color: #71717A; font-size: 11px;">↗</span>
   `;
 
   // 5. Card Estrutural Completo (inicia recolhido por padrão)
@@ -908,7 +909,7 @@ function renderShadowWidget(
   headerDiv.className = 'ham-header';
   headerDiv.innerHTML = `
     <div class="ham-brand">
-      <span>🎲 FORTUNATO</span>
+      <span>FORTUNATO</span>
       <span>•</span>
       <span>DRIP & DESCONTO</span>
     </div>

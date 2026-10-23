@@ -728,10 +728,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               <p className="text-xs text-[#A1A1AA] leading-relaxed">
                 Peça coringa versátil para elevar sua presença visual no trabalho e momentos de lazer sem parecer formal demais.
               </p>
-              <div className="pt-1">
-                <span className="text-[11px] text-[#C85A32] font-semibold">
-                  💡 Dica do Consultor: Barra no início do peito do calçado.
-                </span>
+              <div className="pt-1 border-t border-[#27272A]/40 mt-2">
+                <p className="text-[11px] text-[#A1A1AA] leading-snug">
+                  <span className="text-[#C85A32] font-semibold uppercase tracking-wider text-[10px] mr-1.5">Consultoria</span>
+                  Barra no início do peito do calçado para manter a linha vertical limpa.
+                </p>
               </div>
             </div>
 
@@ -743,10 +744,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               <p className="text-xs text-[#A1A1AA] leading-relaxed">
                 Camiseta de alta respirabilidade e toque macio para compor camadas com camisas de linho abertas ou jaquetas.
               </p>
-              <div className="pt-1">
-                <span className="text-[11px] text-[#C85A32] font-semibold">
-                  💡 Dica do Consultor: Gola firme e costura alinhada ao ombro.
-                </span>
+              <div className="pt-1 border-t border-[#27272A]/40 mt-2">
+                <p className="text-[11px] text-[#A1A1AA] leading-snug">
+                  <span className="text-[#C85A32] font-semibold uppercase tracking-wider text-[10px] mr-1.5">Consultoria</span>
+                  Gola firme e costura milimetricamente alinhada à ponta do ombro.
+                </p>
               </div>
             </div>
           </div>
