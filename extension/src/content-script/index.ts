@@ -813,44 +813,87 @@ function renderShadowWidget(
     }
 
     .ham-pill {
-      display: flex;
+      position: relative;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      background: #121214;
+      gap: 0;
+      background: #14151A;
       color: #F4F4F5;
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 9999px;
-      padding: 8px 16px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      padding: 3px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       user-select: none;
+      max-width: 44px;
+      overflow: hidden;
+      white-space: nowrap;
     }
 
     .ham-pill:hover {
-      background: #18191E;
-      border-color: rgba(217, 119, 6, 0.4);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      background: #181920;
+      border-color: rgba(217, 119, 6, 0.5);
+      max-width: 220px;
+      padding-right: 12px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 15px rgba(217, 119, 6, 0.2);
+      transform: translateY(-2px);
+    }
+
+    .ham-pill-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      background: #1E2028;
+      border: 1px solid rgba(217, 119, 6, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      shrink-0: 0;
+      color: #D97706;
+      transition: transform 0.2s ease;
+    }
+
+    .ham-pill:hover .ham-pill-icon {
+      transform: scale(1.05);
+      border-color: #D97706;
+    }
+
+    .ham-pill-content {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 8px;
+      opacity: 0;
+      transform: translateX(-4px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      pointer-events: none;
+    }
+
+    .ham-pill:hover .ham-pill-content {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
     }
 
     .ham-pill-brand {
       color: #D97706;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      font-size: 11px;
+      font-size: 10px;
+      font-family: inherit;
     }
 
     .ham-pill-price {
-      background: rgba(16, 185, 129, 0.1);
+      background: rgba(16, 185, 129, 0.12);
       color: #34D399;
-      border: 1px solid rgba(16, 185, 129, 0.2);
-      padding: 2px 8px;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      padding: 1.5px 6px;
       border-radius: 9999px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
@@ -888,15 +931,23 @@ function renderShadowWidget(
     product.blog_article_url ||
     'https://homemacimadamedia.com/artigos/camisa-linho-guia-estilo';
 
-  // 4. Pílula Flutuante Discreta (inicia visível no canto da tela, sem obstruir botões)
+  // 4. Pílula Flutuante Discreta (inicia como botão circular compacto e expande ao hover com micro-badge)
   const pillDiv = document.createElement('div');
   pillDiv.id = 'hamFloatingPill';
   pillDiv.className = 'ham-pill';
-  pillDiv.title = 'Clique para ver o Drip, Preço Histórico e Cupons no FORTUNATO';
+  pillDiv.title = 'FORTUNATO — Clique para ver Drip, Cupons e Histórico';
   pillDiv.innerHTML = `
-    <span class="ham-pill-brand">FORTUNATO</span>
-    <span class="ham-pill-price">R$ ${curPriceStr}</span>
-    <span style="color: #71717A; font-size: 11px;">↗</span>
+    <div class="ham-pill-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+        <circle cx="12" cy="14" r="2" fill="currentColor" opacity="0.6" />
+      </svg>
+    </div>
+    <div class="ham-pill-content">
+      <span class="ham-pill-brand">FORTUNATO</span>
+      <span class="ham-pill-price">R$ ${curPriceStr}</span>
+      <span style="color: #71717A; font-size: 10px;">↗</span>
+    </div>
   `;
 
   // 5. Card Estrutural Completo (inicia recolhido por padrão)
