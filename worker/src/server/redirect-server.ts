@@ -70,6 +70,54 @@ export function startRedirectServer(): http.Server {
         return;
       }
 
+      // -------------------------------------------------------------
+      // Rotas de Manutenção Protegidas por Token (Decisões 1 e 2)
+      // -------------------------------------------------------------
+      if (pathname.startsWith('/api/maintenance/')) {
+        const authHeader = req.headers['x-maintenance-token'] || req.headers['authorization'];
+        const configuredKey = process.env.ELITEBOT_MAINTENANCE_KEY || 'elitebot_secure_maint_2026';
+        const rawToken = Array.isArray(authHeader) ? authHeader[0] : authHeader || '';
+        const token = rawToken.replace(/^Bearer\s+/i, '').trim();
+
+        if (!token || token !== configuredKey) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Acesso não autorizado. Header x-maintenance-token inválido.' }));
+          return;
+        }
+
+        // Endpoint de Expurgo Seguro de Notificações Processadas > 30 dias (Decisão 1)
+        if (pathname === '/api/maintenance/queue/purge-processed' && req.method === 'DELETE') {
+          const daysParam = parseInt(parsedUrl.searchParams.get('days') || '30', 10);
+          const days = isNaN(daysParam) || daysParam < 1 ? 30 : daysParam;
+
+          try {
+            const deleteRes = await db.query<{ deleted_count: number }>(
+              `DELETE FROM notification_queue
+                WHERE processed = TRUE
+                  AND COALESCE(processed_at, created_at) < (NOW() - ($1 || ' days')::INTERVAL)
+               RETURNING id`,
+              [days]
+            );
+
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(
+              JSON.stringify({
+                success: true,
+                purged_count: deleteRes.rowCount || 0,
+                retention_days: days,
+                timestamp: new Date().toISOString(),
+              })
+            );
+            return;
+          } catch (dbErr) {
+            console.error('[maintenance] Erro ao expurgar fila:', dbErr);
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Erro ao executar expurgo no banco.' }));
+            return;
+          }
+        }
+      }
+
       // Rota de Raspagem e Sincronização Estrita de Preços Ao Vivo (Zero Falsos Positivos)
       if (pathname === '/api/live-compare') {
         const productId = parsedUrl.searchParams.get('product_id') || parsedUrl.searchParams.get('id');

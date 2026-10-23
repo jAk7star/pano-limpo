@@ -113,22 +113,25 @@ function parseAndesMoneyAmount(container: Element | null): number | undefined {
  * Extrator Robusto Anti-Falso-Positivo para Preços em Páginas de Detalhe (PDP)
  * Desconsidera expressamente preços originais riscados (<s>, <del>, .line-through)
  */
-function extractPriceFromDOM(): number | undefined {
+export function extractPriceFromDOM(doc?: Document | any): number | undefined {
+  const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
+  if (!targetDoc) return undefined;
+
   // 1. Mercado Livre: Prioridade para o preço vigente com desconto (.ui-pdp-price__second-line)
-  const mlSecondLine = document.querySelector('.ui-pdp-price__second-line');
+  const mlSecondLine = targetDoc.querySelector('.ui-pdp-price__second-line');
   if (mlSecondLine) {
     const price = parseAndesMoneyAmount(mlSecondLine);
     if (price) return price;
   }
 
   // 2. Mercado Livre: Preço regular (quando não há segundo preço ou sem desconto)
-  const mlPriceContainers = document.querySelectorAll(
-    '.ui-pdp-price__main-container, .ui-pdp-price, .ui-pdp-container__row--price, [data-testid="price-part"]'
+  const mlPriceContainers = targetDoc.querySelectorAll(
+    '.ui-pdp-price__main-container, .ui-pdp-price, .ui-pdp-container__row--price, [data-testid="price-part"], .poly-price__current'
   );
   for (const container of Array.from(mlPriceContainers)) {
     const moneyAmounts = container.querySelectorAll('.andes-money-amount');
     for (const moneyAmount of Array.from(moneyAmounts)) {
-      if (moneyAmount.closest('s, del, .ui-pdp-price__original-value, .ui-pdp-price__part--original, .ui-pdp-price__subtitles, .ui-pdp-color--GREEN')) {
+      if (moneyAmount.closest('s, del, .ui-pdp-price__original-value, .ui-pdp-price__part--original, .ui-pdp-price__subtitles, .ui-pdp-color--GREEN, .poly-price__original-value')) {
         continue;
       }
       const price = parseAndesMoneyAmount(moneyAmount);
@@ -137,7 +140,7 @@ function extractPriceFromDOM(): number | undefined {
   }
 
   // 3. Mercado Livre Fallback: Elemento de preço não cortado
-  const mlActivePricePart = document.querySelector(
+  const mlActivePricePart = targetDoc.querySelector(
     '.ui-pdp-price__part:not(s *):not(del *):not(.ui-pdp-price__original-value *):not(.ui-pdp-price__part--original *)'
   );
   if (mlActivePricePart) {
@@ -150,7 +153,7 @@ function extractPriceFromDOM(): number | undefined {
   }
 
   // 4. Amazon: Price to pay ou corePriceDisplay
-  const amazonPriceEl = document.querySelector(
+  const amazonPriceEl = targetDoc.querySelector(
     '#corePriceDisplay_desktop_feature_div .priceToPay .a-price-whole, #corePrice_desktop .priceToPay .a-price-whole, .a-price.aok-align-center .a-price-whole'
   );
   if (amazonPriceEl && amazonPriceEl.textContent) {
@@ -163,17 +166,18 @@ function extractPriceFromDOM(): number | undefined {
     }
   }
 
-  // 5. Meta OpenGraph price
-  const ogPrice =
-    document.querySelector('meta[property="og:price:amount"]')?.getAttribute('content') ||
-    document.querySelector('meta[property="product:price:amount"]')?.getAttribute('content');
-  if (ogPrice && !isNaN(parseFloat(ogPrice))) {
-    const parsed = parseFloat(ogPrice);
+  // 5. Meta OpenGraph e Schema de Produto (itemprop="price" / og:price:amount)
+  const metaPrice =
+    targetDoc.querySelector('meta[property="product:price:amount"]')?.getAttribute('content') ||
+    targetDoc.querySelector('meta[property="og:price:amount"]')?.getAttribute('content') ||
+    targetDoc.querySelector('meta[itemprop="price"]')?.getAttribute('content');
+  if (metaPrice && !isNaN(parseFloat(metaPrice))) {
+    const parsed = parseFloat(metaPrice);
     if (parsed > 0) return parsed;
   }
 
-  // 6. Itemprop="price"
-  const itempropEl = document.querySelector('[itemprop="price"]:not(s *):not(del *):not(.line-through *)');
+  // 6. Itemprop="price" no corpo da página
+  const itempropEl = targetDoc.querySelector('[itemprop="price"]:not(s *):not(del *):not(.line-through *)');
   if (itempropEl) {
     const content = itempropEl.getAttribute('content') || itempropEl.getAttribute('value') || itempropEl.textContent;
     if (content) {
@@ -184,7 +188,7 @@ function extractPriceFromDOM(): number | undefined {
 
   // 7. Schema.org JSON-LD para Mercado Livre e e-commerces estruturados
   try {
-    const jsonLdScripts = document.querySelectorAll('script[type="application/ld+json"]');
+    const jsonLdScripts = targetDoc.querySelectorAll('script[type="application/ld+json"]');
     for (const script of Array.from(jsonLdScripts)) {
       if (!script.textContent) continue;
       const data = JSON.parse(script.textContent);
@@ -204,7 +208,7 @@ function extractPriceFromDOM(): number | undefined {
   }
 
   // 8. Classes genéricas de preço em oferta ativa
-  const priceEls = document.querySelectorAll(
+  const priceEls = targetDoc.querySelectorAll(
     '.sales-price, .best-price, .spot-price, .price-tag-fraction, .product-price, .skuBestPrice, .andes-money-amount__fraction'
   );
   for (const el of Array.from(priceEls)) {
@@ -223,54 +227,62 @@ function extractPriceFromDOM(): number | undefined {
 /**
  * Extrator Confiável de Título do Produto no DOM
  */
-function extractTitleFromDOM(): string {
+export function extractTitleFromDOM(doc?: Document | any): string {
+  const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
+  if (!targetDoc) return '';
+
   // 1. Mercado Livre PDP
   const mlTitle =
-    document.querySelector('h1.ui-pdp-title')?.textContent?.trim() ||
-    document.querySelector('.ui-pdp-title')?.textContent?.trim() ||
-    document.querySelector('[data-testid="pdp-title"]')?.textContent?.trim();
+    targetDoc.querySelector('h1.ui-pdp-title')?.textContent?.trim() ||
+    targetDoc.querySelector('.ui-pdp-title')?.textContent?.trim() ||
+    targetDoc.querySelector('[data-testid="pdp-title"]')?.textContent?.trim() ||
+    targetDoc.querySelector('.poly-component__title')?.textContent?.trim();
   if (mlTitle && mlTitle.length > 2) return mlTitle;
 
   // 2. Amazon PDP
   const amazonTitle =
-    document.querySelector('#productTitle')?.textContent?.trim() ||
-    document.querySelector('#title')?.textContent?.trim();
+    targetDoc.querySelector('#productTitle')?.textContent?.trim() ||
+    targetDoc.querySelector('#title')?.textContent?.trim();
   if (amazonTitle && amazonTitle.length > 2) return amazonTitle;
 
   // 3. Classes comuns em lojas parceiras de moda/calçados/perfumaria
   const storeTitle =
-    document.querySelector('.product-name, .product-title, [itemprop="name"]')?.textContent?.trim();
+    targetDoc.querySelector('.product-name, .product-title, [itemprop="name"]')?.textContent?.trim();
   if (storeTitle && storeTitle.length > 2) return storeTitle;
 
   // 4. h1 padrão
-  const h1 = document.querySelector('h1')?.textContent?.trim();
+  const h1 = targetDoc.querySelector('h1')?.textContent?.trim();
   if (h1 && h1.length > 2) return h1;
 
   // 5. OpenGraph title
-  const ogTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim();
+  const ogTitle = targetDoc.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim();
   if (ogTitle && ogTitle.length > 2) {
     return ogTitle.replace(/\s*\|\s*(Mercado\s*Livre|Amazon|Netshoes|Dafiti|Renner|C&A).*$/i, '').trim();
   }
 
   // 6. document.title limpo
-  return document.title.replace(/\s*\|\s*(Mercado\s*Livre|Amazon|Netshoes|Dafiti|Renner|C&A).*$/i, '').trim();
+  return (targetDoc.title || '').replace(/\s*\|\s*(Mercado\s*Livre|Amazon|Netshoes|Dafiti|Renner|C&A).*$/i, '').trim();
 }
 
 /**
  * Extrator de Imagem do Produto no DOM
  */
-function extractImageUrlFromDOM(): string | undefined {
+export function extractImageUrlFromDOM(doc?: Document | any): string | undefined {
+  const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
+  if (!targetDoc) return undefined;
+
   const mlImg =
-    document.querySelector('.ui-pdp-gallery__figure img')?.getAttribute('src') ||
-    document.querySelector('.ui-pdp-image.ui-pdp-gallery--zoom img')?.getAttribute('src') ||
-    document.querySelector('.ui-pdp-gallery img')?.getAttribute('src');
+    targetDoc.querySelector('.ui-pdp-gallery__figure img')?.getAttribute('src') ||
+    targetDoc.querySelector('.ui-pdp-image.ui-pdp-gallery--zoom img')?.getAttribute('src') ||
+    targetDoc.querySelector('.ui-pdp-gallery img')?.getAttribute('src') ||
+    targetDoc.querySelector('.poly-component__picture img')?.getAttribute('src');
   if (mlImg && mlImg.startsWith('http')) return mlImg;
 
   const amazonImg =
-    document.querySelector('#landingImage, #imgBlkFront')?.getAttribute('src');
+    targetDoc.querySelector('#landingImage, #imgBlkFront')?.getAttribute('src');
   if (amazonImg && amazonImg.startsWith('http')) return amazonImg;
 
-  const ogImg = document.querySelector('meta[property="og:image"]')?.getAttribute('content');
+  const ogImg = targetDoc.querySelector('meta[property="og:image"]')?.getAttribute('content');
   if (ogImg && ogImg.startsWith('http')) return ogImg;
 
   return undefined;
@@ -923,12 +935,15 @@ function renderShadowWidget(
     ${product.coupon ? `<span class="ham-coupon-badge" style="display: inline-block; font-size: 10px; font-weight: 700; color: #10B981; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 4px; padding: 2px 6px;">🎟️ ${product.coupon}</span>` : ''}
   `;
 
+  const escapeHtml = (str: string): string =>
+    (str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m] || m);
+
   // Link do Artigo Educativo do Blog
   const blogDiv = document.createElement('div');
   blogDiv.className = 'ham-blog-container';
   blogDiv.innerHTML = `
-    <a id="hamBlogLink" class="ham-blog-link" href="${blogUrl}" target="_blank" rel="noopener noreferrer">
-      Guia de Estilo: Como Usar ${product.title} ↗
+    <a id="hamBlogLink" class="ham-blog-link" href="${escapeHtml(blogUrl)}" target="_blank" rel="noopener noreferrer">
+      Guia de Estilo: Como Usar ${escapeHtml(product.title)} ↗
     </a>
   `;
 
@@ -955,11 +970,11 @@ function renderShadowWidget(
 
     cardEl.innerHTML = `
       <div class="ham-combo-header">
-        <span class="ham-combo-title"><strong>${combo.complement.title}</strong></span>
+        <span class="ham-combo-title"><strong>${escapeHtml(combo.complement.title)}</strong></span>
         <span class="ham-combo-price">R$ ${complementPriceStr}</span>
       </div>
-      <p class="ham-combo-tip">${combo.stylist_tip}</p>
-      <a class="ham-combo-cta" data-prod-id="${combo.complement.id}" href="${combo.complement.affiliate_url}" target="_blank" rel="noopener noreferrer">
+      <p class="ham-combo-tip">${escapeHtml(combo.stylist_tip)}</p>
+      <a class="ham-combo-cta" data-prod-id="${escapeHtml(combo.complement.id)}" href="${escapeHtml(combo.complement.affiliate_url)}" target="_blank" rel="noopener noreferrer">
         Ver Peça Afiliada ↗
       </a>
     `;
@@ -977,7 +992,7 @@ function renderShadowWidget(
     combosDiv.appendChild(cardEl);
   });
 
-  // Formulário de Captura de WhatsApp
+  // Formulário de Captura de Alerta com Aviso LGPD (Decisão 2)
   const leadFormDiv = document.createElement('div');
   leadFormDiv.className = 'ham-lead-form';
   leadFormDiv.innerHTML = `
@@ -986,6 +1001,9 @@ function renderShadowWidget(
     <div class="ham-form-row">
       <input id="userWhatsapp" class="ham-input" type="tel" placeholder="(DDD) 99999-9999" />
       <button id="btnTrack" class="ham-btn-track" type="button">Monitorar Preço</button>
+    </div>
+    <div style="font-size: 10px; color: #71717A; margin-top: 4px; line-height: 1.3;">
+      🔒 <em>Ao monitorar, você concorda com o envio de alertas conforme a LGPD.</em>
     </div>
     <div id="hamFeedback" class="ham-feedback"></div>
   `;

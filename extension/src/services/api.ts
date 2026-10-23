@@ -866,29 +866,22 @@ export async function createPriceAlert(productId: string, targetPrice: number): 
   }
 }
 
+import { decorateAffiliateUrl } from './affiliates.ts';
+
 export function getMonetizedRedirectUrl(
   _offerId: string,
   _campaign = 'extension_popup',
   fallbackUrl?: string
 ): string {
-  // Abre diretamente o link do produto no Mercado Livre sem passar por portas locais inativas
+  // Abre diretamente o link do produto no Mercado Livre ou Amazon sem passar por portas locais inativas
   if (fallbackUrl && (fallbackUrl.startsWith('http://') || fallbackUrl.startsWith('https://'))) {
-    return fallbackUrl;
+    return decorateAffiliateUrl(fallbackUrl);
   }
   return 'https://www.mercadolivre.com.br';
 }
 
 export function openExternalLink(targetUrl: string): void {
-  let finalUrl = targetUrl;
-
-  // Previne tentativas de navegação para a porta 3002 do redirect worker quando inativo
-  if (finalUrl.includes('localhost:3002')) {
-    finalUrl = 'https://www.mercadolivre.com.br';
-  }
-
-  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
-    finalUrl = `https://${finalUrl}`;
-  }
+  const finalUrl = decorateAffiliateUrl(targetUrl);
 
   if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
     chrome.tabs.create({ url: finalUrl });

@@ -508,8 +508,12 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full bg-[#121316] border border-[#282B34] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder-[#52525B] focus:outline-none focus:border-[#C85A32] transition-colors shadow-inner"
-            placeholder="Seu e-mail para newsletter e alertas (opcional)"
+            placeholder="Seu e-mail para receber o alerta de preço (opcional)"
           />
+        </div>
+        <div className="text-[9.5px] text-[#71717A] px-1 flex items-center gap-1">
+          <span>🔒</span>
+          <span>Notificações enviadas exclusivamente por e-mail com proteção LGPD.</span>
         </div>
       </div>
 

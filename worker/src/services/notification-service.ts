@@ -272,7 +272,7 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<Noti
   }
 
   // Fallback Mock se nenhum provedor estiver configurado nas variáveis de ambiente
-  console.log(`[notification-service][Email Dev Log] Assunto: ${subject} -> Destinatário: ${recipient}`);
+  console.log(`[notification-service][Email Dev Log] Assunto: ${subject} -> Destinatário: ${maskEmail(recipient)}`);
   return { channel: 'email', success: true, messageId: `mock-email-${Date.now()}` };
 }
 
@@ -303,26 +303,31 @@ async function sendPushNotification(payload: NotificationPayload): Promise<Notif
   return { channel: 'push', success: true, messageId: `push-${Date.now()}` };
 }
 
+function maskEmail(email?: string): string {
+  if (!email || !email.includes('@')) return '***@***.com';
+  const [local, domain] = email.split('@');
+  const visible = local.length > 2 ? local.substring(0, 2) : local.substring(0, 1);
+  return `${visible}***@${domain}`;
+}
+
 /**
  * Orquestrador principal de notificações do Elite Bot
+ * Modo Estrito LGPD: Somente canal de e-mail ativo conforme governança de privacidade.
  */
 export async function sendPriceAlertNotification(
   payload: NotificationPayload,
 ): Promise<NotificationResult[]> {
+  const maskedEmail = maskEmail(payload.userEmail);
   console.log(
-    `[notification-service] Processando disparos de alerta para alert_id=${payload.alertId} (${payload.productName})`,
+    `[notification-service] Processando alerta via EMAIL para alert_id=${payload.alertId} (${payload.productName}) -> Destinatário: ${maskedEmail}`,
   );
 
   const results: NotificationResult[] = [];
 
-  // Dispara canais habilitados em paralelo
-  const [waResult, emailResult, pushResult] = await Promise.all([
-    sendWhatsAppNotification(payload),
-    sendEmailNotification(payload),
-    sendPushNotification(payload),
-  ]);
+  // Envio exclusivo por e-mail
+  const emailResult = await sendEmailNotification(payload);
+  results.push(emailResult);
 
-  results.push(waResult, emailResult, pushResult);
   return results;
 }
 

@@ -756,6 +756,29 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
     const emptyList = await getSavedProductsFromCache();
     expect(emptyList).toHaveLength(0);
   });
+
+  it('correctly decorates affiliate parameters on Mercado Livre and Amazon URLs and eliminates localhost:3002', async () => {
+    const { decorateAffiliateUrl } = await import('../extension/src/services/affiliates.ts');
+
+    // Mercado Livre
+    const mlUrl = 'https://produto.mercadolivre.com.br/MLB-2070063236-calca-jeans-masculina-_JM';
+    const decoratedMl = decorateAffiliateUrl(mlUrl);
+    expect(decoratedMl).toContain('matt_tool=elitebot');
+    expect(decoratedMl).toContain('matt_word=homem_barato');
+
+    // Amazon
+    const amazonUrl = 'https://www.amazon.com.br/dp/B0MODALPRETO';
+    const decoratedAmazon = decorateAffiliateUrl(amazonUrl);
+    expect(decoratedAmazon).toContain('tag=homemacimadamedia-20');
+
+    // Broken redirect prevention (localhost:3002)
+    const brokenUrl = 'http://localhost:3002/r/MLB98765432';
+    const recoveredUrl = decorateAffiliateUrl(brokenUrl);
+    expect(recoveredUrl).toContain('mercadolivre.com.br');
+    expect(recoveredUrl).toContain('matt_tool=elitebot');
+    expect(recoveredUrl).toContain('matt_word=homem_barato');
+  });
 });
+
 
 
