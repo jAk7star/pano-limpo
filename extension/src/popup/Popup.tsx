@@ -869,8 +869,8 @@ export const Popup: React.FC = () => {
       </div>
 
       <footer className="px-4 py-2.5 bg-[#14151A]/85 backdrop-blur-md border-t border-[#22242B] flex items-center justify-between text-[10px] text-[#94A3B8] shrink-0 font-mono relative z-10">
-        <span className="tracking-wide">Elite Bot • Guia do Homem Barato</span>
-        <span className="text-[9px] text-[#64748B]">Mercado Livre Intelligence</span>
+        <span className="tracking-wide">FORTUNATO • Drip & Desconto</span>
+        <span className="text-[9px] text-[#64748B]">Mercado Livre Radar</span>
       </footer>
     </div>
   );

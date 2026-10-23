@@ -214,17 +214,17 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
       {/* Top Banner & Header */}
       <header className="sticky top-0 z-50 bg-[#14151A]/85 backdrop-blur-md border-b border-[#22242B]/80 px-6 lg:px-12 py-4 flex items-center justify-between shadow-lg relative">
         <div className="flex items-center gap-4">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C85A32] to-[#B45309] flex items-center justify-center text-white font-black text-base shadow-md">
-            👔
+          <div className="w-9 h-9 rounded-xl overflow-hidden border border-[#D97706]/40 flex items-center justify-center bg-[#14151A] shadow-md shrink-0">
+            <img src="/icons/icon-48.png" alt="FORTUNATO" className="w-full h-full object-cover" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-base tracking-[0.18em] text-white font-display uppercase">ELITE BOT</span>
+              <span className="font-extrabold text-base tracking-[0.18em] text-white font-display uppercase">FORTUNATO</span>
               <span className="text-[10px] bg-[#C85A32]/15 text-[#C85A32] border border-[#C85A32]/40 rounded-full px-2 py-0.5 font-bold font-mono tracking-wider">
-                CONSULTORIA & PREÇO
+                DRIP & PREÇO
               </span>
             </div>
-            <span className="text-xs text-[#94A3B8] font-mono">Guia do Homem Barato • Mercado Livre Intelligence</span>
+            <span className="text-xs text-[#94A3B8] font-mono">O Parceiro do Drip & Desconto • Radar Mercado Livre</span>
           </div>
         </div>
 
