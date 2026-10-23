@@ -28,6 +28,17 @@ import {
   Check,
   TrendingDown,
 } from 'lucide-react';
+import {
+  TailorMeasure,
+  TailorShears,
+  ParfumeBottle,
+  OlfactoryPyramid,
+  AuthenticityShield,
+  PriceRadar,
+  BespokeTag,
+  CouponTicket,
+  RefinedDrip,
+} from './icons/CustomIcons.tsx';
 
 interface ExpandedDashboardProps {
   product?: any;
@@ -230,8 +241,8 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
 
         <div className="flex items-center gap-4 text-xs font-mono">
           <span className="hidden md:inline-flex items-center gap-1.5 text-emerald-400 bg-emerald-950/30 px-3 py-1 rounded-full border border-emerald-500/25">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Monitor Ativo
+            <AuthenticityShield size={14} className="text-emerald-400" />
+            Radar Autêntico Ativo
           </span>
           {profile && (
             <button
@@ -692,18 +703,18 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
         <section className="bg-[#14151A] border border-[#22242B] rounded-2xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#22242B] pb-4">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#C85A32]/20 border border-[#C85A32]/40 flex items-center justify-center text-base">
-                👔
+              <div className="w-8 h-8 rounded-lg bg-[#C85A32]/10 border border-[#C85A32]/30 flex items-center justify-center text-[#C85A32]">
+                <TailorMeasure size={18} strokeWidth={1.75} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-white text-sm">HAM • GUIA DE ESTILO</span>
-                  <span className="text-[10px] bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 rounded px-1.5 py-0.2 font-bold">
+                  <span className="font-extrabold text-white text-sm tracking-wide">GUIA DE ALFAIATARIA & ESTILO</span>
+                  <span className="text-[10px] bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 rounded px-1.5 py-0.2 font-bold font-mono">
                     CURADORIA
                   </span>
                 </div>
                 <p className="text-xs text-[#94A3B8]">
-                  Diretrizes de caimento e combinações complementares de peças para o seu perfil.
+                  Diretrizes de caimento sartorial e combinações complementares de peças para o seu perfil.
                 </p>
               </div>
             </div>
