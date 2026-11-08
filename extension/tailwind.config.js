@@ -26,12 +26,12 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        authority: ['"Plus Jakarta Sans"', 'sans-serif'],
+        sans: ['Roboto', 'Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Arial', 'sans-serif'],
+        authority: ['Roboto', 'Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Arial', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        display: ['"Space Grotesk"', '"Plus Jakarta Sans"', 'sans-serif'],
-        luxury: ['Syne', '"Space Grotesk"', 'sans-serif'],
-        editorial: ['Manrope', '"Plus Jakarta Sans"', 'sans-serif'],
+        display: ['Roboto', 'Inter', '"Space Grotesk"', 'sans-serif'],
+        luxury: ['Roboto', 'Inter', 'sans-serif'],
+        editorial: ['Roboto', 'Inter', 'sans-serif'],
       },
       letterSpacing: {
         tightest: '-0.035em',

@@ -8,9 +8,9 @@
     padding: 0;
     width: 100%;
     min-height: 100vh;
-    background-color: #0e0f12;
-    color: #F3F4F6;
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    background-color: #0E0F12;
+    color: #F1F2F5;
+    font-family: 'Roboto', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -23,7 +23,7 @@
   font-feature-settings: "tnum" 1;
 }
 
-/* ===== SLIM SCROLLBAR PARA CADA TEMA ===== */
+/* ===== SLIM ARCHITECTURAL SCROLLBAR ===== */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -34,12 +34,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(200, 90, 50, 0.3);
-  border-radius: 9999px;
+  background: rgba(142, 146, 159, 0.24);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(200, 90, 50, 0.7);
+  background: rgba(200, 90, 50, 0.65);
 }
 
 /* Tema Sand Scrollbar */
@@ -51,65 +51,40 @@
   background: rgba(184, 74, 40, 0.7);
 }
 
-/* Tema Obsidian Scrollbar */
+/* Tema Obsidian / Sartorial Matte Scrollbar */
 .theme-obsidian ::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.3);
+  background: rgba(142, 146, 159, 0.24);
 }
 
 .theme-obsidian ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.7);
+  background: rgba(200, 90, 50, 0.65);
 }
 
-/* ===== HIGH-PERFORMANCE GPU BUTTON ANIMATIONS (Zero Layout Reflow) ===== */
+/* ===== HIGH-PERFORMANCE GPU BUTTON ANIMATIONS (Zero Layout Reflow, Zero Gradient Sheen) ===== */
 
-/* Botão Primário de Autoridade (Copper / Terracotta com Specular Sheen) */
+/* Botão Primário Sartorial Matte (Terracota Sólido #C85A32) */
 .btn-authority-primary {
   position: relative;
-  overflow: hidden;
   will-change: transform, opacity;
-  transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.18s ease-out, background-color 0.18s ease;
-}
-
-.btn-authority-primary::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.16) 50%,
-    transparent 100%
-  );
-  transform: translate3d(-100%, 0, 0);
-  transition: transform 0.65s cubic-bezier(0.19, 1, 0.22, 1);
-  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.18s ease, background-color 0.18s ease;
 }
 
 .btn-authority-primary:hover:not(:disabled) {
-  transform: translate3d(0, -1.5px, 0);
-  box-shadow: 0 8px 24px rgba(200, 90, 50, 0.28);
-}
-
-.btn-authority-primary:hover:not(:disabled)::after {
-  transform: translate3d(100%, 0, 0);
+  transform: translate3d(0, -1px, 0);
 }
 
 .btn-authority-primary:active:not(:disabled) {
   transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
-  box-shadow: 0 2px 10px rgba(200, 90, 50, 0.15);
 }
 
 /* Botão Secundário de Superfície com Micro-Lift */
 .btn-authority-secondary {
-  will-change: transform, border-color, background-color;
+  will-change: transform, opacity;
   transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .btn-authority-secondary:hover:not(:disabled) {
-  transform: translate3d(0, -1.5px, 0);
+  transform: translate3d(0, -1px, 0);
 }
 
 .btn-authority-secondary:active:not(:disabled) {
@@ -118,7 +93,7 @@
 
 /* Botão de Preço-Alvo em 1 Clique (-10%, -20%, Menor 90d) */
 .btn-authority-target {
-  will-change: transform, border-color;
+  will-change: transform, opacity;
   transition: transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -132,7 +107,7 @@
 
 /* Micro-interação Geral para Botões e Ícones Clicáveis */
 .js-animate-btn {
-  will-change: transform;
+  will-change: transform, opacity;
   transition: transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.15s ease;
 }
 
@@ -146,7 +121,7 @@
 
 /* Card Anti-Vibe Hover Elevation */
 .js-animate-card {
-  will-change: transform, border-color;
+  will-change: transform, opacity;
   transition: transform 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
@@ -162,10 +137,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .btn-authority-primary::after {
-    display: none !important;
   }
 
   .btn-authority-primary:hover,

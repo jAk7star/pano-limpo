@@ -284,7 +284,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
             chrome.action.setBadgeBackgroundColor({ color: '#C85A32' }); // Terracota Aramis
           } else {
             chrome.action.setBadgeText({ text: 'TOP' });
-            chrome.action.setBadgeBackgroundColor({ color: '#10B981' });
+            chrome.action.setBadgeBackgroundColor({ color: '#1E2028' }); // Carvão Sartorial Matte
           }
         }
       });

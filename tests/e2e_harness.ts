@@ -452,26 +452,35 @@ export class MockElement {
 
   matches(selector: string): boolean {
     const sel = selector.trim();
-    if (sel.startsWith('#')) {
-      return this.id === sel.slice(1);
+
+    // Suporte para tag com id (ex: "input#coupon_code")
+    if (sel.includes('#')) {
+      const [tag, id] = sel.split('#');
+      const tagMatch = !tag || this.tagName.toLowerCase() === tag.toLowerCase();
+      return tagMatch && this.id === id;
     }
-    if (sel.startsWith('.')) {
-      const cls = sel.slice(1);
-      return (this.className || '').split(/\s+/).includes(cls);
-    }
-    if (sel.startsWith('[') && sel.endsWith(']')) {
-      const inner = sel.slice(1, -1);
+
+    // Suporte para tag com atributo (ex: 'button[data-testid="apply-coupon"]')
+    if (sel.includes('[') && sel.endsWith(']')) {
+      const tag = sel.split('[')[0];
+      const tagMatch = !tag || this.tagName.toLowerCase() === tag.toLowerCase();
+      const inner = sel.slice(sel.indexOf('[') + 1, -1);
       if (inner.includes('*=')) {
         const [attr, val] = inner.split('*=').map((s) => s.replace(/['"]/g, '').trim());
         const attrVal = attr === 'class' ? this.className : this.attributes[attr];
-        return Boolean(attrVal && attrVal.includes(val));
+        return tagMatch && Boolean(attrVal && attrVal.includes(val));
       }
       if (inner.includes('=')) {
         const [attr, val] = inner.split('=').map((s) => s.replace(/['"]/g, '').trim());
         const attrVal = attr === 'class' ? this.className : this.attributes[attr];
-        return attrVal === val;
+        return tagMatch && attrVal === val;
       }
-      return Boolean(this.attributes[inner]);
+      return tagMatch && Boolean(this.attributes[inner]);
+    }
+
+    if (sel.startsWith('.')) {
+      const cls = sel.slice(1);
+      return (this.className || '').split(/\s+/).includes(cls);
     }
     if (this.tagName.toLowerCase() === sel.toLowerCase()) {
       return true;

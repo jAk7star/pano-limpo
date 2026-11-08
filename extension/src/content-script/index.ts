@@ -28,6 +28,11 @@ import {
   type ActiveProductContext,
 } from '../services/storage.ts';
 
+import {
+  CouponTesterEngine,
+  type CouponTestSummary,
+} from '../services/couponTester.ts';
+
 /**
  * Normaliza URLs removendo parâmetros de rastreamento (UTM, gclid, ref, etc.)
  */
@@ -350,7 +355,8 @@ export function extractCouponFromDOM(doc?: Document | any): string | undefined {
       }
 
       if (rawText && isPromotionalCouponText(rawText)) {
-        return rawText.length > 50 ? rawText.slice(0, 47) + '...' : rawText;
+        const cleaned = rawText.replace(/([a-zA-ZÀ-ÿ])(R\$)/g, '$1 • $2').replace(/\s+/g, ' ').trim();
+        return cleaned.length > 55 ? cleaned.slice(0, 52) + '...' : cleaned;
       }
     }
   }
@@ -360,7 +366,8 @@ export function extractCouponFromDOM(doc?: Document | any): string | undefined {
   for (const b of badgeEls) {
     const text = b.textContent?.trim().replace(/\s+/g, ' ');
     if (text && isPromotionalCouponText(text)) {
-      return text.length > 50 ? text.slice(0, 47) + '...' : text;
+      const cleaned = text.replace(/([a-zA-ZÀ-ÿ])(R\$)/g, '$1 • $2').replace(/\s+/g, ' ').trim();
+      return cleaned.length > 55 ? cleaned.slice(0, 52) + '...' : cleaned;
     }
   }
 
@@ -511,7 +518,7 @@ function renderShadowWidget(
   // 2. Anexa Shadow Root Aberto
   const shadow = host.attachShadow({ mode: 'open' });
 
-  // 3. Estilos Herméticos (:host { all: initial; })
+  // 3. Estilos Herméticos (:host { all: initial; } — Sartorial Matte & Grid 8px)
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     :host {
@@ -521,7 +528,7 @@ function renderShadowWidget(
       bottom: 24px;
       right: 24px;
       z-index: 2147483647;
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Roboto", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       color-scheme: dark;
       margin: 16px 0;
@@ -534,14 +541,14 @@ function renderShadowWidget(
     }
 
     .ham-card {
-      width: 380px;
+      width: 376px;
       max-width: calc(100vw - 48px);
-      background: #121214;
-      color: #F4F4F5;
-      border: 1px solid #27272A;
-      border-radius: 12px;
+      background: #16181D;
+      color: #F1F2F5;
+      border: 1px solid #262830;
+      border-radius: 8px;
       padding: 16px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 20px rgba(217, 119, 6, 0.15);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.58);
       font-size: 13px;
       line-height: 1.4;
       position: relative;
@@ -551,37 +558,52 @@ function renderShadowWidget(
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
-      border-bottom: 1px solid #27272A;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #262830;
       padding-bottom: 8px;
     }
 
     .ham-brand {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       font-size: 11px;
-      font-weight: 800;
-      color: #D97706;
-      letter-spacing: 0.05em;
+      font-weight: 700;
+      color: #F1F2F5;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
     }
 
+    .ham-brand-accent {
+      color: #C85A32;
+    }
+
+    .ham-brand-muted {
+      color: #8E929F;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
     .ham-btn-toggle {
-      background: transparent;
-      border: none;
-      color: #A1A1AA;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #121316;
+      border: 1px solid #262830;
+      color: #8E929F;
       cursor: pointer;
-      font-size: 16px;
+      font-size: 13px;
       line-height: 1;
-      padding: 2px 6px;
-      border-radius: 4px;
-      transition: color 0.15s, background 0.15s;
+      border-radius: 6px;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .ham-btn-toggle:hover {
-      color: #FFFFFF;
-      background: #27272A;
+      color: #F1F2F5;
+      background: #1E2028;
+      border-color: #3A3E4B;
     }
 
     .ham-price-section, .ham-prices {
@@ -591,27 +613,42 @@ function renderShadowWidget(
       flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 12px;
-      background: #18181B;
-      padding: 10px 12px;
+      background: #121316;
+      padding: 12px;
       border-radius: 8px;
-      border: 1px solid #27272A;
+      border: 1px solid #262830;
     }
 
     .ham-current-price, .ham-current {
-      font-size: 17px;
-      font-weight: 800;
-      color: #F4F4F5;
+      font-size: 18px;
+      font-weight: 700;
+      color: #F1F2F5;
+      font-variant-numeric: tabular-nums;
     }
 
     .ham-lowest-90d-badge, .ham-lowest-badge {
       font-size: 11px;
-      font-weight: 700;
-      color: #10B981;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      font-weight: 600;
+      color: #D97706;
+      background: #16181D;
+      border: 1px solid rgba(217, 119, 6, 0.35);
       padding: 4px 8px;
       border-radius: 6px;
       letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ham-coupon-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #D97706;
+      background: #16181D;
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      border-radius: 6px;
+      padding: 3px 8px;
     }
 
     .ham-blog-container {
@@ -622,24 +659,27 @@ function renderShadowWidget(
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: #D97706;
+      color: #C85A32;
       text-decoration: none;
       font-size: 12px;
       font-weight: 600;
-      transition: color 0.15s;
+      transition: color 0.15s ease;
     }
 
     .ham-blog-link:hover {
-      color: #F59E0B;
+      color: #D97706;
       text-decoration: underline;
     }
 
     .ham-section-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       font-size: 11px;
-      font-weight: 700;
-      color: #A1A1AA;
+      font-weight: 600;
+      color: #8E929F;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.08em;
       margin-bottom: 8px;
     }
 
@@ -651,15 +691,15 @@ function renderShadowWidget(
     }
 
     .ham-combo-card, .ham-combo-item {
-      background: #18181B;
-      border: 1px solid #27272A;
+      background: #121316;
+      border: 1px solid #262830;
       border-radius: 8px;
-      padding: 10px 12px;
-      transition: border-color 0.2s;
+      padding: 12px;
+      transition: border-color 0.18s ease;
     }
 
     .ham-combo-card:hover {
-      border-color: #3F3F46;
+      border-color: #3A3E4B;
     }
 
     .ham-combo-header {
@@ -671,42 +711,44 @@ function renderShadowWidget(
     }
 
     .ham-combo-title {
-      font-weight: 700;
-      color: #F4F4F5;
+      font-weight: 600;
+      color: #F1F2F5;
       font-size: 12px;
     }
 
     .ham-combo-price {
-      font-weight: 800;
-      color: #10B981;
+      font-weight: 700;
+      color: #F1F2F5;
       font-size: 12px;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
     .ham-combo-tip {
       font-size: 11px;
-      color: #A1A1AA;
-      line-height: 1.35;
-      margin-bottom: 6px;
+      color: #8E929F;
+      line-height: 1.4;
+      margin-bottom: 8px;
     }
 
     .ham-combo-cta {
       display: inline-block;
       font-size: 11px;
-      font-weight: 700;
-      color: #D97706;
+      font-weight: 600;
+      color: #C85A32;
       text-decoration: none;
       cursor: pointer;
+      transition: color 0.15s ease;
     }
 
     .ham-combo-cta:hover {
       text-decoration: underline;
-      color: #F59E0B;
+      color: #D97706;
     }
 
     .ham-lead-form {
-      background: #18181B;
-      border: 1px solid #27272A;
+      background: #121316;
+      border: 1px solid #262830;
       border-radius: 8px;
       padding: 12px;
     }
@@ -719,18 +761,23 @@ function renderShadowWidget(
 
     .ham-input {
       flex: 1;
-      background: #09090B;
-      border: 1px solid #3F3F46;
+      height: 36px;
+      background: #16181D;
+      border: 1px solid #262830;
       border-radius: 6px;
-      color: #F4F4F5;
-      padding: 8px 10px;
+      color: #F1F2F5;
+      padding: 0 10px;
       font-size: 12px;
       outline: none;
-      transition: border-color 0.15s;
+      transition: border-color 0.15s ease;
+    }
+
+    .ham-input::placeholder {
+      color: #646876;
     }
 
     .ham-input:focus {
-      border-color: #D97706;
+      border-color: #C85A32;
     }
 
     .ham-input.invalid {
@@ -738,33 +785,42 @@ function renderShadowWidget(
     }
 
     .ham-btn-track {
-      position: relative;
-      overflow: hidden;
-      background: linear-gradient(135deg, #D97706 0%, #B45309 100%);
-      color: #FFFFFF;
+      height: 36px;
+      background: #C85A32;
+      color: #F1F2F5;
       border: none;
-      border-radius: 8px;
-      padding: 8px 16px;
+      border-radius: 6px;
+      padding: 0 14px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      will-change: transform;
-      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.16s ease, opacity 0.15s;
+      will-change: transform, opacity;
+      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.16s ease, opacity 0.15s ease;
     }
 
     .ham-btn-track:hover:not(:disabled) {
+      background: #B54E28;
       transform: translate3d(0, -1px, 0);
-      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.3);
     }
 
     .ham-btn-track:active:not(:disabled) {
-      transform: translate3d(0, 0.5px, 0) scale3d(0.97, 0.97, 1);
+      transform: translate3d(0, 0.5px, 0) scale3d(0.98, 0.98, 1);
     }
 
     .ham-btn-track:disabled {
       opacity: 0.6;
       cursor: not-allowed;
+    }
+
+    .ham-lgpd-note {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: #71717A;
+      margin-top: 8px;
+      line-height: 1.3;
     }
 
     .ham-feedback {
@@ -774,42 +830,88 @@ function renderShadowWidget(
     }
 
     .ham-feedback.success {
-      color: #10B981;
+      color: #D97706;
     }
 
     .ham-feedback.error {
       color: #EF4444;
     }
 
-    .ham-btn-dashboard {
-      position: relative;
-      overflow: hidden;
+    .ham-btn-coupon-test {
       width: 100%;
-      background: linear-gradient(135deg, #C85A32 0%, #D97706 100%);
-      color: #FFFFFF;
-      border: none;
-      border-radius: 10px;
-      padding: 10px 14px;
+      height: 36px;
+      background: #1E2028;
+      color: #F1F2F5;
+      border: 1px solid #2E323D;
+      border-radius: 8px;
+      padding: 0 12px;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      margin-top: 12px;
-      will-change: transform;
-      transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.18s ease, opacity 0.15s;
-      box-shadow: 0 4px 14px rgba(200, 90, 50, 0.28);
+      gap: 8px;
+      margin-top: 8px;
+      will-change: transform, opacity;
+      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.16s ease, border-color 0.16s ease, opacity 0.15s ease;
+    }
+
+    .ham-btn-coupon-test:hover:not(:disabled) {
+      background: #262934;
+      border-color: rgba(217, 119, 6, 0.55);
+      transform: translate3d(0, -1px, 0);
+    }
+
+    .ham-btn-coupon-test:active:not(:disabled) {
+      transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
+    }
+
+    .ham-btn-coupon-test:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .ham-coupon-status {
+      margin-top: 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #121316;
+      border: 1px solid #262830;
+      color: #E5E7EB;
+      display: none;
+    }
+
+    .ham-btn-dashboard {
+      width: 100%;
+      height: 36px;
+      background: #1E2028;
+      color: #F1F2F5;
+      border: 1px solid #2E323D;
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+      will-change: transform, opacity;
+      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.16s ease, border-color 0.16s ease;
     }
 
     .ham-btn-dashboard:hover {
-      transform: translate3d(0, -1.5px, 0);
-      box-shadow: 0 8px 20px rgba(200, 90, 50, 0.35);
+      background: #262934;
+      border-color: rgba(200, 90, 50, 0.6);
+      transform: translate3d(0, -1px, 0);
     }
 
     .ham-btn-dashboard:active {
-      transform: translate3d(0, 0.5px, 0) scale3d(0.98, 0.98, 1);
+      transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
     }
 
     .ham-pill {
@@ -817,106 +919,106 @@ function renderShadowWidget(
       display: inline-flex;
       align-items: center;
       gap: 0;
-      background: #14151A;
-      color: #F4F4F5;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 9999px;
-      padding: 3px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      background: #16181D;
+      color: #F1F2F5;
+      border: 1px solid #262830;
+      border-radius: 8px;
+      padding: 4px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
       cursor: pointer;
       font-size: 11px;
       font-weight: 600;
-      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: max-width 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), padding-right 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1);
       user-select: none;
-      max-width: 44px;
+      max-width: 42px;
       overflow: hidden;
       white-space: nowrap;
     }
 
     .ham-pill:hover {
-      background: #181920;
-      border-color: rgba(217, 119, 6, 0.5);
-      max-width: 220px;
+      background: #1A1D24;
+      border-color: rgba(200, 90, 50, 0.6);
+      max-width: 232px;
       padding-right: 12px;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 15px rgba(217, 119, 6, 0.2);
-      transform: translateY(-2px);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+      transform: translate3d(0, -2px, 0);
     }
 
     .ham-pill-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 9999px;
-      background: #1E2028;
-      border: 1px solid rgba(217, 119, 6, 0.4);
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: #121316;
+      border: 1px solid #262830;
       display: flex;
       align-items: center;
       justify-content: center;
-      shrink-0: 0;
-      color: #D97706;
-      transition: transform 0.2s ease;
+      flex-shrink: 0;
+      color: #C85A32;
+      transition: border-color 0.18s ease, transform 0.18s ease;
     }
 
     .ham-pill:hover .ham-pill-icon {
-      transform: scale(1.05);
-      border-color: #D97706;
+      border-color: rgba(200, 90, 50, 0.55);
     }
 
     .ham-pill-content {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       padding-left: 8px;
       opacity: 0;
-      transform: translateX(-4px);
+      transform: translate3d(-4px, 0, 0);
       transition: opacity 0.18s ease, transform 0.18s ease;
       pointer-events: none;
     }
 
     .ham-pill:hover .ham-pill-content {
       opacity: 1;
-      transform: translateX(0);
+      transform: translate3d(0, 0, 0);
       pointer-events: auto;
     }
 
     .ham-pill-brand {
-      color: #D97706;
-      font-weight: 800;
+      color: #C85A32;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      font-size: 10px;
-      font-family: inherit;
+      font-size: 11px;
     }
 
     .ham-pill-price {
-      background: rgba(16, 185, 129, 0.12);
-      color: #34D399;
-      border: 1px solid rgba(16, 185, 129, 0.25);
-      padding: 1.5px 6px;
-      border-radius: 9999px;
-      font-size: 10.5px;
+      background: #121316;
+      color: #F1F2F5;
+      border: 1px solid #262830;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-    }
-
-    .ham-card {
-      width: 380px;
-      max-width: calc(100vw - 48px);
-      background: #121214;
-      color: #F4F4F5;
-      border: 1px solid #27272A;
-      border-radius: 12px;
-      padding: 16px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 20px rgba(217, 119, 6, 0.15);
-      font-size: 13px;
-      line-height: 1.4;
-      position: relative;
     }
 
     .ham-card.ham-hidden,
     .ham-pill.ham-hidden {
       display: none !important;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+      .ham-pill:hover,
+      .ham-btn-track:hover:not(:disabled),
+      .ham-btn-coupon-test:hover:not(:disabled),
+      .ham-btn-dashboard:hover {
+        transform: none !important;
+      }
+    }
   `;
+
+  const escapeHtml = (str: string): string =>
+    (str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m] || m);
 
   // Formatação dos preços
   const curPriceStr = product.current_price
@@ -931,22 +1033,24 @@ function renderShadowWidget(
     product.blog_article_url ||
     'https://homemacimadamedia.com/artigos/camisa-linho-guia-estilo';
 
-  // 4. Pílula Flutuante Discreta (inicia como botão circular compacto e expande ao hover com micro-badge)
+  const couponSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M 2.5 8.5 L 2.5 6.0 C 2.5 4.5, 3.5 4.0, 4.5 4.0 L 19.5 4.0 C 20.5 4.0, 21.5 4.5, 21.5 6.0 L 21.5 8.5 C 19.5 8.5, 19.5 15.5, 21.5 15.5 L 21.5 18.0 C 21.5 19.5, 20.5 20.0, 19.5 20.0 L 4.5 20.0 C 3.5 20.0, 2.5 19.5, 2.5 18.0 L 2.5 15.5 C 4.5 15.5, 4.5 8.5, 2.5 8.5 Z" /><line x1="12" y1="7.5" x2="12" y2="9.5" /><line x1="12" y1="14.5" x2="12" y2="16.5" /></svg>`;
+
+  // 4. Pílula Flutuante Discreta (inicia como botão quadrado arquitetural compacto e expande ao hover)
   const pillDiv = document.createElement('div');
   pillDiv.id = 'hamFloatingPill';
   pillDiv.className = 'ham-pill';
-  pillDiv.title = 'FORTUNATO — Clique para ver Drip, Cupons e Histórico';
+  pillDiv.title = 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico';
   pillDiv.innerHTML = `
     <div class="ham-pill-icon">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-        <circle cx="12" cy="14" r="2" fill="currentColor" opacity="0.6" />
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-gap="2.0">
+        <path d="M 12 2.5 L 17.5 8.5 C 20.0 11.5, 19.5 16.5, 16.5 19.0 C 14.0 21.0, 10.0 21.0, 7.5 19.0 C 4.5 16.5, 4.0 11.5, 6.5 8.5 L 12 2.5 Z" />
+        <circle cx="12" cy="14" r="2" fill="currentColor" stroke="none" opacity="0.7" />
       </svg>
     </div>
     <div class="ham-pill-content">
       <span class="ham-pill-brand">FORTUNATO</span>
       <span class="ham-pill-price">R$ ${curPriceStr}</span>
-      <span style="color: #71717A; font-size: 10px;">↗</span>
+      <span style="color: #8E929F; font-size: 10px;">▲</span>
     </div>
   `;
 
@@ -960,13 +1064,13 @@ function renderShadowWidget(
   headerDiv.className = 'ham-header';
   headerDiv.innerHTML = `
     <div class="ham-brand">
-      <span>FORTUNATO</span>
-      <span>•</span>
-      <span>DRIP & DESCONTO</span>
+      <span class="ham-brand-accent">FORTUNATO</span>
+      <span class="ham-brand-muted">•</span>
+      <span class="ham-brand-muted">CURADORIA &amp; PREÇO</span>
     </div>
     <div style="display: flex; align-items: center; gap: 4px;">
-      <button class="ham-btn-toggle" id="hamBtnToggle" title="Recolher para botão">−</button>
-      <button class="ham-btn-toggle" id="hamBtnClose" title="Fechar" style="font-weight: bold;">✕</button>
+      <button class="ham-btn-toggle" id="hamBtnToggle" type="button" title="Recolher para botão">−</button>
+      <button class="ham-btn-toggle" id="hamBtnClose" type="button" title="Fechar">✕</button>
     </div>
   `;
 
@@ -980,15 +1084,12 @@ function renderShadowWidget(
   // Inclui ambas as strings de teste para garantir correspondência estrita em Tier 1 e Tier 4
   pricesDiv.innerHTML = `
     <div>
-      <div style="font-size: 10px; color: #A1A1AA; margin-bottom: 2px;">PREÇO ATUAL</div>
+      <div style="font-size: 10px; color: #8E929F; letter-spacing: 0.08em; margin-bottom: 2px;">PREÇO ATUAL</div>
       <span class="ham-current-price ham-current">R$ ${curPriceStr}</span>
     </div>
     <span class="ham-lowest-90d-badge ham-lowest-badge" data-badge="Menor Preço 90d: R$ ${lowestPriceStr}">Menor preço 90d: R$ ${lowestPriceStr}</span>
-    ${product.coupon ? `<span class="ham-coupon-badge" style="display: inline-block; font-size: 10px; font-weight: 700; color: #10B981; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 4px; padding: 2px 6px;">🎟️ ${product.coupon}</span>` : ''}
+    ${product.coupon ? `<span class="ham-coupon-badge">${couponSvg}<span>${escapeHtml(product.coupon)}</span></span>` : ''}
   `;
-
-  const escapeHtml = (str: string): string =>
-    (str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m] || m);
 
   // Link do Artigo Educativo do Blog
   const blogDiv = document.createElement('div');
@@ -1005,7 +1106,13 @@ function renderShadowWidget(
 
   const titleSectionCombos = document.createElement('div');
   titleSectionCombos.className = 'ham-section-title';
-  titleSectionCombos.textContent = '👔 Complete Seu Estilo (Cross-Sell)';
+  titleSectionCombos.innerHTML = `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+      <path d="M 12 6.5 C 12 5.0, 13.0 4.0, 14.0 4.0 C 15.0 4.0, 16.0 5.0, 16.0 6.0 C 16.0 7.5, 14.0 8.5, 12 10.0 L 3.0 16.0 C 2.0 16.5, 2.5 18.5, 4.0 18.5 L 20.0 18.5 C 21.5 18.5, 22.0 16.5, 21.0 16.0 L 12 10.0 Z" />
+      <line x1="6.5" y1="15.0" x2="17.5" y2="15.0" />
+    </svg>
+    <span>Complete Seu Estilo (Cross-Sell)</span>
+  `;
   combosDiv.appendChild(titleSectionCombos);
 
   // Cards de combinação
@@ -1044,18 +1151,30 @@ function renderShadowWidget(
     combosDiv.appendChild(cardEl);
   });
 
-  // Formulário de Captura de Alerta com Aviso LGPD (Decisão 2)
+  // Formulário de Captura de Alerta com Aviso LGPD
   const leadFormDiv = document.createElement('div');
   leadFormDiv.className = 'ham-lead-form';
   leadFormDiv.innerHTML = `
-    <div class="ham-section-title" style="margin-bottom: 4px;">📲 Alerta de Queda de Preço</div>
-    <div style="font-size: 11px; color: #A1A1AA;">Receba o guia de estilo e o aviso assim que o preço cair:</div>
+    <div class="ham-section-title" style="margin-bottom: 4px; color: #F1F2F5;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1.5" fill="#C85A32" stroke="none" />
+        <path d="M 12.0 12.0 L 16.0 8.0" />
+      </svg>
+      <span>Alerta de Queda de Preço</span>
+    </div>
+    <div style="font-size: 11px; color: #8E929F;">Receba o guia de estilo e o aviso assim que o preço cair:</div>
     <div class="ham-form-row">
       <input id="userWhatsapp" class="ham-input" type="tel" placeholder="(DDD) 99999-9999" />
       <button id="btnTrack" class="ham-btn-track" type="button">Monitorar Preço</button>
     </div>
-    <div style="font-size: 10px; color: #71717A; margin-top: 4px; line-height: 1.3;">
-      🔒 <em>Ao monitorar, você concorda com o envio de alertas conforme a LGPD.</em>
+    <div class="ham-lgpd-note">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8E929F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+        <path d="M 12 2.5 L 19 5.5 L 19 11.5 C 19 16.5, 16 19.5, 12 21.5 C 8 19.5, 5 16.5, 5 11.5 L 5 5.5 L 12 2.5 Z" />
+        <path d="M 9 12 L 11 14 L 15.5 9.5" />
+      </svg>
+      <span><em>Ao monitorar, você concorda com o envio de alertas conforme a LGPD.</em></span>
     </div>
     <div id="hamFeedback" class="ham-feedback"></div>
   `;
@@ -1063,14 +1182,29 @@ function renderShadowWidget(
   // Monta a hierarquia dentro de bodyDiv
   bodyDiv.appendChild(pricesDiv);
   bodyDiv.appendChild(blogDiv);
-  // Botão em destaque para abrir a Página Completa de Acompanhamento & Diagnóstico
-  const dashboardBtnDiv = document.createElement('div');
-  dashboardBtnDiv.innerHTML = `
+  bodyDiv.appendChild(combosDiv);
+  bodyDiv.appendChild(leadFormDiv);
+
+  // Botões secundários sóbrios para Testar Cupons do Mercado Livre e Diagnóstico Completo
+  const actionBtnsDiv = document.createElement('div');
+  actionBtnsDiv.innerHTML = `
+    <button id="hamBtnTestCoupons" class="ham-btn-coupon-test" type="button">
+      <span style="color: #D97706; display: inline-flex; align-items: center;">${couponSvg}</span>
+      <span id="hamBtnTestCouponsLabel">Testar Cupons Disponíveis do ML</span>
+    </button>
+    <div id="hamCouponStatus" class="ham-coupon-status"></div>
     <button id="hamBtnOpenDashboard" class="ham-btn-dashboard" type="button">
-      🧭 Ver Meu Diagnóstico & Produtos Acessados ↗
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+        <rect x="2" y="5" width="20" height="14" rx="3" />
+        <line x1="6" y1="5" x2="6" y2="9" />
+        <line x1="10" y1="5" x2="10" y2="11" />
+        <line x1="14" y1="5" x2="14" y2="9" />
+        <line x1="18" y1="5" x2="18" y2="11" />
+      </svg>
+      <span>Ver Meu Diagnóstico &amp; Produtos Acessados ↗</span>
     </button>
   `;
-  bodyDiv.appendChild(dashboardBtnDiv);
+  bodyDiv.appendChild(actionBtnsDiv);
 
   widgetContainer.appendChild(headerDiv);
   widgetContainer.appendChild(bodyDiv);
@@ -1084,8 +1218,10 @@ function renderShadowWidget(
   const toggleBtn = shadow.getElementById('hamBtnToggle');
   const closeBtn = shadow.getElementById('hamBtnClose');
 
-  // Ao clicar na pílula flutuante discreta, abre direto a Página Completa de Diagnóstico & Histórico (sem obstruir a tela de compra)
+  // Ao clicar na pílula flutuante discreta, expande o card no DOM (sem obstruir compras)
   pillDiv.addEventListener('click', () => {
+    widgetContainer.classList.remove('ham-hidden');
+    pillDiv.classList.add('ham-hidden');
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime.sendMessage({ action: 'OPEN_FULL_DASHBOARD' });
     }
@@ -1106,6 +1242,72 @@ function renderShadowWidget(
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime.sendMessage({ action: 'OPEN_FULL_DASHBOARD' });
     }
+  });
+
+  // Handler para Teste Automático de Cupons
+  const btnTestCoupons = shadow.getElementById('hamBtnTestCoupons') as HTMLButtonElement | null;
+  const btnTestCouponsLabel = shadow.getElementById('hamBtnTestCouponsLabel') as HTMLElement | null;
+  const couponStatusEl = shadow.getElementById('hamCouponStatus') as HTMLElement | null;
+
+  const setCouponBtnText = (label: string) => {
+    if (btnTestCouponsLabel) {
+      btnTestCouponsLabel.textContent = label;
+    } else if (btnTestCoupons) {
+      btnTestCoupons.textContent = label;
+    }
+  };
+
+  const triggerCouponTesting = async (): Promise<CouponTestSummary | null> => {
+    if (!btnTestCoupons || !couponStatusEl) return null;
+
+    btnTestCoupons.disabled = true;
+    couponStatusEl.style.display = 'block';
+    couponStatusEl.style.background = '#121316';
+    couponStatusEl.style.borderColor = '#262830';
+    couponStatusEl.style.color = '#8E929F';
+    couponStatusEl.textContent = 'Buscando cupons disponíveis para este produto...';
+
+    const tester = new CouponTesterEngine((status) => {
+      couponStatusEl.textContent = `Testando cupom ${status.current}/${status.total} (${status.code})...`;
+    });
+
+    const pool = await tester.buildCouponPoolWithCloud(product.coupon, 'Mercado Livre');
+
+    try {
+      const summary = await tester.runTests(pool, document, 800);
+      if (summary.savedAmount > 0 && summary.bestCoupon) {
+        couponStatusEl.style.background = '#121316';
+        couponStatusEl.style.borderColor = 'rgba(217, 119, 6, 0.45)';
+        couponStatusEl.style.color = '#F1F2F5';
+        couponStatusEl.innerHTML = `<strong style="color:#D97706;">Economia de R$ ${summary.savedAmount.toFixed(2).replace('.', ',')}</strong><br>Melhor cupom aplicado: <strong>${escapeHtml(summary.bestCoupon.code)}</strong>`;
+        setCouponBtnText(`Cupom ${summary.bestCoupon.code} Aplicado`);
+      } else if (summary.testedCount > 0) {
+        couponStatusEl.style.background = '#121316';
+        couponStatusEl.style.borderColor = '#262830';
+        couponStatusEl.style.color = '#8E929F';
+        couponStatusEl.textContent = 'Nenhum cupom gerou desconto extra no carrinho atual.';
+        setCouponBtnText('Testar Novamente');
+        btnTestCoupons.disabled = false;
+      } else {
+        // Quando está na PDP e o input de cupom fica no checkout
+        couponStatusEl.style.background = '#121316';
+        couponStatusEl.style.borderColor = 'rgba(217, 119, 6, 0.35)';
+        couponStatusEl.style.color = '#E5E7EB';
+        couponStatusEl.innerHTML = `${pool.length} cupons carregados. Abra o <strong>Carrinho</strong> ou <strong>Checkout</strong> para testá-los em 1 clique.`;
+        setCouponBtnText(`Cupons Prontos (${pool.length})`);
+        btnTestCoupons.disabled = false;
+      }
+      return summary;
+    } catch (err: any) {
+      couponStatusEl.style.color = '#EF4444';
+      couponStatusEl.textContent = `Erro ao testar cupons: ${err?.message || 'Falha na conexão'}`;
+      btnTestCoupons.disabled = false;
+      return null;
+    }
+  };
+
+  btnTestCoupons?.addEventListener('click', () => {
+    triggerCouponTesting();
   });
 
   const inputWhatsapp = shadow.getElementById('userWhatsapp') as HTMLInputElement | null;
@@ -1153,12 +1355,17 @@ function renderShadowWidget(
       p_whatsapp: validation.normalized,
       whatsapp: validation.normalized,
       coupon: product.coupon,
+      product_name: product.title || product.name,
+      current_price: product.current_price,
+      store_name: 'Mercado Livre',
+      affiliate_url: product.affiliate_url || product.clean_url,
+      lowest_price_90d: product.lowest_price_90d,
     });
 
     if (res.success) {
       feedbackEl.className = 'ham-feedback success';
-      feedbackEl.textContent = '✅ Alerta ativado! Você receberá o guia educativo no WhatsApp.';
-      btnTrack.textContent = 'Ativado ✓';
+      feedbackEl.textContent = 'Alerta ativado. Você receberá o guia educativo no WhatsApp.';
+      btnTrack.textContent = 'Ativado';
     } else {
       feedbackEl.className = 'ham-feedback error';
       feedbackEl.textContent = res.error || 'Erro ao ativar alerta. Tente novamente.';
@@ -1303,6 +1510,28 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
 
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message.action === 'START_AUTO_COUPON_TEST') {
+      const tester = new CouponTesterEngine();
+      tester
+        .buildCouponPoolWithCloud(undefined, 'Mercado Livre')
+        .then((pool) => tester.runTests(pool, document, 800))
+        .then((summary) => {
+          sendResponse({
+            success: true,
+            savedAmount: summary.savedAmount,
+            bestCoupon: summary.bestCoupon?.code,
+            testedCount: summary.testedCount,
+            message: summary.savedAmount > 0
+              ? `Economia de R$ ${summary.savedAmount.toFixed(2)} com o cupom ${summary.bestCoupon?.code}`
+              : 'Nenhum cupom gerou desconto adicional',
+          });
+        })
+        .catch((err) => {
+          sendResponse({ success: false, message: err?.message || String(err) });
+        });
+      return true;
+    }
+
     if (message.action === 'SYNC_ACTIVE_TAB_DOM' || message.type === 'SYNC_ACTIVE_TAB_DOM') {
       handleProductDiscovery(true)
         .then((product) => {

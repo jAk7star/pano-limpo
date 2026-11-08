@@ -17,6 +17,47 @@ export interface NotificationPayload {
   currentPrice: number;
   storeName: string;
   offerUrl: string;
+  oldPrice?: number;
+  lowestPrice90d?: number;
+  pillar?: string;
+  blogArticleUrl?: string;
+  imageUrl?: string;
+}
+
+export function getPillarConsultantTip(pillar?: string): { title: string; tip: string; defaultGuide: string } {
+  switch (pillar) {
+    case 'fragrance':
+      return {
+        title: 'Ocasião & Fixação Estratégica',
+        tip: 'Aplique em pontos de pulsação (pescoço e punhos) logo após o banho com a pele hidratada. Evite friccionar os punhos para não evaporar as notas olfativas de topo.',
+        defaultGuide: 'https://homemacimadamedia.com/artigos/fragrance-guia-essencial',
+      };
+    case 'footwear_accessories':
+      return {
+        title: 'Alinhamento & Barra da Calça',
+        tip: 'Para calçados mais estruturados, garanta que a barra da calça (alfaiataria ou sarja) tenha apenas uma dobra leve ou toque limpo sobre o peito do calçado, sem amontoar tecido.',
+        defaultGuide: 'https://homemacimadamedia.com/artigos/footwear_accessories-guia-essencial',
+      };
+    case 'skincare_routine':
+      return {
+        title: 'Rotina Pragmática em 2 Minutos',
+        tip: 'Aplique após o banho matinal: gel de limpeza facial suave seguido de hidratante com toque seco e protetor. Menos passos, mas com consistência diária para manter o viço sem oleosidade.',
+        defaultGuide: 'https://homemacimadamedia.com/artigos/skincare_routine-guia-essencial',
+      };
+    case 'hair_beard_grooming':
+      return {
+        title: 'Alinhamento das Linhas & Acabamento',
+        tip: 'Mantenha a linha do pescoço dois dedos acima do pomo de adão e as costeletas alinhadas. Use pouca quantidade de produto espalhada primeiro nas palmas para evitar acúmulos visíveis.',
+        defaultGuide: 'https://homemacimadamedia.com/artigos/hair_beard_grooming-guia-essencial',
+      };
+    case 'wardrobe_basics':
+    default:
+      return {
+        title: 'Caimento Curinga & Custo por Uso',
+        tip: 'Priorize caimento perfeito nos ombros e peitoral. Esta é uma peça coringa de alta rotação: combina perfeitamente tanto com calça chino bege/marinho quanto jeans escuro bruto e sobreposição de jaqueta.',
+        defaultGuide: 'https://homemacimadamedia.com/artigos/wardrobe_basics-guia-essencial',
+      };
+  }
 }
 
 export interface NotificationResult {
@@ -45,7 +86,7 @@ async function sendWhatsAppNotification(payload: NotificationPayload): Promise<N
     : null;
 
   const text =
-    `🔥 *ALERTA DE PREÇO — ELITE BOT* 🔥\n\n` +
+    `🔥 *ALERTA DE PREÇO — FORTUNATO* 🔥\n\n` +
     `O produto *${payload.productName}* atingiu o preço desejado!\n\n` +
     `💰 *Preço Alvo:* R$ ${payload.targetPrice.toFixed(2)}\n` +
     `⚡ *Preço Atual:* R$ ${payload.currentPrice.toFixed(2)}${savings ? ` (Economia de R$ ${savings})` : ''}\n` +
@@ -137,6 +178,288 @@ async function sendWhatsAppNotification(payload: NotificationPayload): Promise<N
 }
 
 /**
+ * Gera o template autoral de e-mail com psicologia de conversão, duplo CTA e dicas dinâmicas
+ */
+export function generateEmailTemplate(payload: NotificationPayload): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const effectiveOldPrice =
+    payload.oldPrice && payload.oldPrice > payload.currentPrice
+      ? payload.oldPrice
+      : payload.targetPrice > payload.currentPrice
+      ? payload.targetPrice
+      : null;
+
+  const savings = effectiveOldPrice
+    ? effectiveOldPrice - payload.currentPrice
+    : payload.targetPrice > payload.currentPrice
+    ? payload.targetPrice - payload.currentPrice
+    : 0;
+
+  const savingsFormatted = savings > 0 ? savings.toFixed(2).replace('.', ',') : null;
+  const currentPriceFormatted = payload.currentPrice.toFixed(2).replace('.', ',');
+  const oldPriceFormatted = effectiveOldPrice ? effectiveOldPrice.toFixed(2).replace('.', ',') : null;
+  const targetPriceFormatted = payload.targetPrice.toFixed(2).replace('.', ',');
+
+  const consultantTip = getPillarConsultantTip(payload.pillar);
+  const guideUrl = payload.blogArticleUrl || consultantTip.defaultGuide;
+
+  const subject = savingsFormatted
+    ? `⚡ Oportunidade: ${payload.productName} baixou para R$ ${currentPriceFormatted} (Economia de R$ ${savingsFormatted})`
+    : `⚡ Alerta de Preço: ${payload.productName} atingiu R$ ${currentPriceFormatted} na ${payload.storeName}`;
+
+  const ctaButtonText = savingsFormatted
+    ? `GARANTIR MEU TAMANHO COM R$ ${savingsFormatted} OFF →`
+    : `GARANTIR MEU TAMANHO NA PROMOÇÃO →`;
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #0A0B0E;
+      color: #E2E8F0;
+      margin: 0;
+      padding: 32px 16px;
+      line-height: 1.6;
+    }
+    .wrapper {
+      max-width: 580px;
+      margin: 0 auto;
+      background: #12141A;
+      border: 1px solid #222631;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    }
+    .header {
+      padding: 28px 32px 20px;
+      text-align: center;
+      background: linear-gradient(180deg, #181B23 0%, #12141A 100%);
+      border-bottom: 1px solid #1F232D;
+    }
+    .logo {
+      font-weight: 800;
+      font-size: 22px;
+      color: #FFFFFF;
+      letter-spacing: 2px;
+    }
+    .accent {
+      color: #C85A32;
+    }
+    .sub-brand {
+      font-size: 11px;
+      color: #94A3B8;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: 4px;
+      font-weight: 600;
+    }
+    .content {
+      padding: 32px;
+    }
+    .pill-badge {
+      display: inline-block;
+      background: rgba(200, 90, 50, 0.12);
+      border: 1px solid #C85A32;
+      color: #C85A32;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 99px;
+      letter-spacing: 0.5px;
+      margin-bottom: 20px;
+    }
+    .greeting {
+      font-size: 15px;
+      color: #CBD5E1;
+      margin-bottom: 16px;
+    }
+    .product-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin: 0 0 20px 0;
+      line-height: 1.35;
+    }
+    .price-box {
+      background: #181A22;
+      border: 1px solid #282C37;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .price-original {
+      font-size: 14px;
+      color: #64748B;
+      text-decoration: line-through;
+      margin-bottom: 4px;
+    }
+    .price-current {
+      font-size: 34px;
+      font-weight: 800;
+      color: #10B981;
+      letter-spacing: -0.5px;
+      margin: 0;
+    }
+    .savings-badge {
+      display: inline-block;
+      margin-top: 10px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid #10B981;
+      color: #10B981;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 99px;
+    }
+    .store-info {
+      font-size: 12px;
+      color: #94A3B8;
+      margin-top: 12px;
+    }
+    .cta-button {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: linear-gradient(135deg, #C85A32 0%, #A23E1E 100%);
+      color: #FFFFFF !important;
+      font-weight: 800;
+      font-size: 15px;
+      padding: 16px 24px;
+      border-radius: 10px;
+      text-decoration: none;
+      box-shadow: 0 8px 24px rgba(200, 90, 50, 0.35);
+      box-sizing: border-box;
+      transition: all 0.2s ease;
+      letter-spacing: 0.3px;
+    }
+    .scarcity-alert {
+      font-size: 12px;
+      color: #F59E0B;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 16px 0 24px 0;
+      line-height: 1.45;
+    }
+    .consultant-card {
+      background: #151821;
+      border: 1px solid #252A36;
+      border-left: 3px solid #C85A32;
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-top: 24px;
+    }
+    .consultant-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .consultant-tip {
+      font-size: 13px;
+      color: #94A3B8;
+      margin: 0 0 12px 0;
+      line-height: 1.5;
+    }
+    .guide-link {
+      color: #C85A32;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .guide-link:hover {
+      text-decoration: underline;
+    }
+    .footer {
+      padding: 24px 32px;
+      background: #0E1015;
+      border-top: 1px solid #1F232D;
+      text-align: center;
+      font-size: 11px;
+      color: #64748B;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <div class="logo">FORTUNATO<span class="accent"> • DRIP</span></div>
+      <div class="sub-brand">O Parceiro do Drip & Desconto • Homem Acima da Média</div>
+    </div>
+
+    <div class="content">
+      <div class="pill-badge">⚡ Menor Preço Verificado em 90 Dias</div>
+
+      <div class="greeting">
+        Fala meu caro,<br>
+        A oportunidade que você estava monitorando no radar atingiu a meta com o menor valor registrado nos últimos 90 dias:
+      </div>
+
+      <h2 class="product-title">${payload.productName}</h2>
+
+      <div class="price-box">
+        ${oldPriceFormatted ? `<div class="price-original">De R$ ${oldPriceFormatted}</div>` : ''}
+        <div class="price-current">R$ ${currentPriceFormatted}</div>
+        ${savingsFormatted ? `<div class="savings-badge">Economia Imediata de R$ ${savingsFormatted}</div>` : ''}
+        <div class="store-info">Vendido e entregue por <strong>${payload.storeName}</strong> com garantia oficial</div>
+      </div>
+
+      <a href="${payload.offerUrl}" class="cta-button" target="_blank" rel="noopener noreferrer">
+        ${ctaButtonText}
+      </a>
+
+      <div class="scarcity-alert">
+        ⚠️ <strong>Atenção de Estoque:</strong> Em promoções no Mercado Livre, numerações e tamanhos mais comuns costumam esgotar rapidamente nas primeiras horas.
+      </div>
+
+      <div class="consultant-card">
+        <div class="consultant-title">👔 Dica do Consultor: ${consultantTip.title}</div>
+        <p class="consultant-tip">${consultantTip.tip}</p>
+        <a href="${guideUrl}" class="guide-link" target="_blank" rel="noopener noreferrer">
+          Ver como combinar esta peça no Guia de Estilo Completo →
+        </a>
+      </div>
+    </div>
+
+    <div class="footer">
+      Link direto verificado e protegido na loja oficial. Sem intermediários ou taxas extras.<br>
+      © Fortunato • O Parceiro do Drip & Desconto. Curadoria de moda masculina inteligente.
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const text = `🔥 ALERTA DE PREÇO — HOMEM ACIMA DA MÉDIA 🔥\n\n` +
+    `Fala meu caro,\n` +
+    `O produto que você estava de olho atingiu o preço desejado:\n\n` +
+    `🏷️ ${payload.productName}\n` +
+    (oldPriceFormatted ? `De: R$ ${oldPriceFormatted}\n` : '') +
+    `Por: R$ ${currentPriceFormatted} (Menor preço verificado dos últimos 90 dias!)\n` +
+    (savingsFormatted ? `Economia: R$ ${savingsFormatted}\n\n` : '\n') +
+    `👉 GARANTIR MEU TAMANHO COM DESCONTO:\n${payload.offerUrl}\n\n` +
+    `⚠️ Atenção: Numerações mais comuns costumam esgotar rápido.\n\n` +
+    `👔 Dica do Consultor (${consultantTip.title}):\n${consultantTip.tip}\n\n` +
+    `📖 Guia de Estilo: ${guideUrl}`;
+
+  return { subject, html, text };
+}
+
+/**
  * Envia notificação por Email (Resend API, SendGrid ou Webhook HTML)
  */
 async function sendEmailNotification(payload: NotificationPayload): Promise<NotificationResult> {
@@ -145,45 +468,7 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<Noti
   const webhookUrl = process.env.EMAIL_WEBHOOK_URL;
   const recipient = payload.userEmail || 'cliente@elitebot.com.br';
 
-  const subject = `🔥 Preço Baixou! ${payload.productName} por R$ ${payload.currentPrice.toFixed(2)} na ${payload.storeName}`;
-
-  const htmlBody = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0E0F12; color: #F3F4F6; margin: 0; padding: 24px; }
-        .card { max-width: 560px; margin: 0 auto; background: #14151A; border: 1px solid #282B34; border-radius: 16px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        .header { text-align: center; margin-bottom: 24px; }
-        .logo { font-weight: 800; font-size: 20px; color: #FFFFFF; letter-spacing: 2px; }
-        .accent { color: #C85A32; }
-        .badge { display: inline-block; background: rgba(200, 90, 50, 0.15); border: 1px solid #C85A32; color: #C85A32; font-size: 11px; font-weight: 700; padding: 4px 12px; border-radius: 99px; text-transform: uppercase; margin-bottom: 16px; }
-        .title { font-size: 18px; font-weight: 700; color: #FFFFFF; margin: 0 0 12px 0; line-height: 1.4; }
-        .price-box { background: #1A1C22; border: 1px solid #2A2D37; border-radius: 12px; padding: 20px; text-align: center; margin: 20px 0; }
-        .price { font-size: 28px; font-weight: 800; color: #10B981; margin: 4px 0; }
-        .target { font-size: 13px; color: #94A3B8; }
-        .btn { display: block; width: 100%; text-align: center; background: linear-gradient(135deg, #C85A32 0%, #9A3412 100%); color: #FFFFFF; font-weight: 800; padding: 14px 24px; border-radius: 99px; text-decoration: none; box-shadow: 0 6px 20px rgba(200, 90, 50, 0.4); margin-top: 24px; box-sizing: border-box; }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <div class="header">
-          <div class="logo">ELITE<span class="accent">BOT</span></div>
-          <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">GUIA DO HOMEM BARATO</div>
-        </div>
-        <div class="badge">🔥 Oportunidade de Preço Verificada</div>
-        <h2 class="title">${payload.productName}</h2>
-        <div class="price-box">
-          <div class="target">Meta do Alerta: R$ ${payload.targetPrice.toFixed(2)}</div>
-          <div class="price">R$ ${payload.currentPrice.toFixed(2)}</div>
-          <div style="font-size: 12px; color: #94A3B8; margin-top: 4px;">Vendido por ${payload.storeName}</div>
-        </div>
-        <a href="${payload.offerUrl}" class="btn">APROVEITAR OFERTA NA LOJA →</a>
-      </div>
-    </body>
-    </html>
-  `;
+  const { subject, html: htmlBody, text: textBody } = generateEmailTemplate(payload);
 
   // 1. Integrador Resend API (Email)
   if (resendApiKey) {
@@ -195,7 +480,7 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<Noti
           'Authorization': `Bearer ${resendApiKey}`,
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'Elite Bot <alertas@elitebot.com.br>',
+          from: process.env.RESEND_FROM_EMAIL || 'Fortunato <alertas@fortunatodrip.com.br>',
           to: [recipient],
           subject,
           html: htmlBody,
@@ -224,7 +509,7 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<Noti
         },
         body: JSON.stringify({
           personalizations: [{ to: [{ email: recipient }] }],
-          from: { email: process.env.SENDGRID_FROM_EMAIL || 'alertas@elitebot.com.br', name: 'Elite Bot' },
+          from: { email: process.env.SENDGRID_FROM_EMAIL || 'alertas@fortunatodrip.com.br', name: 'Fortunato' },
           subject,
           content: [{ type: 'text/html', value: htmlBody }],
         }),

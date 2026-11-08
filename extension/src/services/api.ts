@@ -1,14 +1,15 @@
 /**
- * API Service — Comunicação HTTP com o Backend, PostgREST e RPCs do Supabase Local
+ * API Service — Comunicação HTTP com o Backend, PostgREST e RPCs do Supabase Cloud (schema fortunato)
  *
  * Suporta:
- * 1. PostgREST / RPCs do Supabase Local (porta 54321) com SUPABASE_ANON_KEY:
+ * 1. PostgREST / RPCs do Supabase Cloud (vkqzbedbobqaregtdcbz.supabase.co) com SUPABASE_ANON_KEY:
  *    - upsert_discovered_product
  *    - register_lead_and_alert
  *    - get_checklist (/products?is_essential_checklist=eq.true)
  *    - log_affiliate_click (/affiliate_clicks)
+ *    - price_alerts (/price_alerts)
+ *    - coupons (/coupons)
  * 2. Fallback resiliente offline com os dados de benchmark MLB98765432
- * 3. Rotas legadas do microserviço e catálogo local (portas 3001 e 3002)
  */
 
 import type {
@@ -24,20 +25,20 @@ import type {
 } from './messaging.ts';
 import { parseBrazilianPrice } from '../content-script/index.ts';
 
-// Supabase Local Endpoints & Anon Key
-export const SUPABASE_URL = 'http://127.0.0.1:54321';
-export const SUPABASE_FALLBACK_URL = 'http://localhost:54321';
+// Supabase Cloud Endpoints & Anon Key (Schema Fortunato)
+export const SUPABASE_URL = 'https://vkqzbedbobqaregtdcbz.supabase.co';
 export const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
+  'sb_publishable_fUY2x3zERoVVTsdnZM10yQ__82yxoHV';
 
 // Supabase PostgREST API Base URL
 const API_BASE_URL = `${SUPABASE_URL}/rest/v1`;
-const REDIRECT_BASE_URL = 'http://localhost:3002/r';
 
 function getSupabaseHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
   return {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    'Accept-Profile': 'fortunato',
+    'Content-Profile': 'fortunato',
     ...extraHeaders,
   };
 }
@@ -47,24 +48,21 @@ export async function safeSupabaseFetch(
   options: RequestInit = {}
 ): Promise<Response | null> {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const endpoints = [
-    `${SUPABASE_URL}/rest/v1${cleanPath}`,
-    `${SUPABASE_FALLBACK_URL}/rest/v1${cleanPath}`,
-  ];
+  const url = `${SUPABASE_URL}/rest/v1${cleanPath}`;
 
-  for (const url of endpoints) {
-    try {
-      const res = await fetch(url, {
-        ...options,
-        headers: getSupabaseHeaders((options.headers as Record<string, string>) || {}),
-      });
-      return res;
-    } catch {
-      // Endpoint indisponível ou conexão recusada; tenta o próximo fallback
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers: getSupabaseHeaders((options.headers as Record<string, string>) || {}),
+    });
+    if (res.status === 404) {
+      return null;
     }
+    return res;
+  } catch {
+    // Endpoint indisponível ou conexão recusada
+    return null;
   }
-
-  return null;
 }
 
 export interface ProductOffer {
@@ -92,6 +90,53 @@ export interface ProductDetails {
   accords?: { name: string; color: string }[];
   lowest_price_90d?: number;
   coupon?: string;
+}
+
+/**
+ * Converte enums técnicos de banco (wardrobe_basics, footwear, fragrance, etc.)
+ * em taxonomia editorial PT-BR limpa.
+ */
+export function formatEditorialCategory(raw?: string, title?: string): string {
+  const slug = (raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const map: Record<string, string> = {
+    wardrobe_basics: 'Alfaiataria & Essenciais',
+    footwear: 'Calçados & Couro',
+    footwear_accessories: 'Calçados & Couro',
+    shoes: 'Calçados & Couro',
+    fragrance: 'Perfumaria Masculina',
+    fragrances: 'Perfumaria Masculina',
+    grooming: 'Cuidado Pessoal',
+    hair_beard_grooming: 'Cuidado Pessoal',
+    skincare: 'Cuidado Pessoal',
+    skincare_routine: 'Cuidado Pessoal',
+    accessories: 'Acessórios Masculinos',
+    tailoring: 'Alfaiataria & Essenciais',
+    produto_mercado_livre: 'Curadoria Masculina',
+  };
+
+  if (slug && map[slug]) {
+    return map[slug];
+  }
+
+  const t = (title || '').toLowerCase();
+  if (/(perfume|col[oô]nia|eau de|malbec|asad|empire|hinode|sauvage)/.test(t)) {
+    return 'Perfumaria Masculina';
+  }
+  if (/(sapato|t[eê]nis|bota|mocassim|loafer|derby|chelsea|sapat[eê]nis)/.test(t)) {
+    return 'Calçados & Couro';
+  }
+  if (/(camisa|camiseta|cal[cç]a|blazer|jaqueta|su[eé]ter|polo|linho|alfaiataria|bermuda)/.test(t)) {
+    return 'Alfaiataria & Essenciais';
+  }
+  if (/(barba|shampoo|pomada|hidratante|desodorante|grooming)/.test(t)) {
+    return 'Cuidado Pessoal';
+  }
+
+  if (raw && !raw.includes('_') && raw.toUpperCase() !== 'WARDROBE BASICS') {
+    return raw;
+  }
+
+  return 'Curadoria Masculina';
 }
 
 // ============================================================================
@@ -250,42 +295,34 @@ export async function apiUpsertDiscoveredProduct(
     p_clean_url: cleanUrl,
   };
 
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  const headers = getSupabaseHeaders({
     'Content-Type': 'application/json',
-  };
+  });
 
-  const endpoints = [
-    `${SUPABASE_URL}/rest/v1/rpc/upsert_discovered_product`,
-    `${SUPABASE_FALLBACK_URL}/rest/v1/rpc/upsert_discovered_product`,
-  ];
+  const endpoint = `${SUPABASE_URL}/rest/v1/rpc/upsert_discovered_product`;
 
-  for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(rpcBody),
-      });
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(rpcBody),
+    });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data && typeof data === 'object') {
-          // Garante que combinations e style_combinations estejam presentes
-          const combos = data.combinations || data.style_combinations || [];
-          return {
-            found: data.found ?? true,
-            product: data.product,
-            combinations: combos,
-            style_combinations: combos,
-          };
-        }
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        // Garante que combinations e style_combinations estejam presentes
+        const combos = data.combinations || data.style_combinations || [];
+        return {
+          found: data.found ?? true,
+          product: data.product,
+          combinations: combos,
+          style_combinations: combos,
+        };
       }
-    } catch (err) {
-      // Continue para o próximo endpoint ou fallback
-      console.warn(`[API] Endpoint ${endpoint} indisponível:`, err);
     }
+  } catch (err) {
+    console.warn(`[API] Endpoint ${endpoint} indisponível:`, err);
   }
 
   // Fallback offline resiliente: se for MLB98765432, retorna a fixture benchmark canônica
@@ -342,46 +379,59 @@ export async function apiRegisterLeadAndAlert(
     p_email: email,
   };
 
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  const headers = getSupabaseHeaders({
     'Content-Type': 'application/json',
-  };
+  });
 
-  const endpoints = [
-    `${SUPABASE_URL}/rest/v1/rpc/register_lead_and_alert`,
-    `${SUPABASE_FALLBACK_URL}/rest/v1/rpc/register_lead_and_alert`,
-  ];
+  const endpoint = `${SUPABASE_URL}/rest/v1/rpc/register_lead_and_alert`;
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(productId);
   if (isUuid) {
-    for (const endpoint of endpoints) {
-      try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(rpcBody),
-        });
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(rpcBody),
+      });
 
-        if (res.ok) {
-          const data = await res.json();
-          return {
-            success: data.success ?? true,
-            lead_id: data.lead_id,
-            tracked_item_id: data.tracked_item_id,
-            event_id: data.event_id,
-          };
-        } else if (res.status === 400 || res.status === 422) {
-          const errJson = await res.json().catch(() => ({}));
-          return {
-            success: false,
-            error: errJson.message || `Erro HTTP ${res.status}`,
-          };
-        }
-      } catch (err) {
-        console.warn(`[API] Endpoint ${endpoint} indisponível para TRACK_ITEM:`, err);
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          success: data.success ?? true,
+          lead_id: data.lead_id,
+          tracked_item_id: data.tracked_item_id,
+          event_id: data.event_id,
+        };
+      } else if (res.status === 400 || res.status === 422) {
+        const errJson = await res.json().catch(() => ({}));
+        return {
+          success: false,
+          error: errJson.message || `Erro HTTP ${res.status}`,
+        };
       }
+    } catch (err) {
+      console.warn(`[API] Endpoint ${endpoint} indisponível para TRACK_ITEM:`, err);
     }
+  }
+
+  // Sincroniza registro com o schema fortunato.price_alerts no Supabase Cloud
+  try {
+    await createPriceAlert(productId, targetPrice, {
+      product_name: payload.product_name || `Produto ${productId}`,
+      current_price: payload.current_price ?? targetPrice,
+      category_name: payload.category_name,
+      store_name: payload.store_name || 'Mercado Livre',
+      email: email || undefined,
+      affiliate_url: payload.affiliate_url,
+      coupon: payload.coupon,
+      lowest_price_90d: payload.lowest_price_90d,
+      status:
+        payload.current_price !== undefined && payload.current_price > 0 && payload.current_price <= targetPrice
+          ? 'reached'
+          : 'active',
+    });
+  } catch (err) {
+    console.warn('[API] Aviso ao sincronizar alerta com fortunato.price_alerts:', err);
   }
 
   // Fallback offline simulado para permitir validação de front-end / testes
@@ -407,28 +457,19 @@ export async function apiGetChecklist(
   const pillarFilter = pillar ? `&pillar=eq.${encodeURIComponent(pillar)}` : '';
   const query = `products?is_essential_checklist=eq.true${pillarFilter}&select=id,title,name,pillar,current_price,lowest_price_90d,affiliate_url,blog_article_url,image_url`;
 
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-  };
+  const headers = getSupabaseHeaders();
+  const endpoint = `${SUPABASE_URL}/rest/v1/${query}`;
 
-  const endpoints = [
-    `${SUPABASE_URL}/rest/v1/${query}`,
-    `${SUPABASE_FALLBACK_URL}/rest/v1/${query}`,
-  ];
-
-  for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, { method: 'GET', headers });
-      if (res.ok) {
-        const items = await res.json();
-        if (Array.isArray(items)) {
-          return { success: true, items };
-        }
+  try {
+    const res = await fetch(endpoint, { method: 'GET', headers });
+    if (res.ok) {
+      const items = await res.json();
+      if (Array.isArray(items)) {
+        return { success: true, items };
       }
-    } catch (err) {
-      console.warn(`[API] Endpoint ${endpoint} indisponível para GET_CHECKLIST:`, err);
     }
+  } catch (err) {
+    console.warn(`[API] Endpoint ${endpoint} indisponível para GET_CHECKLIST:`, err);
   }
 
   // Fallback offline: itens essenciais padrão
@@ -489,32 +530,25 @@ export async function apiLogAffiliateClick(
     offer_id: payload.offer_id || null,
   };
 
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  const headers = getSupabaseHeaders({
     'Content-Type': 'application/json',
     Prefer: 'return=minimal',
-  };
+  });
 
-  const endpoints = [
-    `${SUPABASE_URL}/rest/v1/affiliate_clicks`,
-    `${SUPABASE_FALLBACK_URL}/rest/v1/affiliate_clicks`,
-  ];
+  const endpoint = `${SUPABASE_URL}/rest/v1/affiliate_clicks`;
 
-  for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(insertBody),
-      });
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(insertBody),
+    });
 
-      if (res.ok || res.status === 201) {
-        return { success: true };
-      }
-    } catch (err) {
-      console.warn(`[API] Endpoint ${endpoint} indisponível para LOG_AFFILIATE_CLICK:`, err);
+    if (res.ok || res.status === 201) {
+      return { success: true };
     }
+  } catch (err) {
+    console.warn(`[API] Endpoint ${endpoint} indisponível para LOG_AFFILIATE_CLICK:`, err);
   }
 
   return { success: true };
@@ -556,7 +590,7 @@ export async function searchProducts(query: string): Promise<ProductDetails[]> {
           );
           const offers = offersRes && offersRes.ok ? await offersRes.json() : [];
 
-          const catName = prod.categories?.name ?? 'Moda & Perfumaria';
+          const catName = formatEditorialCategory(prod.categories?.name, prod.name);
 
           results.push({
             id: prod.id,
@@ -648,7 +682,7 @@ export async function matchProductContext(payload: {
               `/best_product_offers?product_id=eq.${prod.id}&order=price.asc&limit=5`
             );
             const offers = offersRes && offersRes.ok ? await offersRes.json() : [];
-            const catName = prod.categories?.name ?? 'Moda & Perfumaria';
+            const catName = formatEditorialCategory(prod.categories?.name, prod.name);
             const directMlUrl = payload.url || (typeof window !== 'undefined' ? window.location?.href || '' : '');
             const mlOffers = Array.isArray(offers)
               ? offers
@@ -811,9 +845,7 @@ export async function matchProductContext(payload: {
         slug: p.slug || 'produto',
         category_name: isPerfume
           ? 'Perfumaria Masculina'
-          : p.pillar
-          ? p.pillar.replace('_', ' ').toUpperCase()
-          : 'Moda & Estilo',
+          : formatEditorialCategory(p.pillar, p.title || payload.title),
         image_url: p.image_url || payload.imageUrl || undefined,
         offers: finalOffers,
         lowest_price_90d: p.lowest_price_90d ? Number(p.lowest_price_90d) : undefined,
@@ -845,26 +877,95 @@ export async function fetchLiveOffersFromWeb(_productId: string): Promise<Produc
 }
 
 
-export async function createPriceAlert(productId: string, targetPrice: number): Promise<boolean> {
+export interface CreatePriceAlertOptions {
+  product_name?: string;
+  current_price?: number;
+  category_name?: string;
+  store_name?: string;
+  email?: string;
+  affiliate_url?: string;
+  coupon?: string;
+  lowest_price_90d?: number;
+  status?: 'active' | 'reached' | 'canceled';
+}
+
+/**
+ * Cria alerta de preço no schema fortunato (/price_alerts).
+ * Respeita o hardening de RLS da Migration 012:
+ * - Para role anon: usa `Prefer: return=minimal` (inserção cega autorizada sem SELECT na tabela)
+ *   e garante um e-mail ou identificador de contato (`email is not null`) para satisfazer WITH CHECK.
+ * Retrocompatível com a assinatura legado createPriceAlert(productId, targetPrice).
+ */
+export async function createPriceAlert(
+  productId: string,
+  targetPrice: number,
+  options?: CreatePriceAlertOptions
+): Promise<boolean> {
   try {
-    const response = await safeSupabaseFetch('/alerts', {
+    const productName = options?.product_name || `Produto ${productId}`;
+    const currentPrice = options?.current_price ?? targetPrice;
+    const body: Record<string, any> = {
+      product_id: productId,
+      product_name: productName,
+      target_price: targetPrice,
+      current_price: currentPrice,
+      store_name: options?.store_name || 'Mercado Livre',
+      status: options?.status || 'active',
+      email: options?.email || 'anon-radar@fortunato.app',
+    };
+    if (options?.category_name) body.category_name = options.category_name;
+    if (options?.affiliate_url) body.affiliate_url = options.affiliate_url;
+    if (options?.coupon) body.coupon = options.coupon;
+    if (options?.lowest_price_90d !== undefined) body.lowest_price_90d = options.lowest_price_90d;
+
+    const response = await safeSupabaseFetch('/price_alerts', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Prefer: 'return=representation',
+        Prefer: 'return=minimal',
       },
-      body: JSON.stringify({
-        product_id: productId,
-        target_price: targetPrice,
-        is_active: true,
-      }),
+      body: JSON.stringify(body),
     });
-    return response !== null && (response.ok || response.status === 201);
+    return response !== null && (response.ok || response.status === 201 || response.status === 204);
   } catch (err) {
     console.error('[Create Alert Error]', err);
     return false;
   }
 }
+
+export interface FortunatoCoupon {
+  id?: string;
+  store: string;
+  code: string;
+  discount_label?: string;
+  is_verified?: boolean;
+  success_count?: number;
+  last_tested_at?: string;
+  created_at?: string;
+}
+
+/**
+ * Consulta cupons ativos e verificados do schema fortunato (/coupons?is_verified=eq.true)
+ */
+export async function fetchFortunatoCoupons(store?: string): Promise<FortunatoCoupon[]> {
+  try {
+    const storeFilter = store ? `&store=eq.${encodeURIComponent(store)}` : '';
+    const response = await safeSupabaseFetch(
+      `/coupons?is_verified=eq.true${storeFilter}&order=success_count.desc`
+    );
+    if (response && response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data)) {
+        return data as FortunatoCoupon[];
+      }
+    }
+  } catch (err) {
+    console.warn('[fetchFortunatoCoupons warning]', err);
+  }
+  return [];
+}
+
+export const fetchActiveCoupons = fetchFortunatoCoupons;
 
 import { decorateAffiliateUrl } from './affiliates.ts';
 

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidade & Transparência — Fortunato (Guia do Homem Barato)</title>
+  <meta name="description" content="Política de Privacidade, Proteção de Dados (LGPD - Lei 13.709/2018) e Conformidade Chrome Web Store da extensão Fortunato — Guia do Homem Barato." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0b0e;
+      --surface: #12141a;
+      --surface-elevated: #181b23;
+      --border: #222631;
+      --text: #f3f4f6;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #c85a32;
+      --accent-amber: #e59500;
+      --emerald: #10b981;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 32px 16px 64px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .top-bar {
+      max-width: 840px;
+      margin: 0 auto 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--surface-elevated);
+      border: 1px solid rgba(200, 90, 50, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--accent-amber);
+    }
+    .brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .brand-name span {
+      color: var(--accent);
+    }
+    .back-link {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      transition: all 0.15s ease;
+    }
+    .back-link:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: var(--surface-elevated);
+    }
+    .container {
+      max-width: 840px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(200, 90, 50, 0.14);
+      color: #f9a886;
+      border: 1px solid rgba(200, 90, 50, 0.4);
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge.green {
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 14.5px;
+    }
+    h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      margin-top: 32px;
+      margin-bottom: 12px;
+      color: #ffffff;
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+    }
+    p, ul {
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      font-size: 14.5px;
+      max-width: 68ch;
+    }
+    ul {
+      padding-left: 22px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--surface-elevated);
+      color: #fcd34d;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .highlight-box {
+      background: rgba(16, 185, 129, 0.07);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin: 20px 0;
+    }
+    .highlight-box p {
+      color: #d1fae5;
+      margin: 0;
+      max-width: none;
+    }
+    .permissions-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px;
+      font-size: 13.5px;
+    }
+    .permissions-table th,
+    .permissions-table td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .permissions-table th {
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+    .permissions-table td {
+      color: var(--text-secondary);
+    }
+    footer {
+      margin-top: 40px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    @media (max-width: 640px) {
+      .container {
+        padding: 24px 18px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="top-bar" aria-label="Navegação Principal">
+    <a href="./index.html" class="brand">
+      <div class="brand-logo">F</div>
+      <div class="brand-name">FORTUNATO <span>• HOMEM BARATO</span></div>
+    </a>
+    <a href="./index.html" class="back-link">← Voltar para a Vitrine & Blog</a>
+  </nav>
+
+  <main class="container">
+    <header>
+      <div class="badge-row">
+        <span class="badge">Chrome Web Store MV3 Compliant</span>
+        <span class="badge green">LGPD • Lei nº 13.709/2018</span>
+      </div>
+      <h1>Política de Privacidade & Governança de Dados</h1>
+      <p class="subtitle">
+        Extensão Chrome <strong>FORTUNATO — O Parceiro do Drip & Desconto (Guia do Homem Barato)</strong> e Portal Web.
+        Última atualização: Novembro de 2026.
+      </p>
+    </header>
+
+    <div class="highlight-box">
+      <p>
+        <strong>Compromisso de Uso Limitado (Google Chrome Web Store User Data Policy):</strong>
+        O uso das informações recebidas das APIs do Google Chrome pelo Fortunato respeita integralmente a Política de Dados do Usuário da Chrome Web Store, incluindo os requisitos de <strong>Uso Limitado (Limited Use)</strong>. Não vendemos dados a terceiros, não rastreamos seu histórico de navegação fora das lojas suportadas e não coletamos dados de cartões de crédito ou senhas.
+      </p>
+    </div>
+
+    <h2>1. Escopo e Finalidade Única (Single Purpose)</h2>
+    <p>
+      O <strong>Fortunato — Guia do Homem Barato</strong> tem uma finalidade única e transparente: auxiliar o consumidor a economizar em moda masculina, calçados, relógios e perfumaria no <strong>Mercado Livre</strong> (e lojas parceiras selecionadas), fornecendo:
+    </p>
+    <ul>
+      <li><strong>Radar de Preços e Mínima de 90 Dias:</strong> Identificação automática do preço à vista na página do produto (PDP) e comparação com o histórico recente.</li>
+      <li><strong>Testador Automático de Cupons Verificados:</strong> Consulta ao catálogo público comunitário (<code>fortunato.coupons</code>) para testar e aplicar códigos promocionais ativos.</li>
+      <li><strong>Alertas Opcionais de Queda de Preço:</strong> Cadastro voluntário de preço-alvo (<code>-10%</code>, <code>-20%</code> ou <code>Menor 90d</code>) para notificação quando o item atingir o valor desejado.</li>
+    </ul>
+
+    <h2>2. Coleta Mínima de Dados e Isolamento (Zero PII Leak)</h2>
+    <p>
+      Operamos sob o princípio de <strong>Minimização de Dados (Art. 6º, III da LGPD)</strong>:
+    </p>
+    <ul>
+      <li><strong>Uso sem Login Obrigatório:</strong> Você pode utilizar a pílula discreta na página, o painel lateral (SidePanel) e o testador de cupons sem criar conta.</li>
+      <li><strong>Dados de Produto (Não-Pessoais):</strong> Ao visitar um anúncio suportado, a extensão lê apenas metadados públicos da oferta (título da peça, código identificador do anúncio como <code>MLB...</code>, preço público exibido e URL limpa do produto).</li>
+      <li><strong>Dados de Contato Voluntários (Alertas):</strong> Caso você opte explicitamente por receber avisos de queda de preço por E-mail ou WhatsApp, o endereço informado é enviado de forma criptografada (HTTPS/TLS 1.3) para a tabela <code>fortunato.price_alerts</code> no Supabase Cloud.</li>
+      <li><strong>Blindagem Row-Level Security (RLS Migration 012):</strong> O banco de dados utiliza inserção cega autenticada (<code>Prefer: return=minimal</code>) para o perfil público (<code>anon</code>). Nenhum usuário não autenticado possui permissão de leitura (<code>SELECT</code>), edição (<code>UPDATE</code>) ou exclusão (<code>DELETE</code>) sobre os alertas registrados, impedindo qualquer vazamento de e-mails ou contatos.</li>
+    </ul>
+
+    <h2>3. Justificativa Técnica de Permissões (Manifest V3)</h2>
+    <p>
+      Para cumprir sua finalidade única com segurança, a extensão solicita exclusivamente as seguintes permissões no arquivo <code>manifest.json</code>:
+    </p>
+    <table class="permissions-table" aria-label="Tabela de justificativa de permissões do Chrome">
+      <thead>
+        <tr>
+          <th>Permissão</th>
+          <th>Justificativa Estrita de Uso</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>activeTab</code> &amp; <code>tabs</code></td>
+          <td>Sincronizar o produto aberto na aba atual do Mercado Livre com o Popup e SidePanel (Tab-First Sync), evitando exibir cache de abas antigas.</td>
+        </tr>
+        <tr>
+          <td><code>sidePanel</code></td>
+          <td>Renderizar a interface limpa de acompanhamento de preço, cupons e dicas editoriais na barra lateral nativa do navegador sem obstruir a página da loja.</td>
+        </tr>
+        <tr>
+          <td><code>storage</code></td>
+          <td>Armazenar localmente no seu dispositivo (<code>chrome.storage.local</code>) sua lista de produtos salvos e preferências visuais da extensão.</td>
+        </tr>
+        <tr>
+          <td><code>scripting</code></td>
+          <td>Injetar de maneira isolada (Shadow DOM <code>#ham-upgrade-host</code>) a pílula discreta de cotação e acionar o testador de cupons quando solicitado pelo usuário.</td>
+        </tr>
+        <tr>
+          <td><code>notifications</code></td>
+          <td>Exibir avisos nativos no navegador quando um item monitorado atingir o preço-alvo configurado.</td>
+        </tr>
+        <tr>
+          <td><code>vkqzbedbobqaregtdcbz.supabase.co</code> &amp; Lojas Suportadas</td>
+          <td>Comunicação segura via PostgREST com o schema isolado <code>fortunato</code> para consultar cupons verificados e registrar alertas de preço, além de leitura pública de metadados de ofertas nas lojas suportadas.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Transparência sobre Links de Afiliado</h2>
+    <p>
+      O projeto <strong>Fortunato — Guia do Homem Barato</strong> é mantido gratuitamente para os usuários por meio de programas oficiais de afiliados (como o Programa de Afiliados do Mercado Livre e Amazon Associados).
+    </p>
+    <ul>
+      <li>Quando você clica em <strong>"Ir para a Oferta"</strong> ou abre uma recomendação da nossa vitrine, o link pode incluir parâmetros oficiais de atribuição (ex: <code>matt_tool=elitebot&amp;matt_word=homem_barato</code>).</li>
+      <li><strong>Zero Alteração de Preço:</strong> O uso do link de afiliado jamais encarece o produto para você; pelo contrário, é combinado aos cupons e alertas de menor preço.</li>
+      <li><strong>Redirecionamento Direto e Seguro:</strong> Todos os botões apontam diretamente para o domínio oficial da loja (<code>mercadolivre.com.br</code> / <code>amazon.com.br</code>), sem intermediários obscuros ou redirecionadores quebrados.</li>
+    </ul>
+
+    <h2>5. Direitos do Titular (LGPD) e Exclusão de Dados</h2>
+    <p>
+      Em conformidade com o Art. 18 da Lei Geral de Proteção de Dados (Lei nº 13.709/2018), você pode a qualquer momento:
+    </p>
+    <ul>
+      <li>Remover instantaneamente qualquer produto ou alerta salvo localmente clicando no ícone de lixeira (<strong>Cancelar Alerta</strong>) dentro do Popup ou SidePanel da extensão.</li>
+      <li>Desinstalar a extensão do Google Chrome, o que apaga imediatamente todos os dados armazenados em <code>chrome.storage.local</code>.</li>
+      <li>Solicitar a revogação ou exclusão definitiva do seu e-mail/WhatsApp da base de alertas em nuvem através do canal de atendimento: <strong>privacidade@homemacimadamedia.com</strong>.</li>
+    </ul>
+
+    <footer>
+      <span>© 2026 Fortunato — Guia do Homem Barato (Homem Acima da Média). Todos os direitos reservados.</span>
+      <span>Arquitetura Supabase Cloud Multi-Schema (<code>fortunato</code>) • RLS Hardened</span>
+    </footer>
+  </main>
+</body>
+</html>

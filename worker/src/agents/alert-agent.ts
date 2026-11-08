@@ -34,7 +34,27 @@ interface BestPrice {
   lowest_price?: string;
 }
 
-const REDIRECT_BASE_URL = process.env.REDIRECT_BASE_URL || 'http://localhost:3002/r';
+function buildDirectAffiliateOfferUrl(rawUrl: string): string {
+  const fallback = 'https://www.mercadolivre.com.br';
+  if (!rawUrl || !rawUrl.startsWith('http')) return fallback;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname.includes('localhost') || parsed.hostname.includes('127.0.0.1')) {
+      return fallback;
+    }
+    if (parsed.hostname.includes('mercadolivre.com') || parsed.hostname.includes('mercadolibre.com')) {
+      if (!parsed.searchParams.has('matt_tool')) {
+        parsed.searchParams.set('matt_tool', 'elitebot');
+      }
+      if (!parsed.searchParams.has('matt_word')) {
+        parsed.searchParams.set('matt_word', 'homem_barato');
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
 
 export async function processAlerts(): Promise<{
   checked: number;
@@ -85,8 +105,8 @@ export async function processAlerts(): Promise<{
     const isBigDrop = avgHistoricalPrice !== null && bestPrice <= avgHistoricalPrice * 0.85;
 
     if (targetReached || isHistoricalLow || isBigDrop) {
-      // Constrói URL de redirecionamento com tracking de afiliado
-      const redirectUrl = `${REDIRECT_BASE_URL}?offer_id=${best.offer_id}&source=alert_notification&user_id=${alert.user_id}`;
+      // Constrói URL direta do anúncio com tracking de afiliado (sem passar por portas locais inativas)
+      const redirectUrl = buildDirectAffiliateOfferUrl(best.affiliate_url || best.product_url);
 
       let triggerReason = 'Alerta de Preço Alvo';
       if (isHistoricalLow) triggerReason = '🔥 Mínima Histórica do Mercado (All-Time-Low)';

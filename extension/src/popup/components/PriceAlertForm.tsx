@@ -3,16 +3,14 @@ import {
   Bell,
   Check,
   Loader2,
-  Bookmark,
-  Tag,
   Mail,
-  TrendingDown,
   Edit3,
   Trash2,
   AlertTriangle,
   CheckCircle2,
   X,
 } from 'lucide-react';
+import { CouponTicket, PriceRadar } from './icons/CustomIcons.tsx';
 import { createPriceAlert } from '../../services/api.ts';
 import {
   saveProductToCache,
@@ -188,8 +186,18 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
       }).catch(() => {});
     }
 
-    // 4. Compatibilidade legado com rotas REST
-    await createPriceAlert(productId, priceNum);
+    // 4. Sincronização com schema fortunato.price_alerts no Supabase Cloud
+    await createPriceAlert(productId, priceNum, {
+      product_name: productName,
+      current_price: safePrice,
+      category_name: categoryName,
+      store_name: 'Mercado Livre',
+      email: trimmedEmail || undefined,
+      affiliate_url: affiliateUrl,
+      coupon,
+      lowest_price_90d: lowest90Val > 0 ? lowest90Val : undefined,
+      status: safePrice > 0 && safePrice <= priceNum ? 'reached' : 'active',
+    });
 
     setMonitoredItem(itemToSave);
     setLoading(false);
@@ -222,7 +230,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
   const isLowest90Active = currentTargetNum > 0 && Math.abs(currentTargetNum - lowest90Val) < 0.005;
 
   // =========================================================================
-  // CENÁRIO A: PRODUTO JÁ MONITORADO (CARD VERDE DE STATUS ATIVO)
+  // CENÁRIO A: PRODUTO JÁ MONITORADO (PALETA SARTORIAL MATTE — ZERO PONTOS NEON)
   // =========================================================================
   if (monitoredItem && !isEditing) {
     const targetVal = monitoredItem.targetPrice;
@@ -234,79 +242,78 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
     return (
       <div
         id="price-alert-active-card"
-        className="relative bg-gradient-to-br from-[#064E3B]/25 via-[#14151A] to-[#1A1C22] p-4 rounded-xl border border-[#10B981]/40 shadow-lg shadow-[#10B981]/5 space-y-3"
+        className="relative bg-[#16181D] p-4 rounded-lg border border-[#C85A32]/40 space-y-4"
       >
-        {/* Top Header com Badge Ativo */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#10B981]"></span>
-            </span>
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#34D399]">
-              MONITORANDO PREÇO
+        {/* Top Header Editorial sem ponto luminoso pulsante */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <PriceRadar size={15} className="text-[#C85A32] shrink-0" />
+            <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#C85A32]">
+              Monitorando Preço
             </span>
           </div>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30">
+          <span className="text-[11px] font-mono text-[#8E929F]">
             Mercado Livre
           </span>
         </div>
 
         {/* Bloco de Preço-Alvo & Economia Projetada */}
-        <div className="p-3 bg-[#121316]/80 rounded-xl border border-[#282B34] flex items-center justify-between gap-3">
+        <div className="p-4 bg-[#121316] rounded-lg border border-[#262830] flex items-center justify-between gap-4">
           <div>
-            <span className="text-[10px] text-[#94A3B8] font-medium block">
-              Preço-Alvo Definido
+            <span className="text-[11px] text-[#8E929F] font-medium block font-sans">
+              Preço-Alvo
             </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-xs font-bold text-[#10B981]">R$</span>
-              <span className="text-lg font-black text-white">
+            <div className="flex items-baseline gap-1 mt-1 whitespace-nowrap">
+              <span className="text-xs font-semibold text-[#C85A32] font-sans">R$</span>
+              <span className="text-lg font-bold text-[#F1F2F5] font-sans tabular-nums">
                 {targetVal.toFixed(2).replace('.', ',')}
               </span>
             </div>
           </div>
 
           <div className="text-right">
-            <span className="text-[10px] text-[#94A3B8] font-medium block">
-              {hasReached ? 'Status do Preço' : 'Economia Esperada'}
+            <span className="text-[11px] text-[#8E929F] font-medium block font-sans">
+              {hasReached ? 'Status' : 'Economia Projetada'}
             </span>
             {hasReached ? (
-              <span className="text-xs font-bold text-[#10B981] flex items-center justify-end gap-1 mt-0.5">
+              <span className="text-xs font-bold text-[#D97706] flex items-center justify-end gap-1 mt-1 font-sans whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Meta Atingida!
+                Meta Atingida
               </span>
             ) : diff > 0 ? (
-              <span className="text-xs font-bold text-[#F3F4F6] mt-0.5 block">
-                R$ {diff.toFixed(2).replace('.', ',')}{' '}
-                <span className="text-[10px] text-[#34D399]">({savingsPercent}%)</span>
+              <span className="text-xs font-bold text-[#F1F2F5] mt-1 block font-sans tabular-nums whitespace-nowrap">
+                R$&nbsp;{diff.toFixed(2).replace('.', ',')}{' '}
+                <span className="text-[11px] text-[#D97706] font-mono font-semibold">
+                  (-{savingsPercent}%)
+                </span>
               </span>
             ) : (
-              <span className="text-xs font-bold text-[#94A3B8] mt-0.5 block">
+              <span className="text-xs font-semibold text-[#8E929F] mt-1 block font-sans">
                 No Preço Ideal
               </span>
             )}
           </div>
         </div>
 
-        {/* Canais de Notificação e Newsletter Ativos */}
-        <div className="space-y-1.5 pt-0.5">
-          <span className="text-[10px] text-[#A1A1AA] font-semibold block">
-            Canais de Alerta e Newsletter:
+        {/* Canais de Notificação Ativos */}
+        <div className="space-y-2">
+          <span className="text-[11px] text-[#8E929F] font-medium block font-sans">
+            Canais ativos
           </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#121316] border border-[#282B34] text-[11px] text-[#F3F4F6]">
-              <Bell className="w-3 h-3 text-[#38BDF8]" />
-              <span>Notificação no Chrome</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[11px] text-[#E5E7EB] font-sans">
+              <Bell className="w-3 h-3 text-[#C85A32]" />
+              <span>Alerta no Chrome</span>
             </div>
 
             {monitoredItem.email ? (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121316] border border-[#282B34] text-[11px] text-[#F3F4F6]">
-                <Mail className="w-3 h-3 text-[#38BDF8]" />
-                <span className="truncate max-w-[210px]">{monitoredItem.email}</span>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[11px] text-[#E5E7EB]">
+                <Mail className="w-3 h-3 text-[#C85A32]" />
+                <span className="truncate max-w-[180px]">{monitoredItem.email}</span>
               </div>
             ) : (
-              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#121316]/50 border border-[#282B34]/60 text-[10px] text-[#6B7280]">
-                <span>E-mail não informado</span>
+              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[10px] text-[#71717A]">
+                <span>Sem e-mail</span>
               </div>
             )}
           </div>
@@ -314,23 +321,23 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
 
         {/* Destaque do Cupom Detectado */}
         {monitoredItem.coupon && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] text-[11px]">
-            <Tag className="w-3.5 h-3.5 shrink-0 text-[#10B981]" />
-            <span className="truncate">
-              Cupom rastreado: <strong className="text-white font-bold">{monitoredItem.coupon}</strong>
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#121316] border border-[#D97706]/30 text-[#D97706] text-[11px]">
+            <CouponTicket size={14} className="shrink-0 text-[#D97706]" />
+            <span className="truncate text-[#C8CAD2]">
+              Cupom rastreado: <strong className="text-[#F1F2F5] font-semibold">{monitoredItem.coupon}</strong>
             </span>
           </div>
         )}
 
         {/* Ações: Editar Meta e Parar de Monitorar */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             id="btn-edit-target"
             onClick={() => setIsEditing(true)}
-            className="w-full py-2 px-3 rounded-xl bg-[#1A1C22] hover:bg-[#282B34] border border-[#282B34] hover:border-[#38BDF8] text-[#F3F4F6] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn"
+            className="w-full h-9 px-3 rounded-lg bg-[#121316] hover:bg-[#1E2028] border border-[#262830] hover:border-[#C85A32]/60 text-[#F1F2F5] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
           >
-            <Edit3 className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <Edit3 className="w-3.5 h-3.5 text-[#A1A1AA]" />
             <span>Editar Meta</span>
           </button>
 
@@ -338,48 +345,48 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
             type="button"
             id="btn-stop-tracking"
             onClick={() => setShowDeleteModal(true)}
-            className="w-full py-2 px-3 rounded-xl bg-[#1A1C22] hover:bg-[#7F1D1D]/30 border border-[#282B34] hover:border-[#EF4444]/60 text-[#EF4444] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn"
+            className="w-full h-9 px-3 rounded-lg bg-[#121316] hover:bg-[#2A1618] border border-[#262830] hover:border-[#EF4444]/50 text-[#A1A1AA] hover:text-[#EF4444] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
           >
-            <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
-            <span>Parar de Monitorar</span>
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Parar Alerta</span>
           </button>
         </div>
 
         {/* Modal de Confirmação de Exclusão */}
         {showDeleteModal && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-            <div className="bg-[#1A1C22] border border-[#282B34] rounded-2xl p-4 w-full max-w-[320px] shadow-2xl space-y-3.5 text-center animate-in fade-in zoom-in-95 duration-150">
-              <div className="w-10 h-10 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/30 mx-auto flex items-center justify-center text-[#EF4444]">
+            <div className="bg-[#16181D] border border-[#262830] rounded-lg p-4 w-full max-w-[304px] shadow-2xl space-y-4 text-center">
+              <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#EF4444]/30 mx-auto flex items-center justify-center text-[#EF4444]">
                 <AlertTriangle className="w-5 h-5" />
               </div>
 
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-white">Cancelar Monitoramento?</h4>
-                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
-                  Tem certeza que deseja cancelar o alerta para este produto? Você deixará de receber notificações quando o preço cair.
+                <h4 className="text-sm font-bold text-[#F1F2F5]">Cancelar Monitoramento?</h4>
+                <p className="text-[11px] text-[#8E929F] leading-relaxed">
+                  Você deixará de receber alertas quando este produto atingir o preço-alvo.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setShowDeleteModal(false)}
                   disabled={isDeleting}
-                  className="w-full py-2 rounded-xl bg-[#121316] hover:bg-[#282B34] border border-[#282B34] text-white text-xs font-bold transition-all cursor-pointer"
+                  className="w-full h-9 rounded-lg bg-[#121316] hover:bg-[#1E2028] border border-[#262830] text-[#F1F2F5] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  Manter Alerta
+                  Manter
                 </button>
                 <button
                   type="button"
                   id="btn-confirm-delete"
                   onClick={handleStopTrackingConfirm}
                   disabled={isDeleting}
-                  className="w-full py-2 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full h-9 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   {isDeleting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <span>Sim, Parar</span>
+                    <span>Confirmar</span>
                   )}
                 </button>
               </div>
@@ -391,101 +398,109 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
   }
 
   // =========================================================================
-  // CENÁRIO B: FORMULÁRIO DE CADASTRO OU EDIÇÃO DE META
+  // CENÁRIO B: FORMULÁRIO SARTORIAL MATTE (Grid 8px & Metas Monocromáticas)
   // =========================================================================
   return (
     <form
       id="price-alert-card"
       onSubmit={handleSubmit}
-      className="bg-[#1A1C22]/90 backdrop-blur-sm p-4 rounded-2xl border border-[#282B34] space-y-3.5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] js-animate-card"
+      className="bg-[#16181D] p-4 rounded-lg border border-[#262830] space-y-4 js-animate-card"
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <Bookmark className="w-3.5 h-3.5 text-[#C85A32]" />
-          <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#F3F4F6]">
-            {isEditing ? 'EDITAR PREÇO PRETENDIDO' : 'DEFINIR PREÇO PRETENDIDO'}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <PriceRadar size={15} className="text-[#C85A32] shrink-0" />
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#F1F2F5] font-sans">
+            {isEditing ? 'Editar Meta de Preço' : 'Definir Preço-Alvo'}
           </span>
         </div>
-        {isEditing ? (
+        {isEditing && (
           <button
             type="button"
             onClick={() => setIsEditing(false)}
-            className="text-[10px] text-[#94A3B8] hover:text-white flex items-center gap-0.5 cursor-pointer js-animate-btn font-medium"
+            className="text-[11px] text-[#8E929F] hover:text-[#F1F2F5] flex items-center gap-1 cursor-pointer js-animate-btn font-medium font-sans"
           >
             <X className="w-3 h-3" />
-            Cancelar
+            <span>Cancelar</span>
           </button>
-        ) : (
-          <span className="text-[10px] text-[#94A3B8] font-mono">
-            Alerta no App + E-mail
-          </span>
         )}
       </div>
 
-      {/* Botões de Preço-Alvo Inteligente em 1 clique (-10%, -20% e Menor 90d) */}
-      <div className="space-y-1.5">
-        <span className="text-[10px] text-[#A1A1AA] font-bold uppercase tracking-wider flex items-center gap-1">
-          <TrendingDown className="w-3 h-3 text-[#C85A32]" />
-          Preço-Alvo Inteligente (1 clique):
-        </span>
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            id="btn-target-minus-10"
-            data-target={minus10Val}
-            onClick={() => handleApplyPrecalculated(minus10Val)}
-            className={`px-2 py-1.5 rounded-xl border text-center transition-all cursor-pointer group btn-authority-target js-animate-btn ${
-              isMinus10Active
-                ? 'bg-[#282B34] border-[#C85A32] ring-1 ring-[#C85A32]/60 shadow-sm'
-                : 'bg-[#121316] hover:bg-[#282B34] border-[#282B34] hover:border-[#C85A32]'
+      {/* Botões de Preço-Alvo Inteligente (Neutros em repouso; Terracota apenas na seleção) */}
+      <div className="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          id="btn-target-minus-10"
+          data-target={minus10Val}
+          onClick={() => handleApplyPrecalculated(minus10Val)}
+          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn ${
+            isMinus10Active
+              ? 'bg-[#C85A32]/12 border-[#C85A32]'
+              : 'bg-[#121316] hover:bg-[#1A1D24] border-[#262830] hover:border-[#3A3E4B]'
+          }`}
+        >
+          <span
+            className={`text-[10px] font-mono font-semibold block ${
+              isMinus10Active ? 'text-[#C85A32]' : 'text-[#8E929F]'
             }`}
           >
-            <span className="text-[9.5px] font-bold text-[#C85A32] block tracking-wide">-10%</span>
-            <span className="text-[11px] font-extrabold text-[#F3F4F6] block group-hover:text-white font-mono tabular-nums">
-              R$ {minus10Val.toFixed(2).replace('.', ',')}
-            </span>
-          </button>
+            -10%
+          </span>
+          <span className="text-xs font-bold text-[#F1F2F5] block font-sans tabular-nums whitespace-nowrap mt-0.5">
+            R$&nbsp;{minus10Val.toFixed(2).replace('.', ',')}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            id="btn-target-minus-20"
-            data-target={minus20Val}
-            onClick={() => handleApplyPrecalculated(minus20Val)}
-            className={`px-2 py-1.5 rounded-xl border text-center transition-all cursor-pointer group btn-authority-target js-animate-btn ${
-              isMinus20Active
-                ? 'bg-[#282B34] border-[#10B981] ring-1 ring-[#10B981]/60 shadow-sm'
-                : 'bg-[#121316] hover:bg-[#282B34] border-[#282B34] hover:border-[#10B981]'
+        <button
+          type="button"
+          id="btn-target-minus-20"
+          data-target={minus20Val}
+          onClick={() => handleApplyPrecalculated(minus20Val)}
+          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn ${
+            isMinus20Active
+              ? 'bg-[#C85A32]/12 border-[#C85A32]'
+              : 'bg-[#121316] hover:bg-[#1A1D24] border-[#262830] hover:border-[#3A3E4B]'
+          }`}
+        >
+          <span
+            className={`text-[10px] font-mono font-semibold block ${
+              isMinus20Active ? 'text-[#C85A32]' : 'text-[#8E929F]'
             }`}
           >
-            <span className="text-[9.5px] font-bold text-[#10B981] block tracking-wide">-20%</span>
-            <span className="text-[11px] font-extrabold text-[#F3F4F6] block group-hover:text-white font-mono tabular-nums">
-              R$ {minus20Val.toFixed(2).replace('.', ',')}
-            </span>
-          </button>
+            -20%
+          </span>
+          <span className="text-xs font-bold text-[#F1F2F5] block font-sans tabular-nums whitespace-nowrap mt-0.5">
+            R$&nbsp;{minus20Val.toFixed(2).replace('.', ',')}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            id="btn-target-lowest-90d"
-            data-target={lowest90Val}
-            onClick={() => handleApplyPrecalculated(lowest90Val)}
-            className={`px-2 py-1.5 rounded-xl border text-center transition-all cursor-pointer group btn-authority-target js-animate-btn ${
-              isLowest90Active
-                ? 'bg-[#282B34] border-[#38BDF8] ring-1 ring-[#38BDF8]/60 shadow-sm'
-                : 'bg-[#121316] hover:bg-[#282B34] border-[#282B34] hover:border-[#38BDF8]'
+        <button
+          type="button"
+          id="btn-target-lowest-90d"
+          data-target={lowest90Val}
+          onClick={() => handleApplyPrecalculated(lowest90Val)}
+          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn ${
+            isLowest90Active
+              ? 'bg-[#C85A32]/12 border-[#C85A32]'
+              : 'bg-[#121316] hover:bg-[#1A1D24] border-[#262830] hover:border-[#3A3E4B]'
+          }`}
+        >
+          <span
+            className={`text-[10px] font-mono font-semibold block whitespace-nowrap ${
+              isLowest90Active ? 'text-[#C85A32]' : 'text-[#8E929F]'
             }`}
           >
-            <span className="text-[9.5px] font-bold text-[#38BDF8] block tracking-wide">Menor 90d</span>
-            <span className="text-[11px] font-extrabold text-[#F3F4F6] block group-hover:text-white font-mono tabular-nums">
-              R$ {lowest90Val.toFixed(2).replace('.', ',')}
-            </span>
-          </button>
-        </div>
+            Menor 90d
+          </span>
+          <span className="text-xs font-bold text-[#F1F2F5] block font-sans tabular-nums whitespace-nowrap mt-0.5">
+            R$&nbsp;{lowest90Val.toFixed(2).replace('.', ',')}
+          </span>
+        </button>
       </div>
 
-      {/* Inputs de Preço e E-mail Opcional */}
+      {/* Inputs Minimalistas (forms.app Subtraction — h-10 = 40px) */}
       <div className="space-y-2">
         <div className="relative">
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#94A3B8] font-mono">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#8E929F] font-sans select-none">
             R$
           </span>
           <input
@@ -494,64 +509,47 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
             inputMode="decimal"
             value={targetPrice}
             onChange={(e) => setTargetPrice(e.target.value)}
-            className="w-full bg-[#121316] border border-[#282B34] rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-[#F3F4F6] focus:outline-none focus:border-[#C85A32] transition-colors font-mono tabular-nums shadow-inner"
+            className="w-full h-10 bg-[#121316] border border-[#262830] rounded-lg pl-9 pr-3 text-xs font-bold text-[#F1F2F5] placeholder-[#646876] focus:outline-none focus:border-[#C85A32] transition-colors font-sans tabular-nums"
             placeholder="Preço desejado (ex: 224,90)"
             required
           />
         </div>
 
         <div className="relative flex items-center">
-          <Mail className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Mail className="w-3.5 h-3.5 text-[#8E929F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             id="lead-email-input"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-[#121316] border border-[#282B34] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F3F4F6] placeholder-[#52525B] focus:outline-none focus:border-[#C85A32] transition-colors shadow-inner"
-            placeholder="Seu e-mail para receber o alerta de preço (opcional)"
+            className="w-full h-10 bg-[#121316] border border-[#262830] rounded-lg pl-9 pr-3 text-xs text-[#F1F2F5] placeholder-[#646876] focus:outline-none focus:border-[#C85A32] transition-colors font-sans"
+            placeholder="E-mail para alertas (opcional)"
           />
-        </div>
-        <div className="text-[9.5px] text-[#71717A] px-1 flex items-center gap-1">
-          <span>🔒</span>
-          <span>Notificações enviadas exclusivamente por e-mail com proteção LGPD.</span>
         </div>
       </div>
 
-      {/* Destaque do Cupom Detectado */}
-      {coupon && (
-        <div
-          id="alert-coupon-notice"
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/20 border border-emerald-500/30 text-emerald-400 text-[11px]"
-        >
-          <Tag className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-          <span className="truncate">
-            Cupom no anúncio: <strong className="text-white font-bold">{coupon}</strong>
-          </span>
-        </div>
-      )}
-
       {errorMessage && (
-        <p className="text-[10px] text-[#EF4444] font-semibold">{errorMessage}</p>
+        <p className="text-[11px] text-[#EF4444] font-medium font-sans">{errorMessage}</p>
       )}
 
-      {/* Botão de Envio / Ação com Animação de Alta Qualidade */}
+      {/* CTA Primário Único — Terracota Sólido (#C85A32), Zero Gradiente */}
       <button
         type="submit"
         id="btn-save-and-track"
         disabled={loading || success}
-        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#C85A32] to-[#B8522B] text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-[#C85A32]/25 btn-authority-primary js-animate-btn"
+        className="w-full h-10 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] text-xs font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer btn-authority-primary js-animate-btn"
       >
         {loading ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : success ? (
           <>
             <Check className="w-3.5 h-3.5 text-white" />
-            <span>Monitoramento Ativado com Sucesso!</span>
+            <span>Monitoramento Ativado</span>
           </>
         ) : (
           <>
             <Bell className="w-3.5 h-3.5" />
-            <span>{isEditing ? 'Atualizar Alerta' : 'Monitorar Este Produto'}</span>
+            <span>{isEditing ? 'Atualizar Alerta' : 'Monitorar Este Preço'}</span>
           </>
         )}
       </button>

@@ -18,7 +18,9 @@ export type ExtensionAction =
   | 'OPEN_SIDE_PANEL'
   | 'PRODUCT_DETECTED'
   | 'SYNC_ACTIVE_TAB_DOM'
-  | 'DISPATCH_CHROME_NOTIFICATION';
+  | 'DISPATCH_CHROME_NOTIFICATION'
+  | 'START_AUTO_COUPON_TEST'
+  | 'GET_AVAILABLE_COUPONS';
 
 // ============================================================================
 // Contract 1: CHECK_PRODUCT
@@ -94,6 +96,12 @@ export interface TrackItemPayload {
   p_email?: string | null;
   email?: string | null;
   coupon?: string;
+  product_name?: string;
+  current_price?: number;
+  category_name?: string;
+  store_name?: string;
+  affiliate_url?: string;
+  lowest_price_90d?: number;
 }
 
 export interface TrackItemResponse {
@@ -302,3 +310,30 @@ export async function sendDispatchNotification(
   }
   return { success: true };
 }
+
+// ============================================================================
+// Contract: AUTO_COUPON_TEST
+// ============================================================================
+
+export interface AutoCouponTestResponse {
+  success: boolean;
+  savedAmount?: number;
+  bestCoupon?: string;
+  testedCount?: number;
+  message?: string;
+}
+
+export async function sendStartAutoCouponTest(tabId?: number): Promise<AutoCouponTestResponse> {
+  if (typeof chrome !== 'undefined' && chrome.tabs && tabId) {
+    try {
+      const response = await chrome.tabs.sendMessage(tabId, {
+        action: 'START_AUTO_COUPON_TEST',
+      });
+      return response as AutoCouponTestResponse;
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Aba não respondeu ao teste de cupons' };
+    }
+  }
+  return { success: false, message: 'Contexto de abas indisponível' };
+}
+

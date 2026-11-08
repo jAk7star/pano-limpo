@@ -778,7 +778,121 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
     expect(recoveredUrl).toContain('matt_tool=elitebot');
     expect(recoveredUrl).toContain('matt_word=homem_barato');
   });
+
+  it('accurately searches, tests, and auto-applies best Mercado Livre coupon in DOM simulation', async () => {
+    const { CouponTesterEngine, sanitizeCouponCode } = await import('../extension/src/services/couponTester.ts');
+
+    // 1. Sanitization verification
+    expect(sanitizeCouponCode('Cupom 15% OFF (MODA15)')).toBe('MODA15');
+    expect(sanitizeCouponCode("Use 'VALE20'")).toBe('VALE20');
+    expect(sanitizeCouponCode('PRIMEIRACOMPRA')).toBe('PRIMEIRACOMPRA');
+
+    // 2. Setup mock Mercado Livre Cart DOM using MockDOMDocument
+    const mockCartDoc = new MockDOMDocument();
+
+    const totalEl = mockCartDoc.createElement('span');
+    totalEl.className = 'andes-money-amount__fraction';
+    totalEl.textContent = '200,00';
+    mockCartDoc.appendChild(totalEl);
+
+    const toggleBtn = mockCartDoc.createElement('button');
+    toggleBtn.setAttribute('data-testid', 'add-coupon');
+    toggleBtn.textContent = 'Inserir cupom';
+    mockCartDoc.appendChild(toggleBtn);
+
+    const inputEl = mockCartDoc.createElement('input');
+    inputEl.id = 'coupon_code';
+    mockCartDoc.appendChild(inputEl);
+
+    const applyBtn = mockCartDoc.createElement('button');
+    applyBtn.setAttribute('data-testid', 'apply-coupon');
+    applyBtn.textContent = 'Aplicar';
+    mockCartDoc.appendChild(applyBtn);
+
+    const msgEl = mockCartDoc.createElement('div');
+    msgEl.className = 'andes-form-control__bottom__message';
+    mockCartDoc.appendChild(msgEl);
+
+    // Simulate reactive behavior when clicking apply
+    const triggerClick = () => {
+      const val = (inputEl.value || '').toUpperCase();
+      if (val === 'MODA15') {
+        totalEl.textContent = '170,00'; // R$ 30 discount
+        msgEl.textContent = 'Cupom de 15% aplicado com sucesso!';
+      } else if (val === 'VALE10') {
+        totalEl.textContent = '190,00'; // R$ 10 discount
+        msgEl.textContent = 'Cupom de R$ 10 aplicado com sucesso!';
+      } else {
+        msgEl.textContent = 'Cupom inválido ou expirado';
+      }
+    };
+    (applyBtn as any).click = triggerClick;
+    applyBtn.addEventListener('click', triggerClick);
+
+    const engine = new CouponTesterEngine();
+    const pool = engine.buildCouponPool('Cupom 15% OFF (MODA15)');
+    expect(pool).toContain('MODA15');
+    expect(pool).toContain('VALE10');
+
+    // Run tests with zero delay for instant test execution
+    const summary = await engine.runTests(['INVALID123', 'VALE10', 'MODA15'], mockCartDoc as any, 0);
+
+    expect(summary.testedCount).toBe(3);
+    expect(summary.savedAmount).toBe(30);
+    expect(summary.bestCoupon?.code).toBe('MODA15');
+    expect(summary.finalPrice).toBe(170);
+    expect(summary.bestCoupon?.applied).toBe(true);
+
+    // 3. Verify cloud coupon pool merge (buildCouponPoolWithCloud)
+    const cloudPool = await engine.buildCouponPoolWithCloud('Cupom 15% OFF (MODA15)', 'Mercado Livre');
+    expect(cloudPool[0]).toBe('MODA15');
+    expect(cloudPool.length).toBeGreaterThanOrEqual(15);
+  });
+
+  it('validates Fortunato Hybrid Landing Page + Blog (docs/index.html) and Chrome Web Store Privacy Policy (docs/privacy.html)', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    const landingPath = path.resolve(process.cwd(), 'docs', 'index.html');
+    const privacyPath = path.resolve(process.cwd(), 'docs', 'privacy.html');
+
+    expect(fs.existsSync(landingPath)).toBe(true);
+    expect(fs.existsSync(privacyPath)).toBe(true);
+
+    const landingHtml = fs.readFileSync(landingPath, 'utf-8');
+    const privacyHtml = fs.readFileSync(privacyPath, 'utf-8');
+
+    // Landing Page + Blog assertions (Lean Hybrid Architecture)
+    expect(landingHtml).toContain('https://vkqzbedbobqaregtdcbz.supabase.co');
+    expect(landingHtml).toContain("'Accept-Profile': 'fortunato'");
+    expect(landingHtml).toContain("'Content-Profile': 'fortunato'");
+    expect(landingHtml).toContain("Prefer: 'return=minimal'");
+    expect(landingHtml).toContain('/rest/v1/coupons?is_verified=eq.true');
+    expect(landingHtml).toContain('/rest/v1/price_alerts');
+    expect(landingHtml).toContain('matt_tool');
+    expect(landingHtml).toContain('homem_barato');
+    expect(landingHtml).toContain('./privacy.html');
+
+    // Security & UX hardening assertions in docs/index.html
+    expect(landingHtml).toContain('function escapeHtml(str)');
+    expect(landingHtml).toContain('isSubmittingAlert');
+    expect(landingHtml).toContain('Modo Offline (Fallback Ativo)');
+    expect(landingHtml).toContain('emailRegex');
+    expect(landingHtml).toContain('MLB-CUSTOM');
+
+    // Chrome Web Store MV3 & LGPD Privacy Policy assertions
+    expect(privacyHtml).toContain('Lei nº 13.709/2018');
+    expect(privacyHtml).toContain('Limited Use');
+    expect(privacyHtml).toContain('fortunato.price_alerts');
+    expect(privacyHtml).toContain('fortunato.coupons');
+    expect(privacyHtml).toContain('Prefer: return=minimal');
+    expect(privacyHtml).toContain('activeTab');
+    expect(privacyHtml).toContain('sidePanel');
+  });
 });
+
+
+
 
 
 
