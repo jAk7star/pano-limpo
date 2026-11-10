@@ -89,12 +89,14 @@ export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, select
                 </div>
 
                 <button
+                  type="button"
                   onClick={(e) => handleOpenStore(e, offer)}
-                  className="px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-white text-[#090A0F] hover:bg-[#F3F4F6] shadow-md active:scale-95"
+                  aria-label="Abrir anúncio no Mercado Livre em nova aba"
+                  className="px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-white text-[#090A0F] hover:bg-[#F3F4F6] shadow-md active:scale-95 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
                   title="Abrir anúncio no Mercado Livre em nova aba"
                 >
                   <span>Ir ao Produto</span>
-                  <ExternalLink className="w-3 h-3 text-[#C85A32]" />
+                  <ExternalLink className="w-3 h-3 text-[#C85A32]" aria-hidden="true" />
                 </button>
               </div>
             </div>

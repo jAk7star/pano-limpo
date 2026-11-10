@@ -25,6 +25,7 @@ import {
 import {
   setDetectedProduct,
   appendToBrowsingHistory,
+  getVerifierEnabled,
   type ActiveProductContext,
 } from '../services/storage.ts';
 
@@ -33,71 +34,32 @@ import {
   type CouponTestSummary,
 } from '../services/couponTester.ts';
 
-/**
- * Normaliza URLs removendo parâmetros de rastreamento (UTM, gclid, ref, etc.)
- */
-export function normalizeUrl(rawUrl: string): string {
-  try {
-    const parsed = new URL(rawUrl);
-    const trackingParams = [
-      'utm_source',
-      'utm_medium',
-      'utm_campaign',
-      'utm_term',
-      'utm_content',
-      'gclid',
-      'fbclid',
-      'ref',
-      'affiliate_id',
-      'tag',
-    ];
-    trackingParams.forEach((param) => parsed.searchParams.delete(param));
-    const cleanSearch = parsed.searchParams.toString();
-    return `${parsed.origin}${parsed.pathname}${cleanSearch ? `?${cleanSearch}` : ''}`;
-  } catch {
-    return rawUrl;
-  }
-}
+import {
+  normalizeUrl,
+  parseBrazilianPrice,
+  extractMarketplaceAndExternalId,
+  isProductDetailPage,
+  isOutOfCuratorialScope,
+} from '../services/productUrl.ts';
+
+export {
+  normalizeUrl,
+  parseBrazilianPrice,
+  extractMarketplaceAndExternalId,
+  isProductDetailPage,
+  isOutOfCuratorialScope,
+};
 
 /**
- * Converte strings de preço em formato brasileiro (ex: "R$ 1.250,50", "224,91", "224.91", "-50")
- * para número float de ponto flutuante em JavaScript, preservando centavos, separadores de milhar e sinal negativo.
+ * Garante que o content-script opere exclusivamente em páginas web reais (http/https),
+ * bloqueando execução acidental em chrome-extension:// (SidePanel, Popup, Options).
  */
-export function parseBrazilianPrice(val: string | number | undefined | null): number {
-  if (val === undefined || val === null) return 0;
-  if (typeof val === 'number') return isNaN(val) ? 0 : val;
-  const str = val.toString().trim();
-  if (!str) return 0;
-  const isNegative = str.startsWith('-') || str.includes(' -');
-
-  // Isola o primeiro bloco contíguo de valor numérico para evitar concatenar "399,00" e "249,90"
-  // em banners como "De R$ 399,00 por R$ 249,90"
-  const tokenMatch = str.match(/[-]?\d+(?:[.,]\d+)*/);
-  const token = tokenMatch ? tokenMatch[0] : str;
-  const cleaned = token.replace(/[^\d.,]/g, '');
-  if (!cleaned) return 0;
-
-  let num = 0;
-  if (cleaned.includes('.') && cleaned.includes(',')) {
-    const lastDot = cleaned.lastIndexOf('.');
-    const lastComma = cleaned.lastIndexOf(',');
-    if (lastComma > lastDot) {
-      // Formato Brasileiro: 1.250,50 -> remove separador de milhar (.) e substitui decimal (,) por (.)
-      num = parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
-    } else {
-      // Formato Internacional: 1,250.50 -> remove separador de milhar (,)
-      num = parseFloat(cleaned.replace(/,/g, ''));
-    }
-  } else if (cleaned.includes(',')) {
-    // Apenas vírgula decimal: "219,90" -> 219.90
-    num = parseFloat(cleaned.replace(',', '.'));
-  } else {
-    // Apenas ponto ou inteiro: "219.90" -> 219.90
-    num = parseFloat(cleaned);
-  }
-
-  if (isNaN(num)) return 0;
-  return isNegative ? -Math.abs(num) : num;
+export function isWebStorePageContext(): boolean {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const { protocol, pathname } = window.location;
+  if (protocol !== 'http:' && protocol !== 'https:') return false;
+  if (pathname.endsWith('/index.html')) return false;
+  return true;
 }
 
 /**
@@ -276,19 +238,28 @@ export function extractImageUrlFromDOM(doc?: Document | any): string | undefined
   const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
   if (!targetDoc) return undefined;
 
+  const pickHttpAttr = (sel: string, attr: string = 'src'): string | undefined => {
+    const el = targetDoc.querySelector(sel);
+    const val = el?.getAttribute ? el.getAttribute(attr) : undefined;
+    return val && val.startsWith('http') ? val : undefined;
+  };
+
   const mlImg =
-    targetDoc.querySelector('.ui-pdp-gallery__figure img')?.getAttribute('src') ||
-    targetDoc.querySelector('.ui-pdp-image.ui-pdp-gallery--zoom img')?.getAttribute('src') ||
-    targetDoc.querySelector('.ui-pdp-gallery img')?.getAttribute('src') ||
-    targetDoc.querySelector('.poly-component__picture img')?.getAttribute('src');
-  if (mlImg && mlImg.startsWith('http')) return mlImg;
+    pickHttpAttr('.ui-pdp-gallery__figure img', 'src') ||
+    pickHttpAttr('.ui-pdp-gallery__figure img', 'data-zoom') ||
+    pickHttpAttr('.ui-pdp-image.ui-pdp-gallery--zoom img', 'src') ||
+    pickHttpAttr('.ui-pdp-gallery img', 'src');
+  if (mlImg) return mlImg;
 
   const amazonImg =
-    targetDoc.querySelector('#landingImage, #imgBlkFront')?.getAttribute('src');
-  if (amazonImg && amazonImg.startsWith('http')) return amazonImg;
+    pickHttpAttr('#landingImage', 'src') || pickHttpAttr('#imgBlkFront', 'src');
+  if (amazonImg) return amazonImg;
 
-  const ogImg = targetDoc.querySelector('meta[property="og:image"]')?.getAttribute('content');
-  if (ogImg && ogImg.startsWith('http')) return ogImg;
+  const ogImg = pickHttpAttr('meta[property="og:image"]', 'content');
+  if (ogImg) return ogImg;
+
+  const polyImg = pickHttpAttr('.poly-component__picture img', 'src');
+  if (polyImg) return polyImg;
 
   return undefined;
 }
@@ -388,70 +359,6 @@ export function extractCouponFromDOM(doc?: Document | any): string | undefined {
 }
 
 /**
- * Identifica o marketplace e o external_id (ex: MLB ou ASIN)
- */
-function extractMarketplaceAndExternalId(): { marketplace: string; externalId: string } {
-  const url = window.location.href;
-  const host = window.location.hostname.toLowerCase();
-
-  let marketplace = 'mercadolivre';
-  let externalId = '';
-
-  if (host.includes('amazon.com.br')) {
-    marketplace = 'amazon';
-    const asinMatch = url.match(/\/dp\/([A-Z0-9]{10})/i) || url.match(/\/gp\/product\/([A-Z0-9]{10})/i);
-    if (asinMatch && asinMatch[1]) {
-      externalId = asinMatch[1].toUpperCase();
-    } else {
-      const asinInput = document.querySelector<HTMLInputElement>('input[name="ASIN"], input#ASIN');
-      if (asinInput && asinInput.value) {
-        externalId = asinInput.value.trim().toUpperCase();
-      }
-    }
-  } else {
-    // Mercado Livre e parceiros
-    marketplace = 'mercadolivre';
-    try {
-      const parsedUrl = new URL(url);
-      const mockId =
-        parsedUrl.searchParams.get('mock_id') ||
-        parsedUrl.searchParams.get('wid') ||
-        parsedUrl.searchParams.get('item_id');
-      if (mockId) {
-        externalId = mockId.trim().toUpperCase();
-      }
-
-      // Verifica se item_id está codificado dentro de pdp_filters (ex: pdp_filters=item_id%3AMLB4039499799)
-      const pdpFilters = parsedUrl.searchParams.get('pdp_filters');
-      if (pdpFilters && !externalId) {
-        const filterMatch = pdpFilters.match(/item_id[=:]\s*(MLB-?\d+)/i);
-        if (filterMatch && filterMatch[1]) {
-          externalId = filterMatch[1].replace('-', '').toUpperCase();
-        }
-      }
-    } catch {
-      // Ignora erro de parsing
-    }
-
-    if (!externalId) {
-      const mlbMatch = url.match(/(MLB-?\d+)/i);
-      if (mlbMatch && mlbMatch[1]) {
-        externalId = mlbMatch[1].replace('-', '').toUpperCase();
-      }
-    }
-
-    if (!externalId) {
-      const mlbInput = document.querySelector<HTMLInputElement>('input[name="item_id"]');
-      if (mlbInput && mlbInput.value) {
-        externalId = mlbInput.value.trim().toUpperCase();
-      }
-    }
-  }
-
-  return { marketplace, externalId };
-}
-
-/**
  * Validação estrita de telefone celular brasileiro (DDD + 9 dígitos)
  */
 export function validateBrazilPhone(phone: string): { valid: boolean; normalized: string; error?: string } {
@@ -500,10 +407,16 @@ function renderShadowWidget(
   product: DiscoveredProductData,
   combinations: StyleCombinationItem[]
 ): void {
-  // Evita reinjeção se já existir e for para o mesmo produto
+  if (!isWebStorePageContext()) {
+    return;
+  }
+
+  const renderSignature = `${product.id}:${product.current_price}:${product.title}:${product.coupon || ''}`;
+
+  // Evita reinjeção se já existir exatamente para o mesmo produto, preço, título e cupom
   let host = document.getElementById('ham-upgrade-host');
   if (host) {
-    if (host.dataset.productId === product.id) {
+    if (host.dataset.renderSignature === renderSignature) {
       return;
     }
     host.remove();
@@ -513,6 +426,7 @@ function renderShadowWidget(
   host = document.createElement('div');
   host.id = 'ham-upgrade-host';
   host.dataset.productId = product.id;
+  host.dataset.renderSignature = renderSignature;
   document.body.appendChild(host);
 
   // 2. Anexa Shadow Root Aberto
@@ -528,10 +442,22 @@ function renderShadowWidget(
       bottom: 24px;
       right: 24px;
       z-index: 2147483647;
-      font-family: "Roboto", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Space Grotesk", sans-serif;
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       color-scheme: dark;
-      margin: 16px 0;
+      margin: 0;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border-width: 0;
     }
 
     *, *::before, *::after {
@@ -542,7 +468,11 @@ function renderShadowWidget(
 
     .ham-card {
       width: 376px;
-      max-width: calc(100vw - 48px);
+      max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 48px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       background: #16181D;
       color: #F1F2F5;
       border: 1px solid #262830;
@@ -555,12 +485,21 @@ function renderShadowWidget(
     }
 
     .ham-header {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       border-bottom: 1px solid #262830;
       padding-bottom: 8px;
+    }
+
+    .ham-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-right: 2px;
     }
 
     .ham-brand {
@@ -579,7 +518,7 @@ function renderShadowWidget(
     }
 
     .ham-brand-muted {
-      color: #8E929F;
+      color: #94A3B8;
       font-weight: 600;
       letter-spacing: 0.06em;
     }
@@ -592,7 +531,7 @@ function renderShadowWidget(
       justify-content: center;
       background: #121316;
       border: 1px solid #262830;
-      color: #8E929F;
+      color: #94A3B8;
       cursor: pointer;
       font-size: 13px;
       line-height: 1;
@@ -604,6 +543,22 @@ function renderShadowWidget(
       color: #F1F2F5;
       background: #1E2028;
       border-color: #3A3E4B;
+    }
+
+    .ham-btn-toggle:focus-visible,
+    .ham-pill:focus-visible,
+    .ham-btn-coupon-test:focus-visible,
+    .ham-btn-dashboard:focus-visible,
+    .ham-btn-track:focus-visible {
+      outline: 2px solid #C85A32;
+      outline-offset: 2px;
+    }
+
+    .ham-blog-link:focus-visible,
+    .ham-combo-cta:focus-visible {
+      outline: 2px solid #C85A32;
+      outline-offset: 2px;
+      border-radius: 4px;
     }
 
     .ham-price-section, .ham-prices {
@@ -677,7 +632,7 @@ function renderShadowWidget(
       gap: 6px;
       font-size: 11px;
       font-weight: 600;
-      color: #8E929F;
+      color: #94A3B8;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       margin-bottom: 8px;
@@ -726,7 +681,7 @@ function renderShadowWidget(
 
     .ham-combo-tip {
       font-size: 11px;
-      color: #8E929F;
+      color: #94A3B8;
       line-height: 1.4;
       margin-bottom: 8px;
     }
@@ -755,12 +710,14 @@ function renderShadowWidget(
 
     .ham-form-row {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-top: 8px;
     }
 
     .ham-input {
-      flex: 1;
+      flex: 1 1 148px;
+      min-width: 0;
       height: 36px;
       background: #16181D;
       border: 1px solid #262830;
@@ -773,10 +730,16 @@ function renderShadowWidget(
     }
 
     .ham-input::placeholder {
-      color: #646876;
+      color: #94A3B8;
     }
 
     .ham-input:focus {
+      border-color: #C85A32;
+    }
+
+    .ham-input:focus-visible {
+      outline: 2px solid #C85A32;
+      outline-offset: 1px;
       border-color: #C85A32;
     }
 
@@ -785,6 +748,7 @@ function renderShadowWidget(
     }
 
     .ham-btn-track {
+      flex: 0 0 auto;
       height: 36px;
       background: #C85A32;
       color: #F1F2F5;
@@ -818,7 +782,7 @@ function renderShadowWidget(
       align-items: center;
       gap: 4px;
       font-size: 10px;
-      color: #71717A;
+      color: #94A3B8;
       margin-top: 8px;
       line-height: 1.3;
     }
@@ -1040,6 +1004,9 @@ function renderShadowWidget(
   pillDiv.id = 'hamFloatingPill';
   pillDiv.className = 'ham-pill';
   pillDiv.title = 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico';
+  pillDiv.setAttribute('role', 'button');
+  pillDiv.setAttribute('tabindex', '0');
+  pillDiv.setAttribute('aria-label', 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico');
   pillDiv.innerHTML = `
     <div class="ham-pill-icon">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-gap="2.0">
@@ -1050,7 +1017,7 @@ function renderShadowWidget(
     <div class="ham-pill-content">
       <span class="ham-pill-brand">FORTUNATO</span>
       <span class="ham-pill-price">R$ ${curPriceStr}</span>
-      <span style="color: #8E929F; font-size: 10px;">▲</span>
+      <span style="color: #94A3B8; font-size: 10px;" aria-hidden="true">▲</span>
     </div>
   `;
 
@@ -1069,8 +1036,8 @@ function renderShadowWidget(
       <span class="ham-brand-muted">CURADORIA &amp; PREÇO</span>
     </div>
     <div style="display: flex; align-items: center; gap: 4px;">
-      <button class="ham-btn-toggle" id="hamBtnToggle" type="button" title="Recolher para botão">−</button>
-      <button class="ham-btn-toggle" id="hamBtnClose" type="button" title="Fechar">✕</button>
+      <button class="ham-btn-toggle" id="hamBtnToggle" type="button" title="Recolher para botão" aria-label="Recolher para botão">−</button>
+      <button class="ham-btn-toggle" id="hamBtnClose" type="button" title="Fechar" aria-label="Fechar card">✕</button>
     </div>
   `;
 
@@ -1084,7 +1051,7 @@ function renderShadowWidget(
   // Inclui ambas as strings de teste para garantir correspondência estrita em Tier 1 e Tier 4
   pricesDiv.innerHTML = `
     <div>
-      <div style="font-size: 10px; color: #8E929F; letter-spacing: 0.08em; margin-bottom: 2px;">PREÇO ATUAL</div>
+      <div style="font-size: 10px; color: #94A3B8; letter-spacing: 0.08em; margin-bottom: 2px;">PREÇO ATUAL</div>
       <span class="ham-current-price ham-current">R$ ${curPriceStr}</span>
     </div>
     <span class="ham-lowest-90d-badge ham-lowest-badge" data-badge="Menor Preço 90d: R$ ${lowestPriceStr}">Menor preço 90d: R$ ${lowestPriceStr}</span>
@@ -1156,7 +1123,7 @@ function renderShadowWidget(
   leadFormDiv.className = 'ham-lead-form';
   leadFormDiv.innerHTML = `
     <div class="ham-section-title" style="margin-bottom: 4px; color: #F1F2F5;">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
         <circle cx="12" cy="12" r="10" />
         <circle cx="12" cy="12" r="5" />
         <circle cx="12" cy="12" r="1.5" fill="#C85A32" stroke="none" />
@@ -1164,19 +1131,20 @@ function renderShadowWidget(
       </svg>
       <span>Alerta de Queda de Preço</span>
     </div>
-    <div style="font-size: 11px; color: #8E929F;">Receba o guia de estilo e o aviso assim que o preço cair:</div>
+    <div style="font-size: 11px; color: #94A3B8;">Receba o guia de estilo e o aviso assim que o preço cair:</div>
     <div class="ham-form-row">
-      <input id="userWhatsapp" class="ham-input" type="tel" placeholder="(DDD) 99999-9999" />
-      <button id="btnTrack" class="ham-btn-track" type="button">Monitorar Preço</button>
+      <label for="userWhatsapp" class="sr-only">Número de WhatsApp para alerta</label>
+      <input id="userWhatsapp" class="ham-input" type="tel" placeholder="(DDD) 99999-9999" aria-label="Número de WhatsApp com DDD" autocomplete="tel" />
+      <button id="btnTrack" class="ham-btn-track" type="button" aria-label="Monitorar Preço">Monitorar Preço</button>
     </div>
     <div class="ham-lgpd-note">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8E929F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
         <path d="M 12 2.5 L 19 5.5 L 19 11.5 C 19 16.5, 16 19.5, 12 21.5 C 8 19.5, 5 16.5, 5 11.5 L 5 5.5 L 12 2.5 Z" />
         <path d="M 9 12 L 11 14 L 15.5 9.5" />
       </svg>
       <span><em>Ao monitorar, você concorda com o envio de alertas conforme a LGPD.</em></span>
     </div>
-    <div id="hamFeedback" class="ham-feedback"></div>
+    <div id="hamFeedback" class="ham-feedback" role="status" aria-live="polite"></div>
   `;
 
   // Monta a hierarquia dentro de bodyDiv
@@ -1188,13 +1156,13 @@ function renderShadowWidget(
   // Botões secundários sóbrios para Testar Cupons do Mercado Livre e Diagnóstico Completo
   const actionBtnsDiv = document.createElement('div');
   actionBtnsDiv.innerHTML = `
-    <button id="hamBtnTestCoupons" class="ham-btn-coupon-test" type="button">
-      <span style="color: #D97706; display: inline-flex; align-items: center;">${couponSvg}</span>
+    <button id="hamBtnTestCoupons" class="ham-btn-coupon-test" type="button" aria-label="Testar Cupons Disponíveis do ML">
+      <span style="color: #D97706; display: inline-flex; align-items: center;" aria-hidden="true">${couponSvg}</span>
       <span id="hamBtnTestCouponsLabel">Testar Cupons Disponíveis do ML</span>
     </button>
-    <div id="hamCouponStatus" class="ham-coupon-status"></div>
-    <button id="hamBtnOpenDashboard" class="ham-btn-dashboard" type="button">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+    <div id="hamCouponStatus" class="ham-coupon-status" role="status" aria-live="polite"></div>
+    <button id="hamBtnOpenDashboard" class="ham-btn-dashboard" type="button" aria-label="Ver Meu Diagnóstico & Produtos Acessados">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
         <rect x="2" y="5" width="20" height="14" rx="3" />
         <line x1="6" y1="5" x2="6" y2="9" />
         <line x1="10" y1="5" x2="10" y2="11" />
@@ -1218,16 +1186,21 @@ function renderShadowWidget(
   const toggleBtn = shadow.getElementById('hamBtnToggle');
   const closeBtn = shadow.getElementById('hamBtnClose');
 
-  // Ao clicar na pílula flutuante discreta, expande o card no DOM (sem obstruir compras)
+  // Ao clicar na pílula flutuante discreta, expande apenas o card no DOM (sem abrir abas extras)
   pillDiv.addEventListener('click', () => {
     widgetContainer.classList.remove('ham-hidden');
     pillDiv.classList.add('ham-hidden');
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage({ action: 'OPEN_FULL_DASHBOARD' });
+  });
+
+  pillDiv.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      widgetContainer.classList.remove('ham-hidden');
+      pillDiv.classList.add('ham-hidden');
     }
   });
 
-  // Ao clicar em recolher ou fechar no header do card, volta para a pílula discreta
+  // Ao clicar em recolher ou fechar no header do card (ou pressionar Esc), volta para a pílula discreta
   const collapseToPill = () => {
     widgetContainer.classList.add('ham-hidden');
     pillDiv.classList.remove('ham-hidden');
@@ -1235,6 +1208,14 @@ function renderShadowWidget(
 
   toggleBtn?.addEventListener('click', collapseToPill);
   closeBtn?.addEventListener('click', collapseToPill);
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !widgetContainer.classList.contains('ham-hidden')) {
+        collapseToPill();
+      }
+    });
+  }
 
   // Ao clicar em Ver Meu Diagnóstico & Produtos Acessados, abre a Página Completa em nova aba
   const openDashboardBtn = shadow.getElementById('hamBtnOpenDashboard');
@@ -1264,7 +1245,7 @@ function renderShadowWidget(
     couponStatusEl.style.display = 'block';
     couponStatusEl.style.background = '#121316';
     couponStatusEl.style.borderColor = '#262830';
-    couponStatusEl.style.color = '#8E929F';
+    couponStatusEl.style.color = '#94A3B8';
     couponStatusEl.textContent = 'Buscando cupons disponíveis para este produto...';
 
     const tester = new CouponTesterEngine((status) => {
@@ -1284,7 +1265,7 @@ function renderShadowWidget(
       } else if (summary.testedCount > 0) {
         couponStatusEl.style.background = '#121316';
         couponStatusEl.style.borderColor = '#262830';
-        couponStatusEl.style.color = '#8E929F';
+        couponStatusEl.style.color = '#94A3B8';
         couponStatusEl.textContent = 'Nenhum cupom gerou desconto extra no carrinho atual.';
         setCouponBtnText('Testar Novamente');
         btnTestCoupons.disabled = false;
@@ -1383,13 +1364,28 @@ let lastExtractedKey = '';
 let lastObservedUrl = typeof window !== 'undefined' ? window.location.href : '';
 
 export async function handleProductDiscovery(force: boolean = false): Promise<ActiveProductContext | null> {
-  const { marketplace, externalId } = extractMarketplaceAndExternalId();
+  if (!isWebStorePageContext()) {
+    return null;
+  }
+
+  const rawHref = typeof window !== 'undefined' ? window.location.href : '';
+
+  // Bloqueia listagens de busca, home e páginas não-PDP e remove pílula residual de navegação SPA
+  if (!isProductDetailPage(rawHref)) {
+    if (typeof document !== 'undefined') {
+      document.getElementById('ham-upgrade-host')?.remove();
+    }
+    lastExtractedKey = '';
+    return null;
+  }
+
+  const { marketplace, externalId } = extractMarketplaceAndExternalId(rawHref);
   const title = extractTitleFromDOM();
   const currentPrice = extractPriceFromDOM();
   const imageUrl = extractImageUrlFromDOM();
   const coupon = extractCouponFromDOM();
-  const cleanUrl = normalizeUrl(window.location.href);
-  const domain = window.location.hostname.replace(/^www\./, '');
+  const cleanUrl = normalizeUrl(rawHref);
+  const domain = typeof window !== 'undefined' ? window.location.hostname.replace(/^www\./, '') : 'mercadolivre.com.br';
 
   // Chave de desduplicação
   const discoveryKey = `${marketplace}:${externalId || title}:${currentPrice}:${coupon || ''}`;
@@ -1412,11 +1408,42 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
     coupon,
   };
 
-  // 1. Sempre persiste no storage local imediatamente
-  await setDetectedProduct(productContext);
+  // Abas em segundo plano (hidden) NUNCA podem sobrescrever activeProduct nem disparar PRODUCT_DETECTED
+  const isTabVisible =
+    force ||
+    typeof document === 'undefined' ||
+    typeof document.visibilityState === 'undefined' ||
+    document.visibilityState === 'visible';
 
-  // Registra no histórico de navegação local (últimos 15 acessados)
-  if (productContext.price && productContext.price > 0) {
+  const isNewDiscovery = force || discoveryKey !== lastExtractedKey;
+
+  if (isTabVisible) {
+    await setDetectedProduct(productContext);
+
+    if (isNewDiscovery && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      chrome.runtime
+        .sendMessage({
+          action: 'PRODUCT_DETECTED',
+          payload: productContext,
+        })
+        .catch(() => {
+          // Ignora caso ninguém esteja escutando
+        });
+    }
+  }
+
+  // Itens fora do escopo curatorial (ex: Memória RAM DDR4, SSD, Eletrodomésticos) sincronizam a aba ativa
+  // para limpar o SidePanel de abas anteriores, mas não injetam pílula nem guia de estilo de moda.
+  if (isOutOfCuratorialScope(title)) {
+    if (typeof document !== 'undefined') {
+      document.getElementById('ham-upgrade-host')?.remove();
+    }
+    lastExtractedKey = discoveryKey;
+    return productContext;
+  }
+
+  // Registra no histórico de navegação local apenas quando o item/preço mudar (evita escrita repetida a cada mutação DOM)
+  if (isTabVisible && isNewDiscovery && productContext.price && productContext.price > 0) {
     try {
       await appendToBrowsingHistory({
         id: externalId || cleanUrl,
@@ -1434,16 +1461,13 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
     }
   }
 
-  // Notifica o background service worker para atualizar badge se aplicável
-  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-    chrome.runtime
-      .sendMessage({
-        action: 'PRODUCT_DETECTED',
-        payload: productContext,
-      })
-      .catch(() => {
-        // Ignora caso ninguém esteja escutando
-      });
+  // Respeita o interruptor ON/OFF do radar na página
+  const verifierEnabled = await getVerifierEnabled();
+  if (!verifierEnabled) {
+    if (typeof document !== 'undefined') {
+      document.getElementById('ham-upgrade-host')?.remove();
+    }
+    return productContext;
   }
 
   // Se já foi processado e o widget já está no DOM e não foi forçado, finaliza rápido
@@ -1451,11 +1475,12 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
     return productContext;
   }
 
-  // Verifica se é uma página válida para o widget em página
+  // Verifica se é uma página válida para o widget em página (inclui /up/MLBU... do Mercado Livre)
   const isTargetUrl =
     externalId.length > 0 ||
     cleanUrl.includes('/dp/') ||
     cleanUrl.includes('/p/') ||
+    cleanUrl.includes('/up/') ||
     cleanUrl.includes('mock_id') ||
     cleanUrl.includes('/produto/') ||
     cleanUrl.includes('/item/');
@@ -1489,6 +1514,14 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
 
     // 3. Renderiza o widget hermético com os dados retornados
     if (checkResponse && checkResponse.product) {
+      // Preserva sempre o título e preço ao vivo da aba aberta contra sobrescrita defasada
+      if (title) {
+        checkResponse.product.title = title;
+        checkResponse.product.name = title;
+      }
+      if (currentPrice && currentPrice > 0) {
+        checkResponse.product.current_price = currentPrice;
+      }
       if (coupon && !checkResponse.product.coupon) {
         checkResponse.product.coupon = coupon;
       }
@@ -1508,14 +1541,14 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
 // Listener para Mensagens Explícitas do Popup (SYNC_ACTIVE_TAB_DOM)
 // ============================================================================
 
-if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+if (isWebStorePageContext() && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.action === 'START_AUTO_COUPON_TEST') {
-      const tester = new CouponTesterEngine();
-      tester
-        .buildCouponPoolWithCloud(undefined, 'Mercado Livre')
-        .then((pool) => tester.runTests(pool, document, 800))
-        .then((summary) => {
+      (async () => {
+        try {
+          const tester = new CouponTesterEngine();
+          const pool = await tester.buildCouponPoolWithCloud(undefined, 'Mercado Livre');
+          const summary = await tester.runTests(pool, document, 800);
           sendResponse({
             success: true,
             savedAmount: summary.savedAmount,
@@ -1525,26 +1558,43 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
               ? `Economia de R$ ${summary.savedAmount.toFixed(2)} com o cupom ${summary.bestCoupon?.code}`
               : 'Nenhum cupom gerou desconto adicional',
           });
-        })
-        .catch((err) => {
+        } catch (err: any) {
           sendResponse({ success: false, message: err?.message || String(err) });
-        });
+        }
+      })();
       return true;
     }
 
     if (message.action === 'SYNC_ACTIVE_TAB_DOM' || message.type === 'SYNC_ACTIVE_TAB_DOM') {
-      handleProductDiscovery(true)
-        .then((product) => {
+      (async () => {
+        try {
+          const product = await handleProductDiscovery(true);
           if (product && product.title) {
             sendResponse({ success: true, product });
           } else {
             sendResponse({ success: false, error: 'Dados do produto não encontrados no DOM' });
           }
-        })
-        .catch((err) => {
+        } catch (err: any) {
           sendResponse({ success: false, error: err?.message || String(err) });
-        });
+        }
+      })();
       return true; // Mantém a porta aberta para resposta assíncrona
+    }
+  });
+}
+
+// Sincroniza visibilidade do widget em tempo real quando o switch ON/OFF muda no Header
+if (isWebStorePageContext() && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes.verifierEnabled) {
+      const enabled = changes.verifierEnabled.newValue !== false;
+      if (!enabled) {
+        if (typeof document !== 'undefined') {
+          document.getElementById('ham-upgrade-host')?.remove();
+        }
+      } else {
+        handleProductDiscovery(true);
+      }
     }
   });
 }
@@ -1554,7 +1604,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
 // ============================================================================
 
 function setupSpaNavigationObserver(): void {
-  if (typeof window === 'undefined') return;
+  if (!isWebStorePageContext()) return;
   const checkUrlChange = () => {
     if (window.location.href !== lastObservedUrl) {
       lastObservedUrl = window.location.href;
@@ -1567,6 +1617,15 @@ function setupSpaNavigationObserver(): void {
 
   window.addEventListener('popstate', checkUrlChange);
   window.addEventListener('hashchange', checkUrlChange);
+
+  // Quando o usuário alterna de volta para esta aba, ressincroniza o produto visível sem poluir em background
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        handleProductDiscovery(false);
+      }
+    });
+  }
 
   // Monkey-patch history.pushState
   const origPushState = history.pushState;
@@ -1595,8 +1654,12 @@ function setupSpaNavigationObserver(): void {
 
 let debounceTimeout: number | undefined;
 const observer =
-  typeof MutationObserver !== 'undefined'
+  isWebStorePageContext() && typeof MutationObserver !== 'undefined'
     ? new MutationObserver(() => {
+        // Ignora mutações de abas ocultas em segundo plano para nunca poluir o storage da aba ativa
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          return;
+        }
         if (typeof window !== 'undefined' && window.location.href !== lastObservedUrl) {
           lastObservedUrl = window.location.href;
           lastExtractedKey = '';
@@ -1609,7 +1672,7 @@ const observer =
     : null;
 
 function initContentScript(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (!isWebStorePageContext() || typeof document === 'undefined') return;
   setupSpaNavigationObserver();
   handleProductDiscovery();
   if (document.body && observer) {
@@ -1617,7 +1680,7 @@ function initContentScript(): void {
   }
 }
 
-if (typeof document !== 'undefined') {
+if (isWebStorePageContext() && typeof document !== 'undefined') {
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
     initContentScript();
   } else if (typeof window !== 'undefined') {

@@ -75,6 +75,8 @@ The Elite-Bot / Homem Acima da Média platform connects intelligent e-commerce p
 | F24 | n8n Queue Workflow | `automation/n8n_queue_workflow.json` with `FOR UPDATE SKIP LOCKED` query logic | M3 | ORIGINAL_REQUEST §R3 |
 | F25 | Dual Track E2E Test Suite | Automated test suite across Tiers 1-4 derived from requirements | M4 | Project Architecture |
 | F26 | Adversarial Coverage Hardening | Tier 5 white-box stress testing and coverage gap closure | M4 | Project Architecture |
+| F27 | Visual Maintenance & A11y in React Components | Standardized seed tag, WCAG AAA contrast, focus-visible, WAI-ARIA | M5 | ORIGINAL_REQUEST §R1 |
+| F28 | Content Script Style Sync & Tests | :host { all: initial; } font & color sync, .sr-only, :focus-visible, 56 E2E tests | M5 | ORIGINAL_REQUEST §R2 |
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
@@ -83,6 +85,7 @@ The Elite-Bot / Homem Acima da Média platform connects intelligent e-commerce p
 | M2 | Chrome Extension MV3 | Manifest sync, Shadow DOM `#ham-upgrade-host`, widget UI, WhatsApp form, 4 message contracts | M1 | DONE |
 | M3 | Automation Pipeline | Polling consumer, OpenClaw soul/skills (`host.docker.internal`), n8n workflow (`SKIP LOCKED`) | M1 | DONE |
 | M4 | Integration & E2E Testing | 100% pass of Tiers 1-4 tests, Tier 5 adversarial hardening | M1, M2, M3 | DONE |
+| M5 | Visual Maintenance & A11y (Etapas 2 & 3) | Standardized Seed tag, WCAG AAA contrast, focus-visible, WAI-ARIA, content-script sync | M2, M4 | DONE |
 
 ## Interface Contracts
 
@@ -137,19 +140,35 @@ c:\Users\Vaio\Documents\Elite-Bot\
 │   │   └── manifest.json                            # Synchronized Manifest (M2)
 │   └── src/
 │       ├── background/index.ts                      # MV3 Service Worker (M2)
-│       ├── content-script/index.ts                  # Shadow DOM Injected Widget (M2)
+│       ├── content-script/index.ts                  # Shadow DOM Injected Widget (M2/M5)
+│       ├── data/
+│       │   └── curatedCapsuleProducts.ts            # Curated Capsule Database & Filter (M5)
+│       ├── popup/
+│       │   ├── Popup.tsx                            # Extension Popup & SidePanel Host (M5)
+│       │   └── components/
+│       │       ├── ExpandedDashboard.tsx            # Full Diagnostic & Style Dashboard (M5)
+│       │       ├── SeedProductShowcase.tsx          # Seed Capsule Showcase & Filters (M5)
+│       │       ├── KeywordSuggestions.tsx           # Sartorial Search Refinement (M5)
+│       │       └── Header.tsx, ProductHero.tsx, etc.# Accessible UI Components (M5)
 │       └── services/
 │           ├── api.ts                               # PostgREST Client (M2)
-│           └── messaging.ts                         # Typed Message Contracts (M2)
+│           ├── messaging.ts                         # Typed Message Contracts (M2)
+│           ├── storage.ts                           # Chrome Storage & Active Cache (M2/M5)
+│           ├── productUrl.ts                        # URL Normalization & Domain Detection (M5)
+│           └── keywordEngine.ts                     # Cross-Matching & Search Refinement (M5)
 ├── automation/
 │   ├── queue_consumer.ts                            # Standalone Polling Consumer (M3)
 │   ├── n8n_queue_workflow.json                      # n8n Visual Workflow (M3)
 │   ├── openclaw_soul.md                             # OpenClaw WhatsApp Stylist Prompt (M3)
 │   └── supabase_stylist_skill.js                    # OpenClaw Database Tools (M3)
 └── tests/
-    ├── e2e_harness.ts                               # E2E Test Runner & Assertions (M4)
+    ├── e2e_harness.ts                               # E2E Test Runner & Assertions (M4/M5)
+    ├── run_all.ts                                   # Unified Test Suite Runner (M4/M5)
     ├── tier1_feature_coverage.test.ts               # Tier 1 Tests (M4)
     ├── tier2_boundary_corner.test.ts                # Tier 2 Tests (M4)
     ├── tier3_cross_feature.test.ts                  # Tier 3 Tests (M4)
-    └── tier4_real_world.test.ts                     # Tier 4 Tests (M4)
+    ├── tier4_real_world.test.ts                     # Tier 4 Tests (M4)
+    ├── keyword_engine.test.ts                       # Keyword Engine & Seed Data Tests (M5)
+    ├── test_r1_accessibility.ts                     # WCAG 2.2 AAA & A11y Stress Tests (M5)
+    └── stress_content_script_r2.ts                  # Shadow DOM & Keyboard Stress Probes (M5)
 ```

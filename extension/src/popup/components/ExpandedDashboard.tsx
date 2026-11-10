@@ -10,9 +10,14 @@ import {
   SavedWatchlistItem,
 } from '../../services/storage.ts';
 import { apiRegisterLeadAndAlert } from '../../services/api.ts';
+import {
+  getFishedProductsForPieces,
+  FishedCapsuleProduct,
+} from '../../data/curatedCapsuleProducts.ts';
 import { ShaderBackground } from './ShaderBackground.tsx';
 import {
   CheckCircle2,
+  ArrowLeft,
   ArrowRight,
   RotateCcw,
   ShoppingBag,
@@ -44,9 +49,10 @@ import {
 
 interface ExpandedDashboardProps {
   product?: any;
+  onExitExpanded?: () => void;
 }
 
-export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
+export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpanded }) => {
   // Estado do Diagnóstico / Perfil
   const [profile, setProfile] = useState<UserProfileDiagnosis | null>(null);
   const [quizStep, setQuizStep] = useState<number>(1);
@@ -82,6 +88,21 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
       setSavedProducts(saved);
     }
     loadData();
+
+    // Sincronização em tempo real entre o Dashboard de Diagnóstico e o Painel Lateral
+    const handleStorageChange = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      area: string
+    ) => {
+      if (area === 'local' && (changes.saved_products || changes.user_tracked_items)) {
+        getSavedProductsFromCache().then(setSavedProducts).catch(() => {});
+      }
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener(handleStorageChange);
+      return () => chrome.storage.onChanged.removeListener(handleStorageChange);
+    }
   }, []);
 
   // Gerador de Recomendações e Arquétipo com base nas respostas
@@ -197,6 +218,44 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
     setTimeout(() => setSavingProductId(null), 800);
   };
 
+  const handleMonitorCapsuleProduct = async (prod: FishedCapsuleProduct) => {
+    setSavingProductId(prod.id);
+    const watchItem: SavedWatchlistItem = {
+      id: prod.id,
+      name: prod.name,
+      targetPrice: prod.lowestPrice90d,
+      currentBestPrice: prod.price,
+      imageUrl: prod.imageUrl,
+      savedAt: Date.now(),
+      targetReached: false,
+      storeName: 'Mercado Livre',
+      affiliateUrl: prod.affiliateUrl,
+      coupon: prod.coupon,
+    };
+
+    await saveProductToCache(watchItem);
+    const updated = await getSavedProductsFromCache();
+    setSavedProducts(updated);
+
+    try {
+      await apiRegisterLeadAndAlert({
+        p_product_id: prod.id,
+        p_target_price: prod.lowestPrice90d,
+        p_email: emailInput.trim() || null,
+        coupon: prod.coupon,
+        product_name: prod.name,
+        current_price: prod.price,
+        store_name: 'Mercado Livre',
+        affiliate_url: prod.affiliateUrl,
+        lowest_price_90d: prod.lowestPrice90d,
+      });
+    } catch {
+      // ignora
+    }
+
+    setTimeout(() => setSavingProductId(null), 800);
+  };
+
   const handleSubscribeSaaS = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput || !emailInput.includes('@')) return;
@@ -235,39 +294,60 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
       <ShaderBackground />
 
       {/* Top Banner & Header (Sartorial Matte — Grid 8px, Zero Pontos/Pílulas Neon) */}
-      <header className="sticky top-0 z-50 bg-[#121316]/95 backdrop-blur-md border-b border-[#262830] px-6 lg:px-12 py-4 flex items-center justify-between gap-4 relative">
-        <div className="flex items-center gap-4">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#16181D] border border-[#262830] shrink-0">
-            <FortunatoMark size={26} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm tracking-[0.16em] text-[#F1F2F5] font-display uppercase">
-                FORTUNATO
-              </span>
-              <span className="text-[10px] bg-[#16181D] text-[#C85A32] border border-[#C85A32]/40 rounded-[6px] px-2 py-0.5 font-semibold font-mono tracking-wider uppercase">
-                CURADORIA & PREÇO
+      <header className="sticky top-0 z-50 bg-[#121316]/95 backdrop-blur-md border-b border-[#262830] px-4 sm:px-6 lg:px-12 py-4 flex items-center justify-between gap-4 relative">
+        <div className="flex items-center gap-3 min-w-0">
+          {onExitExpanded && (
+            <button
+              type="button"
+              id="fortunato-exit-expanded"
+              onClick={onExitExpanded}
+              aria-label="Voltar para a Tela Inicial"
+              className="h-8 px-3 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#94A3B8] hover:text-[#F1F2F5] text-xs font-sans font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer js-animate-btn"
+              title="Voltar para a Tela Inicial"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Tela Inicial</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onExitExpanded}
+            aria-label="FORTUNATO - Tela Inicial"
+            className="flex items-center gap-3 text-left min-w-0 cursor-pointer hover:opacity-90 transition-opacity rounded-lg focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+          >
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#16181D] border border-[#262830] shrink-0">
+              <FortunatoMark size={26} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm tracking-[0.16em] text-[#F1F2F5] font-display uppercase truncate">
+                  FORTUNATO
+                </span>
+                <span className="hidden sm:inline-block text-[11px] font-mono font-semibold text-[#E46F45] tracking-[0.12em] uppercase shrink-0">
+                  ACERVO SEED • PEÇAS ESSENCIAIS
+                </span>
+              </div>
+              <span className="text-xs text-[#CBD5E1] font-mono block mt-0.5 truncate">
+                Consultoria Sartorial • Radar Mercado Livre
               </span>
             </div>
-            <span className="text-xs text-[#8E929F] font-mono block mt-0.5">
-              Consultoria Sartorial • Radar Mercado Livre
-            </span>
-          </div>
+          </button>
         </div>
 
-        <div className="flex items-center gap-4 text-xs font-mono">
-          <span className="hidden md:inline-flex items-center gap-2 text-[#8E929F] bg-[#16181D] px-3 py-1.5 rounded-lg border border-[#262830]">
-            <AuthenticityShield size={14} className="text-[#C85A32]" />
+        <div className="flex items-center gap-3 text-xs font-mono shrink-0">
+          <span className="hidden md:inline-flex items-center gap-2 text-[#94A3B8] bg-[#16181D] px-3 py-1.5 rounded-lg border border-[#262830]">
+            <AuthenticityShield size={14} className="text-[#C85A32]" aria-hidden="true" />
             <span>Radar Mercado Livre</span>
           </span>
           {profile && (
             <button
               type="button"
               onClick={handleResetQuiz}
-              className="h-8 px-3 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] text-[#8E929F] hover:text-[#F1F2F5] text-xs font-sans font-medium flex items-center gap-2 transition-colors js-animate-btn cursor-pointer"
+              aria-label="Refazer Diagnóstico de Estilo"
+              className="h-8 px-3 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#94A3B8] hover:text-[#F1F2F5] text-xs font-sans font-medium flex items-center gap-2 transition-colors js-animate-btn cursor-pointer"
               title="Refazer Diagnóstico de Estilo"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Refazer Teste</span>
             </button>
           )}
@@ -287,7 +367,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               <h2 className="text-xl sm:text-2xl font-bold text-[#F1F2F5] tracking-tight">
                 Descubra Seu Perfil de Estilo & Enquadre Seus Produtos
               </h2>
-              <p className="text-sm text-[#8E929F] leading-relaxed max-w-prose">
+              <p className="text-sm text-[#CBD5E1] leading-relaxed max-w-prose">
                 Antes de comparar preços e ativar o radar de descontos, responda a 3 perguntas rápidas para receber seu
                 esquema de cores ideal, recomendações de caimento e evitar compras por impulso no Mercado Livre.
               </p>
@@ -297,7 +377,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
             <div className="space-y-6">
               {quizStep === 1 && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between text-xs text-[#8E929F]">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
                     <span className="font-semibold text-[#F1F2F5]">
                       Pergunta 1 de 3: Qual sua maior dificuldade hoje?
                     </span>
@@ -333,11 +413,13 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                       <button
                         key={opt.key}
                         type="button"
+                        role="button"
+                        aria-pressed={primaryPain === opt.key}
                         onClick={() => {
                           setPrimaryPain(opt.key as any);
                           setQuizStep(2);
                         }}
-                        className={`text-left p-4 rounded-lg border transition-colors cursor-pointer js-animate-card ${
+                        className={`text-left p-4 rounded-lg border transition-colors cursor-pointer js-animate-card focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
                           primaryPain === opt.key
                             ? 'bg-[#C85A32]/12 border-[#C85A32]'
                             : 'bg-[#121316] border-[#262830] hover:border-[#3A3E4B]'
@@ -347,7 +429,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                           {opt.icon}
                         </div>
                         <div className="font-semibold text-[#F1F2F5] text-sm mb-1">{opt.label}</div>
-                        <div className="text-xs text-[#8E929F] leading-relaxed">{opt.desc}</div>
+                        <div className="text-xs text-[#CBD5E1] leading-relaxed">{opt.desc}</div>
                       </button>
                     ))}
                   </div>
@@ -356,7 +438,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
 
               {quizStep === 2 && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between text-xs text-[#8E929F]">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
                     <span className="font-semibold text-[#F1F2F5]">
                       Pergunta 2 de 3: Qual sua rotina predominante?
                     </span>
@@ -386,11 +468,13 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                       <button
                         key={opt.key}
                         type="button"
+                        role="button"
+                        aria-pressed={lifestyle === opt.key}
                         onClick={() => {
                           setLifestyle(opt.key as any);
                           setQuizStep(3);
                         }}
-                        className={`text-left p-4 rounded-lg border transition-colors cursor-pointer js-animate-card ${
+                        className={`text-left p-4 rounded-lg border transition-colors cursor-pointer js-animate-card focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
                           lifestyle === opt.key
                             ? 'bg-[#C85A32]/12 border-[#C85A32]'
                             : 'bg-[#121316] border-[#262830] hover:border-[#3A3E4B]'
@@ -400,7 +484,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                           {opt.icon}
                         </div>
                         <div className="font-semibold text-[#F1F2F5] text-sm mb-1">{opt.label}</div>
-                        <div className="text-xs text-[#8E929F] leading-relaxed">{opt.desc}</div>
+                        <div className="text-xs text-[#CBD5E1] leading-relaxed">{opt.desc}</div>
                       </button>
                     ))}
                   </div>
@@ -408,7 +492,8 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                     <button
                       type="button"
                       onClick={() => setQuizStep(1)}
-                      className="text-xs text-[#8E929F] hover:text-[#F1F2F5] cursor-pointer transition-colors"
+                      aria-label="Voltar para a pergunta anterior"
+                      className="text-xs text-[#94A3B8] hover:text-[#F1F2F5] cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
                     >
                       ← Voltar para pergunta anterior
                     </button>
@@ -418,7 +503,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
 
               {quizStep === 3 && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between text-xs text-[#8E929F]">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
                     <span className="font-semibold text-[#F1F2F5]">
                       Pergunta 3 de 3: O que você quer renovar primeiro?
                     </span>
@@ -454,8 +539,10 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                       <button
                         key={opt.key}
                         type="button"
+                        role="button"
+                        aria-pressed={priorityCategory === opt.key}
                         onClick={() => setPriorityCategory(opt.key as any)}
-                        className={`text-left p-4 rounded-lg border transition-colors cursor-pointer js-animate-card ${
+                        className={`text-left p-4 rounded-lg border transition-colors cursor-pointer js-animate-card focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
                           priorityCategory === opt.key
                             ? 'bg-[#C85A32]/12 border-[#C85A32]'
                             : 'bg-[#121316] border-[#262830] hover:border-[#3A3E4B]'
@@ -465,7 +552,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                           {opt.icon}
                         </div>
                         <div className="font-semibold text-[#F1F2F5] text-sm mb-1">{opt.label}</div>
-                        <div className="text-xs text-[#8E929F] leading-relaxed">{opt.desc}</div>
+                        <div className="text-xs text-[#CBD5E1] leading-relaxed">{opt.desc}</div>
                       </button>
                     ))}
                   </div>
@@ -474,7 +561,8 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                     <button
                       type="button"
                       onClick={() => setQuizStep(2)}
-                      className="text-xs text-[#8E929F] hover:text-[#F1F2F5] cursor-pointer transition-colors"
+                      aria-label="Voltar para a pergunta anterior"
+                      className="text-xs text-[#94A3B8] hover:text-[#F1F2F5] cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
                     >
                       ← Voltar
                     </button>
@@ -482,10 +570,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                       type="button"
                       onClick={handleFinishQuiz}
                       disabled={isSubmittingDiagnosis}
-                      className="h-10 px-6 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50 btn-authority-primary js-animate-btn"
+                      aria-busy={isSubmittingDiagnosis}
+                      className="h-10 px-6 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50 btn-authority-primary js-animate-btn"
                     >
                       <span>Gerar Meu Diagnóstico Consultivo</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -504,7 +593,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                 <h2 className="text-xl sm:text-2xl font-bold text-[#F1F2F5]">
                   Seu Arquétipo: <span className="text-[#C85A32]">{profile.archetype}</span>
                 </h2>
-                <p className="text-xs text-[#8E929F] mt-1 max-w-prose">
+                <p className="text-xs text-[#CBD5E1] mt-1 max-w-prose">
                   Diretrizes de estilo calculadas para seu contexto diário e prioridade de transformação.
                 </p>
               </div>
@@ -513,7 +602,8 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                 <button
                   type="button"
                   onClick={handleResetQuiz}
-                  className="h-8 px-3 rounded-lg bg-[#121316] border border-[#262830] hover:bg-[#1E2028] text-xs text-[#8E929F] hover:text-[#F1F2F5] transition-colors cursor-pointer js-animate-btn"
+                  aria-label="Alterar respostas do diagnóstico de estilo"
+                  className="h-8 px-3 rounded-lg bg-[#121316] border border-[#262830] hover:bg-[#1E2028] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-xs text-[#94A3B8] hover:text-[#F1F2F5] transition-colors cursor-pointer js-animate-btn"
                 >
                   Alterar Respostas
                 </button>
@@ -524,7 +614,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               {/* Paleta Recomendada */}
               <div className="bg-[#121316] border border-[#262830] rounded-lg p-4 space-y-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#F1F2F5]">
-                  <Palette className="w-4 h-4 text-[#C85A32]" />
+                  <Palette className="w-4 h-4 text-[#C85A32]" aria-hidden="true" />
                   <span>Sua Paleta de Cores Base</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -537,7 +627,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                     </span>
                   ))}
                 </div>
-                <p className="text-[11px] text-[#8E929F] leading-relaxed">
+                <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
                   Combine 2 neutros escuros com 1 ponto de cor ou textura terrosa para contraste equilibrado.
                 </p>
               </div>
@@ -545,7 +635,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               {/* Peças-Chave */}
               <div className="bg-[#121316] border border-[#262830] rounded-lg p-4 space-y-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#F1F2F5]">
-                  <Layers className="w-4 h-4 text-[#D97706]" />
+                  <Layers className="w-4 h-4 text-[#D97706]" aria-hidden="true" />
                   <span>Peças Essenciais de Entrada</span>
                 </div>
                 <ul className="space-y-2 text-xs text-[#E5E7EB]">
@@ -561,13 +651,13 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               {/* Perfume e Assinatura */}
               <div className="bg-[#121316] border border-[#262830] rounded-lg p-4 space-y-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#F1F2F5]">
-                  <ParfumeBottle size={16} className="text-[#C85A32]" />
+                  <ParfumeBottle size={16} className="text-[#C85A32]" aria-hidden="true" />
                   <span>Família Olfativa Sugerida</span>
                 </div>
                 <div className="text-xs text-[#F1F2F5] font-semibold bg-[#16181D] border border-[#C85A32]/35 rounded-[6px] p-2.5">
                   {profile.recommendations.fragranceFamily}
                 </div>
-                <ul className="space-y-2 text-[11px] text-[#8E929F] leading-relaxed">
+                <ul className="space-y-2 text-[11px] text-[#CBD5E1] leading-relaxed">
                   {profile.recommendations.styleTips.map((tip, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <span className="text-[#C85A32] font-mono select-none">—</span>
@@ -575,6 +665,143 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                     </li>
                   ))}
                 </ul>
+              </div>
+            </div>
+
+            {/* Cápsula de Produtos Pescados Correspondentes ao Arquétipo */}
+            <div className="pt-4 border-t border-[#262830] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[#F1F2F5] font-sans">
+                      Sua Cápsula Recomendada no Mercado Livre
+                    </h3>
+                    <span className="text-[10px] font-mono bg-[#C85A32]/15 text-[#C85A32] border border-[#C85A32]/40 rounded-[6px] px-2 py-0.5 font-semibold">
+                      Triplo Filtro OK
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#CBD5E1] mt-0.5">
+                    Anúncios auditados com vendedores MercadoLíder/Oficiais, nota 4.6★+ e envio Full para o seu arquétipo.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {getFishedProductsForPieces(profile.recommendations.essentialPieces).map((item) => {
+                  const monitored = isMonitored(item.id);
+                  const isSaving = savingProductId === item.id;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-[#121316] border border-[#262830] hover:border-[#C85A32]/60 rounded-lg p-4 flex flex-col justify-between gap-4 transition-colors shadow-[0_8px_30px_rgb(0,0,0,0.04)] js-animate-card"
+                    >
+                      <div className="space-y-3">
+                        {/* Imagem + Badges de Autoridade */}
+                        <div className="relative aspect-square w-full rounded-lg bg-[#16181D] border border-[#262830] overflow-hidden flex items-center justify-center">
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="text-xs font-mono font-bold text-[#C85A32]">
+                              {item.name.charAt(0)}
+                            </div>
+                          )}
+
+                          <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
+                            <span className="text-[9.5px] font-mono font-semibold px-2 py-0.5 rounded-[4px] bg-[#121316]/90 border border-[#262830] text-[#D97706] backdrop-blur-sm">
+                              {item.sellerType === 'official_store' ? 'LOJA OFICIAL' : 'MERCADOLÍDER'}
+                            </span>
+                            {item.isFull && (
+                              <span className="text-[9.5px] font-mono font-bold px-2 py-0.5 rounded-[4px] bg-[#0284C7]/20 border border-[#0284C7]/40 text-[#38BDF8] backdrop-blur-sm">
+                                FULL
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="absolute top-2 right-2">
+                            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-[4px] bg-[#121316]/90 border border-[#262830] text-[#E5E7EB] backdrop-blur-sm">
+                              ★ {item.ratingAverage}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Metadados e Título */}
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-mono font-semibold text-[#C85A32] uppercase tracking-[0.1em] block">
+                            {item.pieceCategory}
+                          </span>
+                          <h4 className="text-xs font-semibold text-[#F1F2F5] line-clamp-2 leading-snug">
+                            {item.name}
+                          </h4>
+                          <p className="text-[11px] text-[#CBD5E1] italic line-clamp-2 leading-tight">
+                            "{item.stylistVerdict}"
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Preço e Botões de Ação */}
+                      <div className="pt-3 border-t border-[#262830] space-y-3">
+                        <div className="flex items-baseline justify-between">
+                          <div>
+                            <span className="text-sm font-bold text-[#F1F2F5] font-sans tabular-nums">
+                              R$&nbsp;{item.price.toFixed(2).replace('.', ',')}
+                            </span>
+                            <span className="text-[10px] text-[#CBD5E1] block font-mono">
+                              Menor 90d: R$&nbsp;{item.lowestPrice90d.toFixed(2).replace('.', ',')}
+                            </span>
+                          </div>
+                          {item.coupon && (
+                            <span className="text-[10px] font-mono font-semibold text-[#D97706] bg-[#D97706]/10 border border-[#D97706]/30 px-2 py-0.5 rounded-[4px]">
+                              {item.coupon}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleMonitorCapsuleProduct(item)}
+                            disabled={isSaving}
+                            aria-label={monitored ? `Monitorando preço de ${item.name}` : `Monitorar preço de ${item.name}`}
+                            className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
+                              monitored
+                                ? 'bg-[#242731] border-[#3A3E4B] text-[#D1D5DB]'
+                                : 'bg-[#1E2028] hover:bg-[#262934] border-[#2E323D] hover:border-[#C85A32]/60 text-[#F1F2F5]'
+                            }`}
+                          >
+                            {monitored ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                                <span>Monitorando</span>
+                              </>
+                            ) : (
+                              <>
+                                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{isSaving ? 'Salvando...' : 'Monitorar'}</span>
+                              </>
+                            )}
+                          </button>
+
+                          <a
+                            href={item.affiliateUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Comprar ${item.name} no Mercado Livre (abre em nova aba)`}
+                            className="h-8 px-2.5 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer btn-authority-primary js-animate-btn"
+                          >
+                            <span>Comprar</span>
+                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -586,11 +813,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-[#F1F2F5]">Produtos Acessados no Mercado Livre</h3>
-                <span className="text-[11px] font-mono bg-[#16181D] text-[#8E929F] border border-[#262830] rounded-[6px] px-2 py-0.5">
+                <span className="text-[11px] font-mono bg-[#16181D] text-[#CBD5E1] border border-[#262830] rounded-[6px] px-2 py-0.5">
                   {browsingHistory.length} detectados
                 </span>
               </div>
-              <p className="text-xs text-[#8E929F] mt-1">
+              <p className="text-xs text-[#CBD5E1] mt-1">
                 Itens rastreados automaticamente durante sua navegação. Monitore o preço ou volte ao anúncio.
               </p>
             </div>
@@ -598,12 +825,12 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
 
           {browsingHistory.length === 0 ? (
             <div className="bg-[#16181D] border border-[#262830] rounded-lg p-8 text-center space-y-4">
-              <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#262830] mx-auto flex items-center justify-center text-[#8E929F]">
-                <ShoppingBag className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#262830] mx-auto flex items-center justify-center text-[#94A3B8]">
+                <ShoppingBag className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-1">
                 <h4 className="text-sm font-semibold text-[#F1F2F5]">Nenhum produto acessado recentemente</h4>
-                <p className="text-xs text-[#8E929F] max-w-md mx-auto leading-relaxed">
+                <p className="text-xs text-[#CBD5E1] max-w-md mx-auto leading-relaxed">
                   Navegue normalmente em anúncios de calçados, roupas ou perfumes no Mercado Livre. Eles aparecerão
                   automaticamente aqui para você monitorar e comparar.
                 </p>
@@ -613,7 +840,8 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                   href="https://www.mercadolivre.com.br"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-[#C85A32] hover:text-[#D97706] font-semibold transition-colors"
+                  aria-label="Abrir Mercado Livre (abre em nova aba)"
+                  className="inline-flex items-center gap-1.5 text-xs text-[#C85A32] hover:text-[#D97706] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
                 >
                   Abrir Mercado Livre ↗
                 </a>
@@ -638,15 +866,15 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                             className="w-full h-full object-contain p-2"
                           />
                         ) : (
-                          <SartorialHanger size={32} className="text-[#525560]" />
+                          <SartorialHanger size={32} className="text-[#94A3B8]" aria-hidden="true" />
                         )}
                         {item.coupon && (
                           <span className="absolute top-2 left-2 bg-[#121316]/95 text-[#D97706] border border-[#D97706]/40 font-mono font-semibold text-[10px] px-2 py-1 rounded-[6px] inline-flex items-center gap-1.5">
-                            <CouponTicket size={12} className="text-[#D97706] shrink-0" />
+                            <CouponTicket size={12} className="text-[#D97706] shrink-0" aria-hidden="true" />
                             <span className="truncate max-w-[160px]">{item.coupon}</span>
                           </span>
                         )}
-                        <span className="absolute bottom-2 right-2 bg-[#121316]/90 border border-[#262830] text-[10px] font-mono text-[#8E929F] px-2 py-0.5 rounded-[6px]">
+                        <span className="absolute bottom-2 right-2 bg-[#121316]/90 border border-[#262830] text-[10px] font-mono text-[#CBD5E1] px-2 py-0.5 rounded-[6px]">
                           Mercado Livre
                         </span>
                       </div>
@@ -660,7 +888,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                           <span className="text-base font-bold text-[#F1F2F5] tabular-nums">
                             R$&nbsp;{item.price ? item.price.toFixed(2).replace('.', ',') : '0,00'}
                           </span>
-                          <span className="text-[10px] font-mono text-[#8E929F]">preço atual</span>
+                          <span className="text-[10px] font-mono text-[#CBD5E1]">preço atual</span>
                         </div>
                       </div>
                     </div>
@@ -671,7 +899,8 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                         type="button"
                         onClick={() => handleMonitorProduct(item)}
                         disabled={monitored || savingProductId === item.id}
-                        className={`flex-1 h-10 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                        aria-label={monitored ? `Monitorando preço de ${item.title}` : `Monitorar preço de ${item.title}`}
+                        className={`flex-1 h-10 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
                           monitored
                             ? 'bg-[#121316] text-[#D97706] border border-[#D97706]/40 cursor-default'
                             : 'bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] btn-authority-primary js-animate-btn'
@@ -679,14 +908,14 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                       >
                         {monitored ? (
                           <>
-                            <Check className="w-3.5 h-3.5" />
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Monitorando</span>
                           </>
                         ) : savingProductId === item.id ? (
                           <span>Salvando...</span>
                         ) : (
                           <>
-                            <Bell className="w-3.5 h-3.5" />
+                            <Bell className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Monitorar Preço</span>
                           </>
                         )}
@@ -696,10 +925,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-10 h-10 rounded-lg bg-[#121316] border border-[#262830] hover:bg-[#1E2028] hover:border-[#C85A32]/50 text-[#8E929F] hover:text-[#F1F2F5] flex items-center justify-center shrink-0 transition-colors js-animate-btn"
+                        aria-label={`Ver anúncio de ${item.title} no Mercado Livre (abre em nova aba)`}
+                        className="w-10 h-10 rounded-lg bg-[#121316] border border-[#262830] hover:bg-[#1E2028] hover:border-[#C85A32]/50 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#94A3B8] hover:text-[#F1F2F5] flex items-center justify-center shrink-0 transition-colors js-animate-btn"
                         title="Ver Anúncio no Mercado Livre"
                       >
-                        <ExternalLink className="w-4 h-4" />
+                        <ExternalLink className="w-4 h-4" aria-hidden="true" />
                       </a>
                     </div>
                   </div>
@@ -719,47 +949,53 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
             <h3 className="text-xl sm:text-2xl font-bold text-[#F1F2F5]">
               Quer Ser Avisado de Quedas de Preço & Receber Guias de Cores?
             </h3>
-            <p className="text-xs text-[#8E929F] leading-relaxed max-w-prose">
+            <p className="text-xs text-[#CBD5E1] leading-relaxed max-w-prose">
               Cadastre seu e-mail para receber alertas instantâneos dos produtos que você monitora no Mercado Livre e
               edições exclusivas sobre esquemas de cores, combinações para seu arquétipo e achados selecionados.
             </p>
 
             {saasAlertSuccess ? (
-              <div className="bg-[#121316] border border-[#C85A32]/40 text-[#F1F2F5] p-4 rounded-lg flex items-center gap-3 text-xs font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-[#C85A32] shrink-0" />
+              <div role="status" aria-live="polite" className="bg-[#121316] border border-[#C85A32]/40 text-[#F1F2F5] p-4 rounded-lg flex items-center gap-3 text-xs font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-[#C85A32] shrink-0" aria-hidden="true" />
                 <span>Pronto. Seu e-mail foi cadastrado para receber alertas de preço e guias de estilo.</span>
               </div>
             ) : (
-              <form onSubmit={handleSubscribeSaaS} className="flex flex-col sm:flex-row gap-2 pt-2">
+              <form onSubmit={handleSubscribeSaaS} className="flex flex-col sm:flex-row gap-2 pt-2" aria-label="Cadastro para alertas de queda de preço e guia de estilo">
                 <div className="relative flex-1">
-                  <Mail className="w-4 h-4 text-[#8E929F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <label htmlFor="saas-email-input" className="sr-only">
+                    Seu melhor e-mail para receber alertas de preço e guias de estilo
+                  </label>
+                  <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                   <input
+                    id="saas-email-input"
                     type="email"
                     required
+                    aria-required="true"
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="Seu melhor e-mail (ex: nome@email.com)"
-                    className="w-full h-10 pl-10 pr-4 bg-[#121316] border border-[#262830] focus:border-[#C85A32] rounded-lg text-xs text-[#F1F2F5] placeholder-[#646876] focus:outline-none transition-colors"
+                    className="w-full h-10 pl-10 pr-4 bg-[#121316] border border-[#262830] focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded-lg text-xs text-[#F1F2F5] placeholder-[#94A3B8] transition-colors"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmittingEmail}
-                  className="h-10 px-6 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 btn-authority-primary js-animate-btn"
+                  aria-busy={isSubmittingEmail}
+                  className="h-10 px-6 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 btn-authority-primary js-animate-btn"
                 >
                   {isSubmittingEmail ? 'Ativando...' : 'Ativar Alertas & Guia Grátis'}
                 </button>
               </form>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#8E929F] pt-1 font-mono">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#CBD5E1] pt-1 font-mono">
               <span className="inline-flex items-center gap-1.5">
                 <AuthenticityShield size={12} className="text-[#C85A32]" />
                 <span>Zero spam</span>
               </span>
-              <span className="text-[#525560]">•</span>
+              <span className="text-[#94A3B8]">•</span>
               <span>Foco exclusivo no Mercado Livre</span>
-              <span className="text-[#525560]">•</span>
+              <span className="text-[#94A3B8]">•</span>
               <span>Cancele a qualquer momento</span>
             </div>
           </div>
@@ -770,7 +1006,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#262830] pb-4">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#121316] border border-[#262830] flex items-center justify-center text-[#C85A32] shrink-0">
-                <TailorMeasure size={18} strokeWidth={1.75} />
+                <TailorMeasure size={18} strokeWidth={1.75} aria-hidden="true" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -781,7 +1017,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                     CURADORIA
                   </span>
                 </div>
-                <p className="text-xs text-[#8E929F] mt-0.5">
+                <p className="text-xs text-[#CBD5E1] mt-0.5">
                   Diretrizes de caimento sartorial e combinações complementares de peças para o seu perfil.
                 </p>
               </div>
@@ -791,10 +1027,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
               href="https://homemacimadamedia.com/artigos/camisa-linho-guia-estilo"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-[#C85A32] hover:text-[#D97706] font-semibold flex items-center gap-1.5 shrink-0 transition-colors"
+              aria-label="Ver artigos e análises no blog Homem Acima da Média (abre em nova aba)"
+              className="text-xs text-[#C85A32] hover:text-[#D97706] font-semibold flex items-center gap-1.5 shrink-0 transition-colors focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
             >
               <span>Ver Artigos & Análises no Blog</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           </div>
 
@@ -804,11 +1041,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                 <span className="font-semibold text-[#F1F2F5] text-xs">Calça Jeans Escura Slim Masculina</span>
                 <span className="text-xs font-bold text-[#F1F2F5] tabular-nums whitespace-nowrap">R$&nbsp;189,90</span>
               </div>
-              <p className="text-xs text-[#8E929F] leading-relaxed">
+              <p className="text-xs text-[#CBD5E1] leading-relaxed">
                 Peça curinga versátil para elevar sua presença visual no trabalho e momentos de lazer sem parecer formal demais.
               </p>
               <div className="pt-2 border-t border-[#262830] mt-2">
-                <p className="text-[11px] text-[#8E929F] leading-snug">
+                <p className="text-[11px] text-[#CBD5E1] leading-snug">
                   <span className="text-[#C85A32] font-mono font-semibold uppercase tracking-wider text-[10px] mr-2">
                     Consultoria
                   </span>
@@ -822,11 +1059,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = () => {
                 <span className="font-semibold text-[#F1F2F5] text-xs">Camiseta Preta Tech Modal Gola Redonda</span>
                 <span className="text-xs font-bold text-[#F1F2F5] tabular-nums whitespace-nowrap">R$&nbsp;79,90</span>
               </div>
-              <p className="text-xs text-[#8E929F] leading-relaxed">
+              <p className="text-xs text-[#CBD5E1] leading-relaxed">
                 Camiseta de alta respirabilidade e toque macio para compor camadas com camisas de linho abertas ou jaquetas.
               </p>
               <div className="pt-2 border-t border-[#262830] mt-2">
-                <p className="text-[11px] text-[#8E929F] leading-snug">
+                <p className="text-[11px] text-[#CBD5E1] leading-snug">
                   <span className="text-[#C85A32] font-mono font-semibold uppercase tracking-wider text-[10px] mr-2">
                     Consultoria
                   </span>

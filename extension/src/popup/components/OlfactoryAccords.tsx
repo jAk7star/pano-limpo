@@ -15,7 +15,7 @@ export const OlfactoryAccords: React.FC<OlfactoryAccordsProps> = ({
   accords = [
     { name: 'Amadeirado Nobre', percentage: 95, color: '#c85a32' },
     { name: 'Especiado Quente', percentage: 78, color: '#d97706' },
-    { name: 'Couro & Tabaco', percentage: 64, color: '#71717a' },
+    { name: 'Couro & Tabaco', percentage: 64, color: '#94A3B8' },
   ],
   score = 9.4,
 }) => {
@@ -23,7 +23,7 @@ export const OlfactoryAccords: React.FC<OlfactoryAccordsProps> = ({
 
   return (
     <div className="bg-[#14151a] p-3.5 rounded-lg border border-[#22242b] space-y-2.5">
-      <div className="flex justify-between items-center text-[10px] font-mono text-[#71717a] uppercase tracking-wider">
+      <div className="flex justify-between items-center text-[10px] font-mono text-[#94A3B8] uppercase tracking-wider">
         <span>Acordes Principais (Perfumes)</span>
         <span className="text-[#d97706] font-semibold">Score {score}</span>
       </div>
@@ -36,7 +36,7 @@ export const OlfactoryAccords: React.FC<OlfactoryAccordsProps> = ({
             <div key={idx}>
               <div className="flex justify-between text-xs font-mono mb-1">
                 <span className="text-[#d4d4d8] font-medium">{accord.name}</span>
-                <span className="text-[#71717a]">{pct}%</span>
+                <span className="text-[#94A3B8]">{pct}%</span>
               </div>
               <div className="h-1.5 w-full bg-[#1c1d24] rounded-full overflow-hidden">
                 <div

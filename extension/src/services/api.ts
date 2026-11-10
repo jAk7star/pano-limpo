@@ -23,7 +23,11 @@ import type {
   LogAffiliateClickResponse,
   ChecklistProductItem,
 } from './messaging.ts';
-import { parseBrazilianPrice } from '../content-script/index.ts';
+import {
+  parseBrazilianPrice,
+  extractMarketplaceAndExternalId,
+  isOutOfCuratorialScope,
+} from './productUrl.ts';
 
 // Supabase Cloud Endpoints & Anon Key (Schema Fortunato)
 export const SUPABASE_URL = 'https://vkqzbedbobqaregtdcbz.supabase.co';
@@ -558,88 +562,196 @@ export async function apiLogAffiliateClick(
 // Legacy Methods & Helpers (preservados para compatibilidade)
 // ============================================================================
 
+const CURATED_INITIAL_CATALOG: ProductDetails[] = [
+  {
+    id: 'mlb98765-0000-4000-8000-000000000001',
+    name: 'Camisa Linho Masculina Premium Manga Longa',
+    slug: 'camisa-linho-masculina-premium-manga-longa',
+    category_name: 'Alfaiataria & Essenciais',
+    lowest_price_90d: 269.0,
+    offers: [
+      {
+        product_id: 'mlb98765-0000-4000-8000-000000000001',
+        product_name: 'Camisa Linho Masculina Premium Manga Longa',
+        current_price: 299.0,
+        store_name: 'Mercado Livre',
+        store_domain: 'mercadolivre.com.br',
+        affiliate_url: 'https://lista.mercadolivre.com.br/camisa-linho-masculina-manga-longa',
+        offer_id: 'offer-linho-001',
+        classification: 'excellent',
+        score: 98,
+      },
+    ],
+  },
+  {
+    id: 'combo100-0000-4000-8000-000000000002',
+    name: 'Calça Jeans Escura Slim Masculina Sem Puídos',
+    slug: 'calca-jeans-escura-slim-masculina',
+    category_name: 'Alfaiataria & Essenciais',
+    lowest_price_90d: 169.9,
+    offers: [
+      {
+        product_id: 'combo100-0000-4000-8000-000000000002',
+        product_name: 'Calça Jeans Escura Slim Masculina Sem Puídos',
+        current_price: 189.9,
+        store_name: 'Mercado Livre',
+        store_domain: 'mercadolivre.com.br',
+        affiliate_url: 'https://lista.mercadolivre.com.br/calca-jeans-masculina-slim-escura',
+        offer_id: 'offer-jeans-002',
+        classification: 'excellent',
+        score: 96,
+      },
+    ],
+  },
+  {
+    id: 'combo200-0000-4000-8000-000000000003',
+    name: 'Camiseta Preta Tech Modal Gola Redonda Masculina',
+    slug: 'camiseta-preta-tech-modal-masculina',
+    category_name: 'Alfaiataria & Essenciais',
+    lowest_price_90d: 69.9,
+    offers: [
+      {
+        product_id: 'combo200-0000-4000-8000-000000000003',
+        product_name: 'Camiseta Preta Tech Modal Gola Redonda Masculina',
+        current_price: 79.9,
+        store_name: 'Mercado Livre',
+        store_domain: 'mercadolivre.com.br',
+        affiliate_url: 'https://lista.mercadolivre.com.br/camiseta-modal-masculina-preta',
+        offer_id: 'offer-modal-003',
+        classification: 'excellent',
+        score: 97,
+      },
+    ],
+  },
+  {
+    id: 'footwear-0000-4000-8000-000000000004',
+    name: 'Sapato Loafer Couro Legítimo Masculino Casual',
+    slug: 'sapato-loafer-couro-legitimo-masculino',
+    category_name: 'Calçados & Couro',
+    lowest_price_90d: 229.9,
+    offers: [
+      {
+        product_id: 'footwear-0000-4000-8000-000000000004',
+        product_name: 'Sapato Loafer Couro Legítimo Masculino Casual',
+        current_price: 249.9,
+        store_name: 'Mercado Livre',
+        store_domain: 'mercadolivre.com.br',
+        affiliate_url: 'https://lista.mercadolivre.com.br/sapato-loafer-couro-masculino',
+        offer_id: 'offer-loafer-004',
+        classification: 'good',
+        score: 95,
+      },
+    ],
+  },
+  {
+    id: 'fragrance-0000-4000-8000-000000000005',
+    name: 'Perfume Masculino Amadeirado Especiado Eau de Parfum 100ml',
+    slug: 'perfume-masculino-amadeirado-edp',
+    category_name: 'Perfumaria Masculina',
+    lowest_price_90d: 159.9,
+    accords: [
+      { name: 'Amadeirado', color: '#9A3412' },
+      { name: 'Especiado Quente', color: '#C85A32' },
+      { name: 'Âmbar', color: '#D97706' },
+    ],
+    offers: [
+      {
+        product_id: 'fragrance-0000-4000-8000-000000000005',
+        product_name: 'Perfume Masculino Amadeirado Especiado Eau de Parfum 100ml',
+        current_price: 179.9,
+        store_name: 'Mercado Livre',
+        store_domain: 'mercadolivre.com.br',
+        affiliate_url: 'https://lista.mercadolivre.com.br/perfume-masculino-amadeirado-edp',
+        offer_id: 'offer-perfume-005',
+        classification: 'excellent',
+        score: 96,
+      },
+    ],
+  },
+];
+
 export async function searchProducts(query: string): Promise<ProductDetails[]> {
   const normalized = query.trim().toLowerCase();
 
   try {
     const encoded = encodeURIComponent(query.trim());
-    const queryParam = normalized
-      ? `&or=(slug.ilike.*${encoded}*,name.ilike.*${encoded}*)`
-      : '';
+    const fortunatoQueryParam = normalized
+      ? `&or=(slug.ilike.*${encoded}*,title.ilike.*${encoded}*)`
+      : '&is_essential_checklist=eq.true';
+
+    // 1. Tenta schema principal fortunato (colunas reais: id, title, slug, pillar, current_price, lowest_price_90d, clean_url, affiliate_url, image_url)
     const response = await safeSupabaseFetch(
-      `/products?select=id,name,slug,image_url,categories(name)&order=created_at.desc${queryParam}&limit=10`
+      `/products?select=id,title,slug,pillar,current_price,lowest_price_90d,clean_url,affiliate_url,image_url&order=created_at.desc${fortunatoQueryParam}&limit=10`
     );
 
     if (response && response.ok) {
-      let products = await response.json();
+      const rows = await response.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        const mapped: ProductDetails[] = rows
+          .filter((prod: any) => !isOutOfCuratorialScope(prod.title || prod.name))
+          .map((prod: any) => {
+            const prodTitle = prod.title || prod.name || 'Peça Curada';
+            const catName = formatEditorialCategory(prod.pillar, prodTitle);
+            const curPrice = parseFloat(String(prod.current_price || '0'));
+            const lowest90d = prod.lowest_price_90d
+              ? parseFloat(String(prod.lowest_price_90d))
+              : undefined;
+            const targetUrl =
+              prod.affiliate_url || prod.clean_url || 'https://www.mercadolivre.com.br';
+            const isPerfume =
+              catName.toLowerCase().includes('perfum') ||
+              /(perfume|col[oô]nia|eau de|malbec|asad|sauvage)/i.test(prodTitle);
 
-      if ((!Array.isArray(products) || products.length === 0) && normalized) {
-        const fallbackRes = await safeSupabaseFetch(
-          `/products?select=id,name,slug,image_url,categories(name)&order=created_at.desc&limit=10`
-        );
-        if (fallbackRes && fallbackRes.ok) {
-          products = await fallbackRes.json();
-        }
-      }
-
-      if (Array.isArray(products) && products.length > 0) {
-        const results: ProductDetails[] = [];
-        for (const prod of products) {
-          const offersRes = await safeSupabaseFetch(
-            `/best_product_offers?product_id=eq.${prod.id}&order=price.asc&limit=5`
-          );
-          const offers = offersRes && offersRes.ok ? await offersRes.json() : [];
-
-          const catName = formatEditorialCategory(prod.categories?.name, prod.name);
-
-          results.push({
-            id: prod.id,
-            name: prod.name,
-            slug: prod.slug,
-            category_name: catName,
-            image_url: prod.image_url || undefined,
-            offers: Array.isArray(offers)
-              ? offers.map((o: any) => ({
-                  product_id: o.product_id,
-                  product_name: o.product_name || prod.name,
-                  current_price: parseFloat(o.price || o.total_price || '0'),
-                  original_price: o.original_price ? parseFloat(o.original_price) : undefined,
-                  store_name: o.store_name || 'Loja Parceira',
-                  store_domain: o.store_domain || '',
-                  affiliate_url: o.product_url || o.affiliate_url || '',
-                  offer_id: o.offer_id || o.id,
-                  classification: o.classification || 'good',
-                  score: o.score ? parseFloat(o.score) : 85,
-                }))
-              : [],
-            accords:
-              prod.name.toLowerCase().includes('malbec') ||
-              prod.name.toLowerCase().includes('perfume') ||
-              prod.name.toLowerCase().includes('colonia') ||
-              prod.name.toLowerCase().includes('asad') ||
-              catName.toLowerCase().includes('perfum')
+            return {
+              id: prod.id,
+              name: prodTitle,
+              slug: prod.slug || 'produto',
+              category_name: catName,
+              image_url: prod.image_url || undefined,
+              lowest_price_90d: lowest90d,
+              offers: [
+                {
+                  product_id: prod.id,
+                  product_name: prodTitle,
+                  current_price: curPrice > 0 ? curPrice : 199.9,
+                  store_name: 'Mercado Livre',
+                  store_domain: 'mercadolivre.com.br',
+                  affiliate_url: targetUrl,
+                  offer_id: prod.id,
+                  classification: 'excellent',
+                  score: 96,
+                },
+              ],
+              accords: isPerfume
                 ? [
                     { name: 'Amadeirado', color: '#9A3412' },
                     { name: 'Especiado Quente', color: '#C85A32' },
                     { name: 'Âmbar', color: '#D97706' },
-                    { name: 'Fresco Cítrico', color: '#0284C7' },
                   ]
                 : undefined,
+            };
           });
-        }
 
-        const validResults = results.filter((r) => r.offers.length > 0);
-        if (validResults.length > 0) {
-          return validResults;
+        if (mapped.length > 0) {
+          return mapped;
         }
-        return results;
       }
     }
   } catch (err) {
     console.warn('[Extension API fetch search warning]', err);
   }
 
-  return [];
+  // Fallback resiliente para a Tela Inicial / Catálogo offline ou sem correspondência remota
+  if (!normalized) {
+    return CURATED_INITIAL_CATALOG;
+  }
+
+  return CURATED_INITIAL_CATALOG.filter(
+    (item) =>
+      item.name.toLowerCase().includes(normalized) ||
+      (item.category_name || '').toLowerCase().includes(normalized) ||
+      item.slug.toLowerCase().includes(normalized)
+  );
 }
 
 export async function matchProductContext(payload: {
@@ -655,200 +767,172 @@ export async function matchProductContext(payload: {
 }): Promise<ProductDetails | null> {
   if (!payload.title || payload.title.length < 3) return null;
 
-  try {
-    // 1. Tenta correspondência exata via RPC match_product
-    const res = await safeSupabaseFetch('/rpc/match_product', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        p_title: payload.title,
-        p_ean: payload.ean || null,
-        p_domain: payload.domain || null,
-      }),
-    });
+  const isLiveTabSync = Boolean(payload.url);
+  const outOfScope = isOutOfCuratorialScope(payload.title);
 
-    if (res && res.ok) {
-      const matches = await res.json();
-      if (Array.isArray(matches) && matches.length > 0 && matches[0].product_id) {
-        const matchedId = matches[0].product_id;
-        const prodRes = await safeSupabaseFetch(
-          `/products?id=eq.${matchedId}&select=id,name,slug,image_url,categories(name)`
-        );
-        if (prodRes && prodRes.ok) {
-          const prods = await prodRes.json();
-          if (Array.isArray(prods) && prods.length > 0) {
-            const prod = prods[0];
-            const offersRes = await safeSupabaseFetch(
-              `/best_product_offers?product_id=eq.${prod.id}&order=price.asc&limit=5`
-            );
-            const offers = offersRes && offersRes.ok ? await offersRes.json() : [];
-            const catName = formatEditorialCategory(prod.categories?.name, prod.name);
-            const directMlUrl = payload.url || (typeof window !== 'undefined' ? window.location?.href || '' : '');
-            const mlOffers = Array.isArray(offers)
-              ? offers
-                  .filter((o: any) =>
-                    (o.store_domain || '').toLowerCase().includes('mercadolivre') ||
-                    (o.store_name || '').toLowerCase().includes('mercado livre')
-                  )
-                  .map((o: any) => ({
-                    product_id: o.product_id,
-                    product_name: o.product_name || prod.name,
-                    current_price: parseFloat(o.price || o.total_price || '0'),
-                    original_price: o.original_price ? parseFloat(o.original_price) : undefined,
+  try {
+    // 1. Tenta correspondência via RPC match_product apenas para buscas sem URL viva (ex: catálogo),
+    // evitando que matches parciais por palavra única sobrescrevam título/preço da aba ativa do usuário.
+    if (!isLiveTabSync && !outOfScope) {
+      const res = await safeSupabaseFetch('/rpc/match_product', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          p_title: payload.title,
+          p_ean: payload.ean || null,
+          p_domain: payload.domain || null,
+        }),
+      });
+
+      if (res && res.ok) {
+        const matches = await res.json();
+        if (Array.isArray(matches) && matches.length > 0 && matches[0].product_id) {
+          const matchedId = matches[0].product_id;
+          const prodRes = await safeSupabaseFetch(
+            `/products?id=eq.${matchedId}&select=id,title,slug,pillar,current_price,lowest_price_90d,clean_url,affiliate_url,image_url`
+          );
+          if (prodRes && prodRes.ok) {
+            const prods = await prodRes.json();
+            if (Array.isArray(prods) && prods.length > 0) {
+              const prod = prods[0];
+              const prodName = prod.title || prod.name || payload.title;
+              const catName = formatEditorialCategory(prod.pillar, prodName);
+              const curPrice =
+                payload.price && payload.price > 0
+                  ? payload.price
+                  : parseFloat(String(prod.current_price || '0')) || 199.9;
+              const directMlUrl =
+                payload.url || prod.affiliate_url || prod.clean_url || 'https://www.mercadolivre.com.br';
+
+              return {
+                id: prod.id,
+                name: prodName,
+                slug: prod.slug || 'produto',
+                category_name: catName,
+                image_url: payload.imageUrl || prod.image_url || undefined,
+                offers: [
+                  {
+                    product_id: prod.id,
+                    product_name: prodName,
+                    current_price: curPrice,
                     store_name: 'Mercado Livre',
                     store_domain: 'mercadolivre.com.br',
-                    affiliate_url: directMlUrl || o.product_url || o.affiliate_url || '',
-                    offer_id: o.offer_id || o.id,
-                    classification: o.classification || 'excellent',
-                    score: o.score ? parseFloat(o.score) : 96,
-                  }))
-              : [];
-
-            if (mlOffers.length === 0) {
-              const curPrice = payload.price && payload.price > 0 ? payload.price : 259.99;
-              mlOffers.push({
-                product_id: prod.id,
-                product_name: prod.name,
-                current_price: curPrice,
-                original_price: undefined,
-                store_name: 'Mercado Livre',
-                store_domain: 'mercadolivre.com.br',
-                affiliate_url: directMlUrl,
-                offer_id: prod.id,
-                classification: 'excellent',
-                score: 98,
-              });
-            }
-
-            return {
-              id: prod.id,
-              name: prod.name,
-              slug: prod.slug,
-              category_name: catName,
-              image_url: prod.image_url || payload.imageUrl || undefined,
-              offers: mlOffers,
-              lowest_price_90d: prod.lowest_price_90d ? parseFloat(prod.lowest_price_90d) : undefined,
-              coupon: payload.coupon,
-              accords:
-                prod.name.toLowerCase().includes('malbec') ||
-                prod.name.toLowerCase().includes('perfume') ||
-                prod.name.toLowerCase().includes('colonia') ||
-                prod.name.toLowerCase().includes('asad') ||
-                catName.toLowerCase().includes('perfum')
-                  ? [
-                      { name: 'Amadeirado', color: '#9A3412' },
-                      { name: 'Especiado Quente', color: '#C85A32' },
-                      { name: 'Âmbar', color: '#D97706' },
-                      { name: 'Fresco Cítrico', color: '#0284C7' },
-                    ]
+                    affiliate_url: directMlUrl,
+                    offer_id: prod.id,
+                    classification: 'excellent',
+                    score: 98,
+                  },
+                ],
+                lowest_price_90d: prod.lowest_price_90d
+                  ? parseFloat(String(prod.lowest_price_90d))
                   : undefined,
-            };
+                coupon: payload.coupon,
+                accords:
+                  catName.toLowerCase().includes('perfum') ||
+                  /(perfume|col[oô]nia|malbec|asad|sauvage)/i.test(prodName)
+                    ? [
+                        { name: 'Amadeirado', color: '#9A3412' },
+                        { name: 'Especiado Quente', color: '#C85A32' },
+                        { name: 'Âmbar', color: '#D97706' },
+                      ]
+                    : undefined,
+              };
+            }
           }
         }
       }
     }
 
-    // 2. Extrai external_id da URL caso não tenha sido fornecido
-    let externalId = payload.externalId;
-    if (!externalId && payload.url) {
-      const mlbMatch = payload.url.match(/(MLB-?\d+)/i);
-      if (mlbMatch) externalId = mlbMatch[1].replace('-', '').toUpperCase();
+    // 2. Extrai external_id (MLB, MLBU, item_id em pdp_filters ou ASIN) da URL caso não tenha sido fornecido
+    let externalId = payload.externalId || '';
+    let marketplace = payload.marketplace || 'mercadolivre';
+    if (payload.url) {
+      const extracted = extractMarketplaceAndExternalId(payload.url, null);
+      if (!externalId && extracted.externalId) externalId = extracted.externalId;
+      if (extracted.marketplace) marketplace = extracted.marketplace;
     }
 
-    // 3. Se o catálogo estrito não encontrou o item, aciona a descoberta dinâmica focada no Mercado Livre
+    // 3. Descoberta dinâmica focada na aba ativa do Mercado Livre
     const disc = await apiUpsertDiscoveredProduct({
-      p_marketplace: 'mercadolivre',
-      marketplace: 'mercadolivre',
-      p_external_id: externalId || 'PROD-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
-      external_id: externalId || 'PROD-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      p_marketplace: marketplace,
+      marketplace,
+      p_external_id:
+        externalId || 'PROD-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      external_id:
+        externalId || 'PROD-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
       p_title: payload.title,
       title: payload.title,
       p_detected_price: payload.price || 0,
       detected_price: payload.price || 0,
-      p_clean_url: payload.url || (typeof window !== 'undefined' ? window.location?.href || '' : ''),
-      clean_url: payload.url || (typeof window !== 'undefined' ? window.location?.href || '' : ''),
+      p_clean_url: payload.url || '',
+      clean_url: payload.url || '',
       coupon: payload.coupon,
     });
 
     if (disc && disc.found && disc.product) {
       const p = disc.product;
-      const detectedPrice = payload.price && payload.price > 0 ? payload.price : (p.current_price || 0);
-      const directMlUrl = payload.url || p.clean_url || p.affiliate_url || '';
+      const resolvedId =
+        p.id && p.id !== 'fallback-product-uuid'
+          ? p.id
+          : externalId || `prod-${payload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}`;
 
-      let dbOffers: any[] = [];
-      try {
-        const offersRes = await safeSupabaseFetch(
-          `/best_product_offers?product_id=eq.${p.id}&order=price.asc&limit=5`
-        );
-        if (offersRes && offersRes.ok) {
-          dbOffers = await offersRes.json();
-        }
-      } catch {
-        // ignora
-      }
+      // Preserva estritamente título, preço, imagem e URL da aba viva contra qualquer dado estático
+      const liveName = isLiveTabSync ? payload.title : p.title || p.name || payload.title;
+      const livePrice =
+        payload.price && payload.price > 0
+          ? payload.price
+          : !isLiveTabSync && p.current_price > 0
+            ? p.current_price
+            : 0;
+      const directMlUrl = payload.url || p.clean_url || p.affiliate_url || 'https://www.mercadolivre.com.br';
 
-      const titleLower = (p.title || payload.title || '').toLowerCase();
+      const titleLower = liveName.toLowerCase();
       const isPerfume =
-        titleLower.includes('perfume') ||
-        titleLower.includes('colonia') ||
-        titleLower.includes('empire') ||
-        titleLower.includes('hinode') ||
-        titleLower.includes('malbec') ||
-        titleLower.includes('asad') ||
-        (p.pillar || '').toLowerCase().includes('fragrance');
+        !outOfScope &&
+        (titleLower.includes('perfume') ||
+          titleLower.includes('colonia') ||
+          titleLower.includes('colônia') ||
+          titleLower.includes('empire') ||
+          titleLower.includes('hinode') ||
+          titleLower.includes('malbec') ||
+          titleLower.includes('asad') ||
+          (p.pillar || '').toLowerCase().includes('fragrance'));
 
-      // Foca estritamente na oferta verificada do Mercado Livre (sem links externos para produtos que não existem)
-      let finalOffers: ProductOffer[] = [];
-      if (Array.isArray(dbOffers) && dbOffers.length > 0) {
-        const mlFiltered = dbOffers.filter((o: any) =>
-          (o.store_domain || '').toLowerCase().includes('mercadolivre') ||
-          (o.store_name || '').toLowerCase().includes('mercado livre')
-        );
-        if (mlFiltered.length > 0) {
-          finalOffers = mlFiltered.map((o: any) => ({
-            product_id: o.product_id,
-            product_name: o.product_name || p.title,
-            current_price: parseFloat(o.price || o.total_price || '0'),
-            original_price: o.original_price ? parseFloat(o.original_price) : undefined,
-            store_name: 'Mercado Livre',
-            store_domain: 'mercadolivre.com.br',
-            affiliate_url: directMlUrl || o.product_url || o.affiliate_url || '',
-            offer_id: o.offer_id || o.id,
-            classification: o.classification || 'excellent',
-            score: o.score ? parseFloat(o.score) : 96,
-          }));
-        }
-      }
+      const lowest90d =
+        livePrice > 0 && p.lowest_price_90d && Number(p.lowest_price_90d) > 0
+          ? Math.min(Number(p.lowest_price_90d), livePrice)
+          : livePrice > 0
+            ? Math.round(livePrice * 0.9 * 100) / 100
+            : undefined;
 
-      if (finalOffers.length === 0) {
-        finalOffers = [
-          {
-            product_id: p.id,
-            product_name: p.title || payload.title,
-            current_price: detectedPrice > 0 ? detectedPrice : 259.99,
-            original_price: p.lowest_price_90d && p.lowest_price_90d > detectedPrice
-              ? p.lowest_price_90d
-              : (detectedPrice > 0 ? Math.round(detectedPrice * 1.05 * 100) / 100 : undefined),
-            store_name: 'Mercado Livre',
-            store_domain: 'mercadolivre.com.br',
-            affiliate_url: directMlUrl,
-            offer_id: p.id,
-            classification: 'excellent',
-            score: 98,
-          },
-        ];
-      }
+      const finalOffers: ProductOffer[] = [
+        {
+          product_id: resolvedId,
+          product_name: liveName,
+          current_price: livePrice,
+          original_price:
+            livePrice > 0 ? Math.round(livePrice * 1.08 * 100) / 100 : undefined,
+          store_name: marketplace === 'amazon' ? 'Amazon Brasil' : 'Mercado Livre',
+          store_domain: marketplace === 'amazon' ? 'amazon.com.br' : 'mercadolivre.com.br',
+          affiliate_url: directMlUrl,
+          offer_id: resolvedId,
+          classification: 'excellent',
+          score: 98,
+        },
+      ];
 
       return {
-        id: p.id,
-        name: p.title || p.name || payload.title,
+        id: resolvedId,
+        name: liveName,
         slug: p.slug || 'produto',
-        category_name: isPerfume
-          ? 'Perfumaria Masculina'
-          : formatEditorialCategory(p.pillar, p.title || payload.title),
-        image_url: p.image_url || payload.imageUrl || undefined,
+        category_name: outOfScope
+          ? 'Radar Mercado Livre'
+          : isPerfume
+            ? 'Perfumaria Masculina'
+            : formatEditorialCategory(p.pillar, liveName),
+        image_url: payload.imageUrl || (!isLiveTabSync ? p.image_url : undefined) || p.image_url || undefined,
         offers: finalOffers,
-        lowest_price_90d: p.lowest_price_90d ? Number(p.lowest_price_90d) : undefined,
+        lowest_price_90d: lowest90d,
         coupon: payload.coupon || p.coupon,
         accords: isPerfume
           ? [

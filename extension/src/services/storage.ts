@@ -30,21 +30,55 @@ export interface SavedWatchlistItem {
   email?: string;
 }
 
+function isValidWebProductEntry(url?: string, title?: string): boolean {
+  if (!url || (!url.startsWith('https://') && !url.startsWith('http://'))) {
+    return false;
+  }
+  if (title && /FORTUNATO\s*[—-]\s*O\s*Parceiro/i.test(title)) {
+    return false;
+  }
+  return true;
+}
+
 export async function setDetectedProduct(data: ActiveProductContext): Promise<void> {
+  if (!isValidWebProductEntry(data?.url, data?.title)) {
+    return;
+  }
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ activeProduct: data });
-  } else {
+  } else if (typeof localStorage !== 'undefined') {
     localStorage.setItem('activeProduct', JSON.stringify(data));
+  }
+}
+
+export async function clearDetectedProduct(): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.remove('activeProduct');
+  } else if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('activeProduct');
   }
 }
 
 export async function getDetectedProduct(): Promise<ActiveProductContext | null> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     const res = await chrome.storage.local.get('activeProduct');
-    return (res.activeProduct as ActiveProductContext) || null;
+    const prod = (res.activeProduct as ActiveProductContext) || null;
+    if (prod && !isValidWebProductEntry(prod.url, prod.title)) {
+      await chrome.storage.local.remove('activeProduct');
+      return null;
+    }
+    return prod;
   }
-  const raw = localStorage.getItem('activeProduct');
-  return raw ? JSON.parse(raw) : null;
+  if (typeof localStorage !== 'undefined') {
+    const raw = localStorage.getItem('activeProduct');
+    const prod = raw ? (JSON.parse(raw) as ActiveProductContext) : null;
+    if (prod && !isValidWebProductEntry(prod.url, prod.title)) {
+      localStorage.removeItem('activeProduct');
+      return null;
+    }
+    return prod;
+  }
+  return null;
 }
 
 /**
@@ -185,13 +219,29 @@ export interface AccessedProduct {
 export async function getBrowsingHistory(): Promise<AccessedProduct[]> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     const res = await chrome.storage.local.get('browsingHistory');
-    return (res.browsingHistory as AccessedProduct[]) || [];
+    const rawList = (res.browsingHistory as AccessedProduct[]) || [];
+    const validList = rawList.filter((p) => isValidWebProductEntry(p?.url, p?.title));
+    if (validList.length !== rawList.length) {
+      await chrome.storage.local.set({ browsingHistory: validList });
+    }
+    return validList;
   }
-  const raw = localStorage.getItem('browsingHistory');
-  return raw ? JSON.parse(raw) : [];
+  if (typeof localStorage !== 'undefined') {
+    const raw = localStorage.getItem('browsingHistory');
+    const rawList: AccessedProduct[] = raw ? JSON.parse(raw) : [];
+    const validList = rawList.filter((p) => isValidWebProductEntry(p?.url, p?.title));
+    if (validList.length !== rawList.length) {
+      localStorage.setItem('browsingHistory', JSON.stringify(validList));
+    }
+    return validList;
+  }
+  return [];
 }
 
 export async function appendToBrowsingHistory(item: AccessedProduct): Promise<void> {
+  if (!isValidWebProductEntry(item?.url, item?.title)) {
+    return;
+  }
   const current = await getBrowsingHistory();
   // Remove duplicata prévia pelo id ou url
   const filtered = current.filter((p) => p.id !== item.id && p.url !== item.url);
@@ -202,7 +252,7 @@ export async function appendToBrowsingHistory(item: AccessedProduct): Promise<vo
 
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ browsingHistory: trimmed });
-  } else {
+  } else if (typeof localStorage !== 'undefined') {
     localStorage.setItem('browsingHistory', JSON.stringify(trimmed));
   }
 }
@@ -210,7 +260,7 @@ export async function appendToBrowsingHistory(item: AccessedProduct): Promise<vo
 export async function clearBrowsingHistory(): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.remove('browsingHistory');
-  } else {
+  } else if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('browsingHistory');
   }
 }

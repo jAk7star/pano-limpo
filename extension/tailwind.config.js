@@ -11,8 +11,15 @@ export default {
         surface: '#14151a',
         border: '#22242b',
         copper: {
-          500: '#C85A32',
-          600: '#B8522B',
+          300: '#FFB59C', // Tom claro de alta luminância para fundos escuros (WCAG AAA)
+          400: '#E46F45', // Terracota acessível para texto e tags em fundo escuro (WCAG AA/AAA)
+          500: '#C85A32', // Terracota base oficial (botões e bordas ativas)
+          600: '#B8522B', // Hover/ativo
+        },
+        slate: {
+          300: '#CBD5E1',
+          400: '#94A3B8', // Metadados secundários com contraste acessível (WCAG AAA)
+          500: '#64748B',
         },
         amber: {
           500: '#D97706',
@@ -26,12 +33,13 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Roboto', 'Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Arial', 'sans-serif'],
-        authority: ['Roboto', 'Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Arial', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        display: ['Roboto', 'Inter', '"Space Grotesk"', 'sans-serif'],
-        luxury: ['Roboto', 'Inter', 'sans-serif'],
-        editorial: ['Roboto', 'Inter', 'sans-serif'],
+        sans: ['Manrope', 'Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        display: ['Manrope', 'sans-serif'],
+        mono: ['"Space Grotesk"', '"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        code: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        authority: ['Manrope', 'sans-serif'],
+        luxury: ['Manrope', 'sans-serif'],
+        editorial: ['Manrope', 'sans-serif'],
       },
       letterSpacing: {
         tightest: '-0.035em',

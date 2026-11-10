@@ -22,14 +22,17 @@ export const SizeSelector: React.FC<SizeSelectorProps> = ({ sizes, selectedSize,
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Seleção de tamanho">
         {sizes.map((size) => {
           const isSelected = String(size) === String(activeSize);
           return (
             <button
               key={size}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={`Tamanho ${size}`}
               onClick={() => onSelectSize?.(size)}
-              className={`min-w-8 h-8 px-2.5 rounded-full text-xs font-bold transition-all js-animate-card flex items-center justify-center ${
+              className={`min-w-8 h-8 px-2.5 rounded-full text-xs font-bold transition-all js-animate-card flex items-center justify-center focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
                 isSelected
                   ? 'bg-[#C85A32] text-white shadow-md'
                   : 'bg-[#121316] text-[#94A3B8] hover:text-[#F3F4F6] border border-[#282B34]'

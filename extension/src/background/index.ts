@@ -20,6 +20,11 @@ import {
 // Mapeamento de notificationId para URL de destino (Mercado Livre)
 export const notificationUrlMap = new Map<string, string>();
 
+// Garante que o clique no ícone da extensão abra o Side Panel lateral no Chrome MV3
+if (typeof chrome !== 'undefined' && chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+}
+
 /**
  * Dispara uma notificação nativa no navegador via Chrome Notifications API
  */
@@ -135,11 +140,19 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
     console.log('[Elite Bot Background] Service Worker Instalado com Sucesso!');
   });
 
-  // Ao clicar no ícone da extensão, abre a Página Completa de Acompanhamento & Diagnóstico em tela cheia
+  // Ao clicar no ícone da extensão, abre prioritariamente o Side Panel lateral (aba lateral)
+  // Sem abrir abas duplicadas ou janelas soltas na página principal
   if (typeof chrome !== 'undefined' && chrome.action && chrome.action.onClicked) {
-    chrome.action.onClicked.addListener(() => {
-      const fullUrl = chrome.runtime.getURL('index.html?mode=expanded');
-      chrome.tabs.create({ url: fullUrl });
+    chrome.action.onClicked.addListener((tab) => {
+      if (chrome.sidePanel && chrome.sidePanel.open && tab?.id) {
+        chrome.sidePanel.open({ tabId: tab.id }).catch(() => {
+          const fullUrl = chrome.runtime.getURL('index.html');
+          chrome.tabs.create({ url: fullUrl });
+        });
+      } else if (!chrome.sidePanel) {
+        const fullUrl = chrome.runtime.getURL('index.html');
+        chrome.tabs.create({ url: fullUrl });
+      }
     });
   }
 

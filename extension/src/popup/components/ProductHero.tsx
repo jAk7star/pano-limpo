@@ -9,10 +9,18 @@ interface ProductHeroProps {
 export const ProductHero: React.FC<ProductHeroProps> = ({ product }) => {
   const [imgError, setImgError] = useState(false);
   const bestOffer = product.offers[0];
-  const categoryLabel = formatEditorialCategory(product.category_name, product.name);
-  const currentPriceFormatted = (bestOffer?.current_price || 149.9).toFixed(2).replace('.', ',');
+  const categoryLabel =
+    product.category_name === 'Radar Mercado Livre'
+      ? 'Radar Mercado Livre'
+      : formatEditorialCategory(product.category_name, product.name);
+  const numericPrice = Number(bestOffer?.current_price || 0);
+  const hasValidPrice = numericPrice > 0;
+  const currentPriceFormatted = hasValidPrice
+    ? numericPrice.toFixed(2).replace('.', ',')
+    : '';
   const hasOriginalPrice =
-    bestOffer?.original_price && bestOffer.original_price > bestOffer.current_price;
+    hasValidPrice &&
+    Boolean(bestOffer?.original_price && bestOffer.original_price > numericPrice);
 
   return (
     <div className="flex gap-4 items-start p-4 bg-[#16181D] border border-[#262830] rounded-lg js-animate-card">
@@ -41,12 +49,20 @@ export const ProductHero: React.FC<ProductHeroProps> = ({ product }) => {
         </h3>
 
         <div className="mt-2 flex items-baseline gap-2 whitespace-nowrap overflow-hidden">
-          <span className="text-lg font-bold text-[#F1F2F5] tracking-tight font-sans tabular-nums whitespace-nowrap">
-            R$&nbsp;{currentPriceFormatted}
-          </span>
-          {hasOriginalPrice && bestOffer?.original_price && (
-            <span className="text-xs text-[#71717A] line-through font-sans tabular-nums whitespace-nowrap">
-              R$&nbsp;{bestOffer.original_price.toFixed(2).replace('.', ',')}
+          {hasValidPrice ? (
+            <>
+              <span className="text-lg font-bold text-[#F1F2F5] tracking-tight font-sans tabular-nums whitespace-nowrap">
+                R$&nbsp;{currentPriceFormatted}
+              </span>
+              {hasOriginalPrice && bestOffer?.original_price && (
+                <span className="text-xs text-[#94A3B8] line-through font-sans tabular-nums whitespace-nowrap">
+                  R$&nbsp;{bestOffer.original_price.toFixed(2).replace('.', ',')}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-xs font-medium text-[#94A3B8] font-sans">
+              Ver preço no anúncio
             </span>
           )}
         </div>

@@ -32,6 +32,15 @@ npx tsx tests/e2e_harness.ts
 node --import tsx tests/run_all.ts
 ```
 
+### Run Specialized Test Suites
+| Suite | Description | Command |
+|---|---|---|
+| **Full E2E & Contracts** | Tiers 1-4 + Scenario 4 Mercado Livre | `npx tsx tests/e2e_harness.ts` |
+| **Unified Runner** | Tiers 1-4 + Keyword Engine Suite | `npx tsx tests/run_all.ts` |
+| **Keyword & Curated Capsule** | Keyword Refinement & Triplo Filtro | `npx tsx tests/keyword_engine.test.ts` |
+| **WCAG 2.2 AAA & A11y** | Contrast Math, :focus-visible, WAI-ARIA | `npx tsx tests/test_r1_accessibility.ts` |
+| **Content Script Stress & DOM** | Shadow DOM Isolation, Keyboards & Parsers | `npx tsx tests/stress_content_script_r2.ts` |
+
 ### Run Individual Tiers
 | Tier | Description | Command |
 |---|---|---|
@@ -138,10 +147,22 @@ File: `tests/tier4_real_world.test.ts`
 
 All test files are written in standard TypeScript adhering strictly to NodeNext module resolution. They can be verified at any time using:
 ```bash
+# Executa todos os contratos E2E canônicos (56 testes)
+npx tsx tests/e2e_harness.ts
+
+# Executa o runner unificado (Tiers 1-4 + Keyword Engine)
 npx tsx tests/run_all.ts
+
+# Probes empíricas de acessibilidade WCAG 2.2 AAA (20 probes)
+npx tsx tests/test_r1_accessibility.ts
+
+# Probes adversariais de Shadow DOM e teclado (21 probes)
+npx tsx tests/stress_content_script_r2.ts
 ```
-Expected output:
-- **Total Test Suites**: 4
-- **Total Test Cases**: 21 exhaustive behavioral tests
-- **Failed**: 0
-- **Exit Code**: 0
+
+### Métricas Consolidadas do Ecossistema:
+- **Suíte E2E Canônica (`e2e_harness.ts`)**: 56/56 testes aprovados (100% GREEN)
+- **Suíte de Acessibilidade & Contraste WCAG 2.2 AAA (`test_r1_accessibility.ts`)**: 20/20 probes aprovadas (100% GREEN)
+- **Suíte de Estresse Adversarial de Shadow DOM & Teclado (`stress_content_script_r2.ts`)**: 21/21 probes aprovadas (100% GREEN)
+- **Suíte do Keyword Engine & Curated Capsule (`keyword_engine.test.ts`)**: 15/15 asserções aprovadas (100% GREEN)
+- **Total Geral de Verificações**: **112 asserções / testes automatizados com taxa de 100% de sucesso (Exit Code 0)**.

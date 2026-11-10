@@ -19,7 +19,7 @@ import {
   type SavedWatchlistItem,
 } from '../../services/storage.ts';
 import { sendTrackItem, sendDispatchNotification } from '../../services/messaging.ts';
-import { parseBrazilianPrice } from '../../content-script/index.ts';
+import { parseBrazilianPrice } from '../../services/productUrl.ts';
 
 interface PriceAlertFormProps {
   productId: string;
@@ -247,12 +247,12 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         {/* Top Header Editorial sem ponto luminoso pulsante */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <PriceRadar size={15} className="text-[#C85A32] shrink-0" />
+            <PriceRadar size={15} className="text-[#C85A32] shrink-0" aria-hidden="true" />
             <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-[#C85A32]">
               Monitorando Preço
             </span>
           </div>
-          <span className="text-[11px] font-mono text-[#8E929F]">
+          <span className="text-[11px] font-mono text-[#94A3B8]">
             Mercado Livre
           </span>
         </div>
@@ -260,7 +260,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         {/* Bloco de Preço-Alvo & Economia Projetada */}
         <div className="p-4 bg-[#121316] rounded-lg border border-[#262830] flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-[#8E929F] font-medium block font-sans">
+            <span className="text-[11px] text-[#94A3B8] font-medium block font-sans">
               Preço-Alvo
             </span>
             <div className="flex items-baseline gap-1 mt-1 whitespace-nowrap">
@@ -272,12 +272,12 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           </div>
 
           <div className="text-right">
-            <span className="text-[11px] text-[#8E929F] font-medium block font-sans">
+            <span className="text-[11px] text-[#94A3B8] font-medium block font-sans">
               {hasReached ? 'Status' : 'Economia Projetada'}
             </span>
             {hasReached ? (
               <span className="text-xs font-bold text-[#D97706] flex items-center justify-end gap-1 mt-1 font-sans whitespace-nowrap">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 Meta Atingida
               </span>
             ) : diff > 0 ? (
@@ -288,7 +288,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
                 </span>
               </span>
             ) : (
-              <span className="text-xs font-semibold text-[#8E929F] mt-1 block font-sans">
+              <span className="text-xs font-semibold text-[#94A3B8] mt-1 block font-sans">
                 No Preço Ideal
               </span>
             )}
@@ -297,22 +297,22 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
 
         {/* Canais de Notificação Ativos */}
         <div className="space-y-2">
-          <span className="text-[11px] text-[#8E929F] font-medium block font-sans">
+          <span className="text-[11px] text-[#94A3B8] font-medium block font-sans">
             Canais ativos
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[11px] text-[#E5E7EB] font-sans">
-              <Bell className="w-3 h-3 text-[#C85A32]" />
+              <Bell className="w-3 h-3 text-[#C85A32]" aria-hidden="true" />
               <span>Alerta no Chrome</span>
             </div>
 
             {monitoredItem.email ? (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[11px] text-[#E5E7EB]">
-                <Mail className="w-3 h-3 text-[#C85A32]" />
+                <Mail className="w-3 h-3 text-[#C85A32]" aria-hidden="true" />
                 <span className="truncate max-w-[180px]">{monitoredItem.email}</span>
               </div>
             ) : (
-              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[10px] text-[#71717A]">
+              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#121316] border border-[#262830] text-[10px] text-[#94A3B8]">
                 <span>Sem e-mail</span>
               </div>
             )}
@@ -322,7 +322,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         {/* Destaque do Cupom Detectado */}
         {monitoredItem.coupon && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#121316] border border-[#D97706]/30 text-[#D97706] text-[11px]">
-            <CouponTicket size={14} className="shrink-0 text-[#D97706]" />
+            <CouponTicket size={14} className="shrink-0 text-[#D97706]" aria-hidden="true" />
             <span className="truncate text-[#C8CAD2]">
               Cupom rastreado: <strong className="text-[#F1F2F5] font-semibold">{monitoredItem.coupon}</strong>
             </span>
@@ -335,9 +335,9 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
             type="button"
             id="btn-edit-target"
             onClick={() => setIsEditing(true)}
-            className="w-full h-9 px-3 rounded-lg bg-[#121316] hover:bg-[#1E2028] border border-[#262830] hover:border-[#C85A32]/60 text-[#F1F2F5] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
+            className="w-full h-9 px-3 rounded-lg bg-[#121316] hover:bg-[#1E2028] border border-[#262830] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
           >
-            <Edit3 className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <Edit3 className="w-3.5 h-3.5 text-[#94A3B8]" aria-hidden="true" />
             <span>Editar Meta</span>
           </button>
 
@@ -345,24 +345,31 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
             type="button"
             id="btn-stop-tracking"
             onClick={() => setShowDeleteModal(true)}
-            className="w-full h-9 px-3 rounded-lg bg-[#121316] hover:bg-[#2A1618] border border-[#262830] hover:border-[#EF4444]/50 text-[#A1A1AA] hover:text-[#EF4444] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
+            className="w-full h-9 px-3 rounded-lg bg-[#121316] hover:bg-[#2A1618] border border-[#262830] hover:border-[#EF4444]/50 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#94A3B8] hover:text-[#EF4444] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Parar Alerta</span>
           </button>
         </div>
 
         {/* Modal de Confirmação de Exclusão */}
         {showDeleteModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-modal-title"
+            className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          >
             <div className="bg-[#16181D] border border-[#262830] rounded-lg p-4 w-full max-w-[304px] shadow-2xl space-y-4 text-center">
               <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#EF4444]/30 mx-auto flex items-center justify-center text-[#EF4444]">
-                <AlertTriangle className="w-5 h-5" />
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
 
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-[#F1F2F5]">Cancelar Monitoramento?</h4>
-                <p className="text-[11px] text-[#8E929F] leading-relaxed">
+                <h4 id="delete-modal-title" className="text-sm font-bold text-[#F1F2F5]">
+                  Cancelar Monitoramento?
+                </h4>
+                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
                   Você deixará de receber alertas quando este produto atingir o preço-alvo.
                 </p>
               </div>
@@ -372,7 +379,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
                   type="button"
                   onClick={() => setShowDeleteModal(false)}
                   disabled={isDeleting}
-                  className="w-full h-9 rounded-lg bg-[#121316] hover:bg-[#1E2028] border border-[#262830] text-[#F1F2F5] text-xs font-semibold transition-colors cursor-pointer"
+                  className="w-full h-9 rounded-lg bg-[#121316] hover:bg-[#1E2028] border border-[#262830] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Manter
                 </button>
@@ -381,10 +388,10 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
                   id="btn-confirm-delete"
                   onClick={handleStopTrackingConfirm}
                   disabled={isDeleting}
-                  className="w-full h-9 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full h-9 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] border border-[#DC2626] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   {isDeleting ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <span>Confirmar</span>
                   )}
@@ -408,7 +415,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <PriceRadar size={15} className="text-[#C85A32] shrink-0" />
+          <PriceRadar size={15} className="text-[#C85A32] shrink-0" aria-hidden="true" />
           <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#F1F2F5] font-sans">
             {isEditing ? 'Editar Meta de Preço' : 'Definir Preço-Alvo'}
           </span>
@@ -417,9 +424,10 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           <button
             type="button"
             onClick={() => setIsEditing(false)}
-            className="text-[11px] text-[#8E929F] hover:text-[#F1F2F5] flex items-center gap-1 cursor-pointer js-animate-btn font-medium font-sans"
+            aria-label="Cancelar edição de meta"
+            className="text-[11px] text-[#94A3B8] hover:text-[#F1F2F5] flex items-center gap-1 cursor-pointer js-animate-btn font-medium font-sans focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3 h-3" aria-hidden="true" />
             <span>Cancelar</span>
           </button>
         )}
@@ -431,8 +439,10 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           type="button"
           id="btn-target-minus-10"
           data-target={minus10Val}
+          aria-pressed={isMinus10Active}
+          aria-label="Preço alvo com 10% de desconto"
           onClick={() => handleApplyPrecalculated(minus10Val)}
-          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn ${
+          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
             isMinus10Active
               ? 'bg-[#C85A32]/12 border-[#C85A32]'
               : 'bg-[#121316] hover:bg-[#1A1D24] border-[#262830] hover:border-[#3A3E4B]'
@@ -440,7 +450,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         >
           <span
             className={`text-[10px] font-mono font-semibold block ${
-              isMinus10Active ? 'text-[#C85A32]' : 'text-[#8E929F]'
+              isMinus10Active ? 'text-[#C85A32]' : 'text-[#94A3B8]'
             }`}
           >
             -10%
@@ -454,8 +464,10 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           type="button"
           id="btn-target-minus-20"
           data-target={minus20Val}
+          aria-pressed={isMinus20Active}
+          aria-label="Preço alvo com 20% de desconto"
           onClick={() => handleApplyPrecalculated(minus20Val)}
-          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn ${
+          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
             isMinus20Active
               ? 'bg-[#C85A32]/12 border-[#C85A32]'
               : 'bg-[#121316] hover:bg-[#1A1D24] border-[#262830] hover:border-[#3A3E4B]'
@@ -463,7 +475,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         >
           <span
             className={`text-[10px] font-mono font-semibold block ${
-              isMinus20Active ? 'text-[#C85A32]' : 'text-[#8E929F]'
+              isMinus20Active ? 'text-[#C85A32]' : 'text-[#94A3B8]'
             }`}
           >
             -20%
@@ -477,8 +489,10 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           type="button"
           id="btn-target-lowest-90d"
           data-target={lowest90Val}
+          aria-pressed={isLowest90Active}
+          aria-label="Preço alvo menor dos últimos 90 dias"
           onClick={() => handleApplyPrecalculated(lowest90Val)}
-          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn ${
+          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
             isLowest90Active
               ? 'bg-[#C85A32]/12 border-[#C85A32]'
               : 'bg-[#121316] hover:bg-[#1A1D24] border-[#262830] hover:border-[#3A3E4B]'
@@ -486,7 +500,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         >
           <span
             className={`text-[10px] font-mono font-semibold block whitespace-nowrap ${
-              isLowest90Active ? 'text-[#C85A32]' : 'text-[#8E929F]'
+              isLowest90Active ? 'text-[#C85A32]' : 'text-[#94A3B8]'
             }`}
           >
             Menor 90d
@@ -500,7 +514,10 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
       {/* Inputs Minimalistas (forms.app Subtraction — h-10 = 40px) */}
       <div className="space-y-2">
         <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#8E929F] font-sans select-none">
+          <label htmlFor="target-price-input" className="sr-only">
+            Preço-alvo desejado em Reais
+          </label>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#94A3B8] font-sans select-none">
             R$
           </span>
           <input
@@ -509,27 +526,38 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
             inputMode="decimal"
             value={targetPrice}
             onChange={(e) => setTargetPrice(e.target.value)}
-            className="w-full h-10 bg-[#121316] border border-[#262830] rounded-lg pl-9 pr-3 text-xs font-bold text-[#F1F2F5] placeholder-[#646876] focus:outline-none focus:border-[#C85A32] transition-colors font-sans tabular-nums"
+            aria-label="Preço-alvo desejado em Reais"
+            aria-required="true"
+            aria-invalid={Boolean(errorMessage)}
+            aria-describedby={errorMessage ? 'target-price-error' : undefined}
+            className="w-full h-10 bg-[#121316] border border-[#262830] rounded-lg pl-9 pr-3 text-xs font-bold text-[#F1F2F5] placeholder-[#94A3B8] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none transition-colors font-sans tabular-nums"
             placeholder="Preço desejado (ex: 224,90)"
             required
           />
         </div>
 
         <div className="relative flex items-center">
-          <Mail className="w-3.5 h-3.5 text-[#8E929F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <label htmlFor="lead-email-input" className="sr-only">
+            E-mail para notificações de preço (opcional)
+          </label>
+          <Mail className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           <input
             id="lead-email-input"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full h-10 bg-[#121316] border border-[#262830] rounded-lg pl-9 pr-3 text-xs text-[#F1F2F5] placeholder-[#646876] focus:outline-none focus:border-[#C85A32] transition-colors font-sans"
+            aria-label="E-mail para notificações de preço (opcional)"
+            aria-required="false"
+            className="w-full h-10 bg-[#121316] border border-[#262830] rounded-lg pl-9 pr-3 text-xs text-[#F1F2F5] placeholder-[#94A3B8] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none transition-colors font-sans"
             placeholder="E-mail para alertas (opcional)"
           />
         </div>
       </div>
 
       {errorMessage && (
-        <p className="text-[11px] text-[#EF4444] font-medium font-sans">{errorMessage}</p>
+        <p id="target-price-error" role="alert" aria-live="assertive" className="text-[11px] text-[#EF4444] font-medium font-sans">
+          {errorMessage}
+        </p>
       )}
 
       {/* CTA Primário Único — Terracota Sólido (#C85A32), Zero Gradiente */}
@@ -537,18 +565,19 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         type="submit"
         id="btn-save-and-track"
         disabled={loading || success}
-        className="w-full h-10 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] text-xs font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer btn-authority-primary js-animate-btn"
+        aria-busy={loading}
+        className="w-full h-10 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer btn-authority-primary js-animate-btn"
       >
         {loading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
         ) : success ? (
           <>
-            <Check className="w-3.5 h-3.5 text-white" />
+            <Check className="w-3.5 h-3.5 text-white" aria-hidden="true" />
             <span>Monitoramento Ativado</span>
           </>
         ) : (
           <>
-            <Bell className="w-3.5 h-3.5" />
+            <Bell className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{isEditing ? 'Atualizar Alerta' : 'Monitorar Este Preço'}</span>
           </>
         )}

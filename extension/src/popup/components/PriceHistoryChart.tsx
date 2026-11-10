@@ -18,7 +18,7 @@ export const PriceHistoryChart: React.FC<PriceHistoryChartProps> = ({
           <h3 className="text-xs font-semibold text-white tracking-tight">
             Variação Histórica de Preços ({timeframe})
           </h3>
-          <p className="text-[10px] font-mono text-[#71717a] mt-0.5">
+          <p className="text-[10px] font-mono text-[#94A3B8] mt-0.5">
             Mínima Histórica: <span className="text-[#10b981] font-medium">R$ {lowestPrice.toFixed(2)}</span>
           </p>
         </div>
@@ -26,8 +26,8 @@ export const PriceHistoryChart: React.FC<PriceHistoryChartProps> = ({
           <span className="flex items-center gap-1 text-[#c85a32]">
             <span className="w-2 h-0.5 bg-[#c85a32]"></span> Perfumaria
           </span>
-          <span className="flex items-center gap-1 text-[#71717a]">
-            <span className="w-2 h-0.5 bg-[#71717a]"></span> Calçados
+          <span className="flex items-center gap-1 text-[#94A3B8]">
+            <span className="w-2 h-0.5 bg-[#94A3B8]"></span> Calçados
           </span>
         </div>
       </div>
@@ -43,7 +43,7 @@ export const PriceHistoryChart: React.FC<PriceHistoryChartProps> = ({
           <path
             d="M 0,70 Q 75,50 150,65 T 300,45 T 450,80 T 600,25"
             fill="none"
-            stroke="#71717a"
+            stroke="#94A3B8"
             strokeWidth="1.5"
             strokeOpacity="0.4"
           />
@@ -61,7 +61,7 @@ export const PriceHistoryChart: React.FC<PriceHistoryChartProps> = ({
           <circle cx="600" cy="15" fill="#10b981" r="3.5" />
         </svg>
 
-        <div className="flex justify-between text-[9px] font-mono text-[#52525b] pt-2 border-t border-[#22242b]">
+        <div className="flex justify-between text-[9px] font-mono text-[#94A3B8] pt-2 border-t border-[#22242b]">
           <span>OUT 24</span>
           <span>NOV 24</span>
           <span>DEZ 24</span>

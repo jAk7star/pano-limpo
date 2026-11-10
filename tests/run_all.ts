@@ -18,3 +18,4 @@ import './tier1_feature_coverage.test.js';
 import './tier2_boundary_corner.test.js';
 import './tier3_cross_feature.test.js';
 import './tier4_real_world.test.js';
+import './keyword_engine.test.js';
