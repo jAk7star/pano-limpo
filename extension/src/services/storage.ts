@@ -284,6 +284,19 @@ export async function appendToBrowsingHistory(item: AccessedProduct): Promise<vo
   }
 }
 
+export async function setBrowsingHistory(list: AccessedProduct[]): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.set({ browsingHistory: list });
+  } else {
+    setFallbackItem('browsingHistory', JSON.stringify(list));
+  }
+}
+
+export async function removeFromBrowsingHistory(id: string): Promise<void> {
+  const current = await getBrowsingHistory();
+  await setBrowsingHistory(current.filter((p) => p.id !== id));
+}
+
 export async function clearBrowsingHistory(): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.remove('browsingHistory');

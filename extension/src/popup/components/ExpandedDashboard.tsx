@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   getUserProfile,
   saveUserProfile,
   getBrowsingHistory,
+  removeFromBrowsingHistory,
+  setBrowsingHistory as setBrowsingHistoryStorage,
   getSavedProductsFromCache,
   saveProductToCache,
   UserProfileDiagnosis,
@@ -28,6 +30,7 @@ import {
   Layers,
   Check,
   TrendingDown,
+  X,
 } from 'lucide-react';
 import {
   FortunatoMark,
@@ -104,6 +107,30 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
       return () => chrome.storage.onChanged.removeListener(handleStorageChange);
     }
   }, []);
+
+  // Remoção de produto acessado (com desfazer)
+  const [removedItem, setRemovedItem] = useState<{ item: AccessedProduct; index: number } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleRemoveAccessed = async (item: AccessedProduct) => {
+    const index = browsingHistory.findIndex((p) => p.id === item.id);
+    setBrowsingHistory((prev) => prev.filter((p) => p.id !== item.id));
+    setRemovedItem({ item, index });
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => setRemovedItem(null), 6000);
+    await removeFromBrowsingHistory(item.id);
+  };
+
+  const handleUndoRemove = async () => {
+    if (!removedItem) return;
+    const { item, index } = removedItem;
+    const next = [...browsingHistory];
+    next.splice(Math.min(index, next.length), 0, item);
+    setBrowsingHistory(next);
+    setRemovedItem(null);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    await setBrowsingHistoryStorage(next);
+  };
 
   // Gerador de Recomendações e Arquétipo com base nas respostas
   const computeDiagnosis = (
@@ -695,7 +722,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                     <div
                       key={item.id}
                       className="bg-[#121316] border border-[#262830] hover:border-[#C85A32]/60 rounded-lg p-4 flex flex-col justify-between gap-4 transition-colors shadow-[0_8px_30px_rgb(0,0,0,0.04)] js-animate-card"
-                    >
+                  >
                       <div className="space-y-3">
                         {/* Imagem + Badges de Autoridade */}
                         <div className="relative aspect-square w-full rounded-lg bg-[#16181D] border border-[#262830] overflow-hidden flex items-center justify-center">
@@ -806,6 +833,12 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
             </div>
           </section>
         )}
+        {removedItem && (
+          <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-[#16181D] border border-[#262830] rounded-lg px-4 py-2 text-xs text-[#F1F2F5] shadow-lg">
+            <span>Produto removido da lista.</span>
+            <button type="button" onClick={handleUndoRemove} className="font-semibold text-[#D97706] hover:text-[#F59E0B] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1">Desfazer</button>
+          </div>
+        )}
 
         {/* BLOCO 3: PRODUTOS ACESSADOS NO MERCADO LIVRE (HISTÓRICO AUTOMÁTICO) */}
         <section className="space-y-4">
@@ -854,8 +887,17 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                 return (
                   <div
                     key={item.id}
-                    className="bg-[#16181D] border border-[#262830] hover:border-[#C85A32]/50 rounded-lg p-4 flex flex-col justify-between gap-4 transition-colors shadow-[0_8px_30px_rgb(0,0,0,0.04)] js-animate-card"
+                    className="bg-[#16181D] border border-[#262830] hover:border-[#C85A32]/50 rounded-lg p-4 flex flex-col justify-between gap-4 transition-colors shadow-[0_8px_30px_rgb(0,0,0,0.04)] js-animate-card relative"
                   >
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAccessed(item)}
+                      aria-label={`Remover ${item.title} da lista de produtos acessados`}
+                      title="Remover da lista"
+                      className="absolute top-1.5 right-1.5 z-10 w-6 h-6 inline-flex items-center justify-center rounded-full text-[#94A3B8] opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:text-[#F1F2F5] hover:bg-[#262830] transition-colors focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
                     <div className="space-y-4">
                       {/* Imagem e Badge */}
                       <div className="h-40 rounded-lg overflow-hidden bg-[#121316] border border-[#262830] relative flex items-center justify-center">
