@@ -14,6 +14,7 @@ export type ExtensionAction =
   | 'TRACK_ITEM'
   | 'GET_CHECKLIST'
   | 'LOG_AFFILIATE_CLICK'
+  | 'SYNC_CURATED_CATALOG'
   | 'OPEN_EXPANDED_VIEW'
   | 'OPEN_SIDE_PANEL'
   | 'PRODUCT_DETECTED'
@@ -148,6 +149,7 @@ export interface LogAffiliateClickPayload {
   lead_id?: string | null;
   clicked_url?: string;
   source?: string;
+  reason?: string;
   offer_id?: string | null;
 }
 

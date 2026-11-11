@@ -26,8 +26,14 @@ import {
   setDetectedProduct,
   appendToBrowsingHistory,
   getVerifierEnabled,
+  getCuratedProductsSWR,
   type ActiveProductContext,
 } from '../services/storage.ts';
+
+import {
+  CURATED_FISHED_PRODUCTS,
+  type FishedCapsuleProduct,
+} from '../data/curatedCapsuleProducts.ts';
 
 import {
   CouponTesterEngine,
@@ -359,6 +365,447 @@ export function extractCouponFromDOM(doc?: Document | any): string | undefined {
 }
 
 /**
+ * Extrator de Especificações Técnicas e Composição de Tecidos no DOM
+ */
+export interface ExtractedSpecifications {
+  composicao?: string;
+  materialPrincipal?: string;
+  tecido?: string;
+  materiaExterna?: string;
+  raw: Record<string, string>;
+}
+
+export function extractSpecificationsFromDOM(doc?: Document | any): ExtractedSpecifications {
+  const targetDoc: any = doc || (typeof document !== 'undefined' ? document : undefined);
+  const result: ExtractedSpecifications = { raw: {} };
+  if (!targetDoc) return result;
+
+  const normalizeKey = (key: string): string =>
+    key
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '_')
+      .replace(/^_+|_+$/g, '');
+
+  const setMappedKey = (cleanKey: string, val: string) => {
+    if (!val || val.length < 2) return;
+    const cleanVal = val.trim().replace(/\s+/g, ' ');
+    result.raw[cleanKey] = cleanVal;
+
+    if (cleanKey.includes('composicao') || cleanKey.includes('composition')) {
+      if (!result.composicao) result.composicao = cleanVal;
+    } else if (
+      cleanKey.includes('material_principal') ||
+      cleanKey === 'material' ||
+      cleanKey.includes('materia_prima')
+    ) {
+      if (!result.materialPrincipal) result.materialPrincipal = cleanVal;
+    } else if (cleanKey.includes('tecido') || cleanKey.includes('tipo_de_tecido')) {
+      if (!result.tecido) result.tecido = cleanVal;
+    } else if (
+      cleanKey.includes('materiais_do_exterior') ||
+      cleanKey.includes('material_do_calcado') ||
+      cleanKey.includes('material_externo')
+    ) {
+      if (!result.materiaExterna) result.materiaExterna = cleanVal;
+    }
+  };
+
+  // 1. Tabelas de especificações estruturadas (Desktop & PDP Moderna)
+  const rowSelectors = [
+    '.ui-vpp-striped-specs__table tr',
+    '.ui-pdp-specs__table tr',
+    'table.andes-table tr',
+    'table.ui-vpp-striped-specs__table tr',
+    '[data-testid="specifications-table"] tr',
+    '.ui-pdp-features table tr',
+    'table.ui-pdp-specs tr',
+  ];
+
+  for (const selector of rowSelectors) {
+    if (typeof targetDoc.querySelectorAll === 'function') {
+      const rows = Array.from(targetDoc.querySelectorAll(selector)) as any[];
+      for (const row of rows) {
+        if (!row || typeof row.querySelector !== 'function') continue;
+        const headerEl = row.querySelector(
+          'th, td.andes-table__header, .ui-vpp-striped-specs__header, td:first-child'
+        );
+        const valEl = row.querySelector(
+          'td.andes-table__column, .ui-vpp-striped-specs__row__column, .andes-table__column--value, td:last-child'
+        );
+
+        const headerText = headerEl?.textContent?.trim();
+        const valText = valEl?.textContent?.trim();
+
+        if (headerText && valText && headerText !== valText) {
+          setMappedKey(normalizeKey(headerText), valText);
+        }
+      }
+    }
+  }
+
+  // 2. Lista de características em tópicos (Bullets / Mobile)
+  const listSelectors = [
+    '.ui-pdp-features__feature-list li',
+    '.ui-vpp-features__feature-list li',
+    '.ui-pdp-features ul li',
+    '[data-testid="features"] ul li',
+  ];
+
+  for (const listSel of listSelectors) {
+    if (typeof targetDoc.querySelectorAll === 'function') {
+      const items = Array.from(targetDoc.querySelectorAll(listSel)) as any[];
+      for (const li of items) {
+        const text = li?.textContent?.trim();
+        if (!text) continue;
+        const match = text.match(/^([^:]+):\s*(.+)$/);
+        if (match && match[1] && match[2]) {
+          setMappedKey(normalizeKey(match[1]), match[2]);
+        }
+      }
+    }
+  }
+
+  // 3. Fallback: Descrição do anúncio
+  if (!result.composicao && !result.materialPrincipal) {
+    if (typeof targetDoc.querySelector === 'function') {
+      const descEl = targetDoc.querySelector(
+        '.ui-pdp-description__content, [data-testid="pdp-description"], #description'
+      );
+      if (descEl && descEl.textContent) {
+        const desc = descEl.textContent;
+        const compMatch = desc.match(/(?:composi[cç][aã]o|composição)\s*[:=-]\s*([^\n\r.;]+)/i);
+        if (compMatch && compMatch[1]) {
+          setMappedKey('composicao', compMatch[1].trim());
+        }
+        const matMatch = desc.match(/(?:material\s*principal|tecido)\s*[:=-]\s*([^\n\r.;]+)/i);
+        if (matMatch && matMatch[1]) {
+          setMappedKey('material_principal', matMatch[1].trim());
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Extrator de Reputação e Medalhas do Vendedor no DOM (Mercado Livre)
+ */
+export type SellerMedalType =
+  | 'mercadolider_platinum'
+  | 'mercadolider_gold'
+  | 'official_store'
+  | 'standard'
+  | 'unranked';
+
+export interface ExtractedSellerReputation {
+  sellerName?: string;
+  sellerType: SellerMedalType;
+  ratingAverage?: number;
+  hasMedal: boolean;
+  isOfficialStore: boolean;
+  isReputable: boolean;
+  sellerDetected?: boolean;
+}
+
+export function extractSellerReputationFromDOM(doc?: Document | any): ExtractedSellerReputation {
+  const targetDoc: any = doc || (typeof document !== 'undefined' ? document : undefined);
+  const defaultRep: ExtractedSellerReputation = {
+    sellerType: 'standard',
+    hasMedal: false,
+    isOfficialStore: false,
+    isReputable: false,
+    sellerDetected: false,
+  };
+  if (!targetDoc) return defaultRep;
+
+  // 1. Seller Name
+  const nameSelectors = [
+    '.ui-seller-data-header__title',
+    '.ui-seller-info__status-info a',
+    '.ui-pdp-seller__link-trigger',
+    '.ui-seller-info__title-brand',
+    '[data-testid="seller-name"]',
+  ];
+  let sellerName: string | undefined;
+  if (typeof targetDoc.querySelector === 'function') {
+    for (const sel of nameSelectors) {
+      const el = targetDoc.querySelector(sel);
+      if (el?.textContent?.trim()) {
+        sellerName = el.textContent.trim().replace(/^por\s+/i, '');
+        break;
+      }
+    }
+  }
+
+  // 2. Seller Medal & Official Store Status
+  let sellerBoxText = '';
+  if (typeof targetDoc.querySelector === 'function') {
+    const boxEl = targetDoc.querySelector(
+      '.ui-seller-info, .ui-seller-data, .ui-pdp-seller__reputation-info, .ui-box-component--seller-info, .seller-info'
+    );
+    if (boxEl && boxEl.textContent) {
+      sellerBoxText = boxEl.textContent;
+    }
+  }
+
+  const isPlatinum = /mercadol[ií]der\s*platinum/i.test(sellerBoxText);
+  const isGold = /mercadol[ií]der\s*gold/i.test(sellerBoxText);
+  const officialBadge =
+    typeof targetDoc.querySelector === 'function'
+      ? targetDoc.querySelector('.ui-seller-info__title-brand, [data-testid="official-store-badge"]')
+      : null;
+  const isOfficialStore =
+    /loja\s*oficial/i.test(sellerBoxText) ||
+    Boolean(officialBadge && /loja\s*oficial/i.test(officialBadge.textContent || '')) ||
+    Boolean(
+      typeof targetDoc.querySelector === 'function' &&
+        targetDoc.querySelector('[data-testid="official-store-badge"]')
+    );
+
+  let sellerType: SellerMedalType = 'standard';
+  if (isOfficialStore) {
+    sellerType = 'official_store';
+  } else if (isPlatinum) {
+    sellerType = 'mercadolider_platinum';
+  } else if (isGold) {
+    sellerType = 'mercadolider_gold';
+  }
+
+  const hasMedal = isPlatinum || isGold;
+
+  // 3. Rating Average
+  let ratingAverage: number | undefined;
+  if (typeof targetDoc.querySelector === 'function') {
+    const ratingEls = [
+      targetDoc.querySelector('.ui-pdp-review__ratings, .ui-pdp-review__rating'),
+      targetDoc.querySelector('.rating'),
+      targetDoc.querySelector('.ui-seller-info__status-info'),
+      targetDoc.querySelector('.ui-review-view__rating'),
+    ];
+
+    for (const el of ratingEls) {
+      if (!el || !el.textContent) continue;
+      const match = el.textContent.match(/\b([1-5](?:[.,]\d))\b/);
+      if (match && match[1]) {
+        const parsed = parseFloat(match[1].replace(',', '.'));
+        if (!isNaN(parsed) && parsed >= 1 && parsed <= 5) {
+          ratingAverage = parsed;
+          break;
+        }
+      }
+    }
+  }
+
+  const sellerDetected = Boolean(sellerName || sellerBoxText.trim().length > 0 || ratingAverage !== undefined);
+  const isReputable = (ratingAverage === undefined || ratingAverage >= 4.5) && (hasMedal || isOfficialStore);
+
+  return {
+    sellerName,
+    sellerType,
+    ratingAverage,
+    hasMedal,
+    isOfficialStore,
+    isReputable,
+    sellerDetected,
+  };
+}
+
+/**
+ * Localiza a Peça Superior Recomendada no Acervo Curado do Triplo Filtro
+ */
+export function findBestCuratedAlternative(
+  pageTitle: string,
+  alertReason: string = '',
+  catalog: FishedCapsuleProduct[] = CURATED_FISHED_PRODUCTS
+): FishedCapsuleProduct {
+  const titleLower = (pageTitle || '').toLowerCase();
+  const safeCatalog = Array.isArray(catalog) && catalog.length > 0 ? catalog : CURATED_FISHED_PRODUCTS;
+
+  // 1. Calçados (Tênis, Sapato, Loafer, Oxford, Derby, Bota, Chelsea, Mocassim) — Avaliados antes de camisas para evitar colisão com "social"
+  if (/(t[eê]nis|sapato|loafer|oxford|derby|bota|chelsea|mocassim)/i.test(titleLower)) {
+    const shoe = safeCatalog.find((p) => /(couro|casual|oxford|t[eê]nis)/i.test(p.title));
+    if (shoe) return shoe;
+  }
+
+  // 2. Calça Alfaiataria / Chino / Sarja / Bermuda — Avaliadas antes de camisas para evitar colisão com "social"
+  if (/(cal[cç]a|chino|sarja|alfaiataria|bermuda|esporte fino)/i.test(titleLower)) {
+    const chino = safeCatalog.find((p) => p.id === 'MLB3219847120' || /(chino|sarja|alfaiataria)/i.test(p.title));
+    if (chino) return chino;
+  }
+
+  // 3. Camisa de Linho / Camisa Social / Camisa Casual de Verão
+  if (/(camisa|(camisa|blusa)\s+social|linho|bata|manga longa|manga curta|gola padre|guayabera)/i.test(titleLower)) {
+    const pureLinen = safeCatalog.find((p) => p.id === 'MLB3418529011' || /linho puro/i.test(p.title));
+    if (pureLinen) return pureLinen;
+    const anyLinen = safeCatalog.find((p) => /linho/i.test(p.title));
+    if (anyLinen) return anyLinen;
+  }
+
+  // 4. Camiseta Básica / Polo / Tech Modal / Algodão Pima
+  if (/(camiseta|t-shirt|polo|modal|pima|b[aá]sica)/i.test(titleLower)) {
+    const techModal = safeCatalog.find((p) => p.id === 'MLB3312984129' || /(modal|tech|pima)/i.test(p.title));
+    if (techModal) return techModal;
+  }
+
+  // 5. Blazer / Jaqueta
+  if (/(blazer|jaqueta|palet[oó]|casaco)/i.test(titleLower)) {
+    const outerwear = safeCatalog.find((p) => /(blazer|jaqueta)/i.test(p.title));
+    if (outerwear) return outerwear;
+  }
+
+  // Fallback: Hero Curated Item (Vicenza 100% Linho Puro)
+  return safeCatalog[0] || CURATED_FISHED_PRODUCTS[0];
+}
+
+/**
+ * Motor Consultivo Anti-Cilada "Salva-Compras"
+ */
+export interface SalvaComprasAnalysis {
+  triggered: boolean;
+  hasAlert: boolean;
+  reason?: 'alerta_tecido' | 'alerta_vendedor' | 'ambos';
+  badgeText?: '⚠️ DICA DE TECIDO' | '⚠️ ALERTA DE COMPRA';
+  badgeType?: 'tecido' | 'vendedor' | 'critico';
+  alertType?: 'fabric' | 'seller' | 'critical';
+  alertaTecido: boolean;
+  alertaVendedor: boolean;
+  fabricDetected?: string;
+  sellerRating?: number;
+  sellerType?: string;
+  stylistCritique?: string;
+  curatedAlternative?: FishedCapsuleProduct;
+}
+
+export function analyzeSalvaCompras(
+  title: string,
+  specs: ExtractedSpecifications,
+  seller: ExtractedSellerReputation,
+  curatedCatalog: FishedCapsuleProduct[] = CURATED_FISHED_PRODUCTS
+): SalvaComprasAnalysis {
+  const cleanTitle = (title || '').toLowerCase();
+
+  // 1. Identifica calçados e calças de alfaiataria primeiro para evitar colisões semânticas com adjetivos ("social", "casual", "verão")
+  const isFootwear = /sapato|loafer|tenis|t[eé]nis|mocassim|bota|oxford|derby|chelsea/i.test(cleanTitle);
+  const isTailoringPants = /cal[cç]a|chino|sarja|alfaiataria/i.test(cleanTitle);
+
+  // 2. Avalia se a peça pertence ao nicho de camisas/verão onde fibra natural é crucial
+  // Requer substantivo de vestuário explícito e exclusão estrita de calçados, calças e moda esportiva
+  const isSummerOrShirt =
+    !isFootwear &&
+    !isTailoringPants &&
+    /(camisa|camiseta|polo|linho|bata|guayabera|(camisa|blusa)\s+social)/i.test(cleanTitle) &&
+    !/t[eé]rmica|dr[yi][\s-]*fit|ciclismo|futebol|academia|corrida|treino|esportiv[ao]/i.test(cleanTitle);
+
+  // 3. Alerta de Tecido Desfavorável (100% Poliéster, Sintético, Microfibra em camisas ou falso couro)
+  let alertaTecido = false;
+  let fabricDetected: string | undefined;
+
+  const combinedSpecs = `${specs.composicao || ''} ${specs.materialPrincipal || ''} ${specs.tecido || ''} ${specs.materiaExterna || ''} ${cleanTitle}`.toLowerCase();
+
+  if (isFootwear && /sint[eé]tico|pu|couro\s*ecol[oó]gico/i.test(combinedSpecs)) {
+    alertaTecido = true;
+    fabricDetected = specs.materiaExterna || specs.materialPrincipal || 'Material Sintético PU';
+  } else if (isTailoringPants && /100%\s*poli[eé]ster|100%\s*poliester|sint[eé]tico\s*puro/i.test(combinedSpecs)) {
+    alertaTecido = true;
+    fabricDetected = '100% Sintético sem Elastano';
+  } else if (isSummerOrShirt) {
+    if (
+      /100%\s*poli[eé]ster|100%\s*poliester/i.test(combinedSpecs) ||
+      (/poli[eé]ster|poliester|sint[eé]tico|microfibra/i.test(combinedSpecs) && /linho/i.test(cleanTitle))
+    ) {
+      alertaTecido = true;
+      fabricDetected = specs.composicao || specs.materialPrincipal || specs.tecido || '100% Poliéster / Sintético';
+    } else if (
+      /poli[eé]ster|poliester|sint[eé]tico|microfibra/i.test(combinedSpecs) &&
+      !/algod[aã]o|linho|modal|viscose/i.test(combinedSpecs)
+    ) {
+      alertaTecido = true;
+      fabricDetected = specs.composicao || specs.materialPrincipal || specs.tecido || 'Poliéster Sintético';
+    }
+  }
+
+  // 3. Alerta de Vendedor Desfavorável (nota < 4.5 ou sem medalha)
+  let alertaVendedor = false;
+  if (seller.ratingAverage !== undefined && seller.ratingAverage < 4.5) {
+    alertaVendedor = true;
+  }
+  // Se o vendedor foi detectado na página e não possui medalha nem é loja oficial
+  const isDetected = seller.sellerDetected ?? Boolean(seller.sellerName || seller.sellerType === 'unranked' || (seller.ratingAverage !== undefined && seller.ratingAverage >= 0));
+  if (isDetected && !seller.hasMedal && !seller.isOfficialStore) {
+    alertaVendedor = true;
+  }
+
+  const triggered = alertaTecido || alertaVendedor;
+  if (!triggered) {
+    return {
+      triggered: false,
+      hasAlert: false,
+      alertaTecido: false,
+      alertaVendedor: false,
+    };
+  }
+
+  // 4. Determina Causa e Badge
+  let reason: 'alerta_tecido' | 'alerta_vendedor' | 'ambos' = 'alerta_tecido';
+  let badgeText: '⚠️ DICA DE TECIDO' | '⚠️ ALERTA DE COMPRA' = '⚠️ DICA DE TECIDO';
+  let badgeType: 'tecido' | 'vendedor' | 'critico' = 'tecido';
+  let alertType: 'fabric' | 'seller' | 'critical' = 'fabric';
+
+  if (alertaTecido && alertaVendedor) {
+    reason = 'ambos';
+    badgeText = '⚠️ ALERTA DE COMPRA';
+    badgeType = 'critico';
+    alertType = 'critical';
+  } else if (alertaTecido) {
+    reason = 'alerta_tecido';
+    badgeText = '⚠️ DICA DE TECIDO';
+    badgeType = 'tecido';
+    alertType = 'fabric';
+  } else {
+    reason = 'alerta_vendedor';
+    badgeText = '⚠️ ALERTA DE COMPRA';
+    badgeType = 'vendedor';
+    alertType = 'seller';
+  }
+
+  // 5. Gera Veredito Crítico Consultivo (Homem Acima da Média)
+  let stylistCritique = '';
+  if (alertaTecido && alertaVendedor) {
+    stylistCritique = `⚠️ Alerta Crítico: Esta peça possui composição sintética (${fabricDetected}) que retém odor e esquenta no calor, e o vendedor opera sem medalha de autoridade oficial ou com avaliação modesta (${seller.ratingAverage ? `${seller.ratingAverage}★` : 'sem selo'}). Recomendamos evitar a compra.`;
+  } else if (alertaTecido) {
+    if (/linho/i.test(cleanTitle)) {
+      stylistCritique = `⚠️ Cilada do Falso Linho: O título cita linho, mas a composição real no anúncio é ${fabricDetected}. Fibras sintéticas não respiram, esquentam sob o sol e acumulam odor. Opte por Linho Puro ou Linho com Algodão.`;
+    } else {
+      stylistCritique = `⚠️ Dica de Tecido: Peça confeccionada em ${fabricDetected}. No dia a dia masculino, tecidos puramente sintéticos esquentam e perdem a estrutura rapidamente. Priorize fibras nobres naturais.`;
+    }
+  } else {
+    stylistCritique = `⚠️ Atenção ao Vendedor: Vendedor sem medalha oficial (MercadoLíder Platinum/Gold) ou com avaliação inferior a 4.5★ (${seller.ratingAverage ? `${seller.ratingAverage}★` : 'avaliação modesta'}). Risco de atrasos ou divergência de produto.`;
+  }
+
+  // 6. Seleciona a Peça Superior Curada do Acervo (Triplo Filtro)
+  const curatedAlternative = findBestCuratedAlternative(title, reason, curatedCatalog);
+
+  return {
+    triggered: true,
+    hasAlert: true,
+    reason,
+    badgeText,
+    badgeType,
+    alertType,
+    alertaTecido,
+    alertaVendedor,
+    fabricDetected,
+    sellerRating: seller.ratingAverage,
+    sellerType: seller.sellerType,
+    stylistCritique,
+    curatedAlternative,
+  };
+}
+
+/**
  * Validação estrita de telefone celular brasileiro (DDD + 9 dígitos)
  */
 export function validateBrazilPhone(phone: string): { valid: boolean; normalized: string; error?: string } {
@@ -405,13 +852,14 @@ export function validateBrazilPhone(phone: string): { valid: boolean; normalized
  */
 function renderShadowWidget(
   product: DiscoveredProductData,
-  combinations: StyleCombinationItem[]
+  combinations: StyleCombinationItem[],
+  salvaAlert?: SalvaComprasAnalysis | null
 ): void {
   if (!isWebStorePageContext()) {
     return;
   }
 
-  const renderSignature = `${product.id}:${product.current_price}:${product.title}:${product.coupon || ''}`;
+  const renderSignature = `${product.id}:${product.current_price}:${product.title}:${product.coupon || ''}:${salvaAlert?.triggered ? salvaAlert.reason : 'clean'}`;
 
   // Evita reinjeção se já existir exatamente para o mesmo produto, preço, título e cupom
   let host = document.getElementById('ham-upgrade-host');
@@ -549,7 +997,8 @@ function renderShadowWidget(
     .ham-pill:focus-visible,
     .ham-btn-coupon-test:focus-visible,
     .ham-btn-dashboard:focus-visible,
-    .ham-btn-track:focus-visible {
+    .ham-btn-track:focus-visible,
+    .ham-btn-curated-cta:focus-visible {
       outline: 2px solid #C85A32;
       outline-offset: 2px;
     }
@@ -899,13 +1348,20 @@ function renderShadowWidget(
       white-space: nowrap;
     }
 
-    .ham-pill:hover {
+    .ham-pill:hover,
+    .ham-pill:focus-visible {
       background: #1A1D24;
       border-color: rgba(200, 90, 50, 0.6);
       max-width: 232px;
       padding-right: 12px;
       box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
       transform: translate3d(0, -2px, 0);
+    }
+
+    .ham-pill.has-alert:hover,
+    .ham-pill.has-alert:focus-visible {
+      max-width: 360px;
+      border-color: rgba(228, 111, 69, 0.7);
     }
 
     .ham-pill-icon {
@@ -920,6 +1376,7 @@ function renderShadowWidget(
       flex-shrink: 0;
       color: #C85A32;
       transition: border-color 0.18s ease, transform 0.18s ease;
+      position: relative;
     }
 
     .ham-pill:hover .ham-pill-icon {
@@ -937,7 +1394,8 @@ function renderShadowWidget(
       pointer-events: none;
     }
 
-    .ham-pill:hover .ham-pill-content {
+    .ham-pill:hover .ham-pill-content,
+    .ham-pill:focus-visible .ham-pill-content {
       opacity: 1;
       transform: translate3d(0, 0, 0);
       pointer-events: auto;
@@ -962,6 +1420,243 @@ function renderShadowWidget(
       font-variant-numeric: tabular-nums;
     }
 
+    /* Notification Pip on collapsed pill icon */
+    .ham-pill-pip {
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #E46F45;
+      border: 1.5px solid #16181D;
+      box-shadow: 0 0 6px rgba(228, 111, 69, 0.75);
+    }
+
+    /* Micro-Badge base layout */
+    .ham-pill-micro-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+      user-select: none;
+      line-height: 1.3;
+      flex-shrink: 0;
+    }
+
+    /* Amber Variant (Dica de Tecido / Atenção) */
+    .ham-micro-badge-amber {
+      background: rgba(217, 119, 6, 0.16);
+      color: #D97706;
+      border: 1px solid rgba(217, 119, 6, 0.45);
+    }
+
+    /* Terracotta Variant (Alerta de Compra / Reputação) */
+    .ham-micro-badge-terracotta {
+      background: rgba(200, 90, 50, 0.18);
+      color: #E46F45;
+      border: 1px solid rgba(228, 111, 69, 0.45);
+    }
+
+    /* Solid High-Contrast Variant */
+    .ham-micro-badge-solid {
+      background: #C85A32;
+      color: #0E0F12;
+      border: 1px solid rgba(241, 242, 245, 0.25);
+      font-weight: 800;
+    }
+
+    /* Micro-badge icon wrapper */
+    .ham-badge-icon {
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    /* ==========================================================================
+       Salva-Compras Anti-Cilada & Pre-Purchase Alert Card
+       ========================================================================== */
+    .ham-alert-section {
+      background: #181514;
+      border: 1px solid rgba(200, 90, 50, 0.45);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .ham-alert-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .ham-alert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(200, 90, 50, 0.16);
+      border: 1px solid rgba(200, 90, 50, 0.55);
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #E46F45;
+    }
+
+    .ham-verdict-banner {
+      background: #121316;
+      border-left: 3px solid #C85A32;
+      border-radius: 0 6px 6px 0;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    .ham-verdict-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #F1F2F5;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ham-verdict-desc {
+      font-size: 11px;
+      line-height: 1.45;
+      color: #CBD5E1;
+    }
+
+    .ham-curated-alt-card {
+      background: #121316;
+      border: 1px solid #262830;
+      border-radius: 8px;
+      padding: 10px;
+      transition: border-color 0.18s ease;
+    }
+
+    .ham-curated-alt-card:hover {
+      border-color: #3A3E4B;
+    }
+
+    .ham-curated-alt-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #D97706;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ham-curated-product-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .ham-curated-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid #262830;
+      background: #16181D;
+      flex-shrink: 0;
+    }
+
+    .ham-curated-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ham-curated-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #F1F2F5;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .ham-curated-seller {
+      font-size: 10px;
+      color: #94A3B8;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .ham-curated-seller-badge {
+      color: #10B981;
+      font-weight: 600;
+    }
+
+    .ham-curated-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 3px;
+    }
+
+    .ham-curated-price {
+      font-size: 14px;
+      font-weight: 700;
+      color: #F1F2F5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ham-curated-tip {
+      font-size: 11px;
+      color: #94A3B8;
+      line-height: 1.4;
+      font-style: italic;
+      margin-bottom: 8px;
+    }
+
+    .ham-btn-curated-cta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      height: 34px;
+      background: #C85A32;
+      color: #F1F2F5;
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      will-change: transform;
+      transition: background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .ham-btn-curated-cta:hover {
+      background: #B54E28;
+      transform: translate3d(0, -1px, 0);
+    }
+
+    .ham-btn-curated-cta:focus-visible {
+      outline: 2px solid #C85A32;
+      outline-offset: 2px;
+    }
+
     .ham-card.ham-hidden,
     .ham-pill.ham-hidden {
       display: none !important;
@@ -975,7 +1670,8 @@ function renderShadowWidget(
       .ham-pill:hover,
       .ham-btn-track:hover:not(:disabled),
       .ham-btn-coupon-test:hover:not(:disabled),
-      .ham-btn-dashboard:hover {
+      .ham-btn-dashboard:hover,
+      .ham-btn-curated-cta:hover {
         transform: none !important;
       }
     }
@@ -1002,21 +1698,47 @@ function renderShadowWidget(
   // 4. Pílula Flutuante Discreta (inicia como botão quadrado arquitetural compacto e expande ao hover)
   const pillDiv = document.createElement('div');
   pillDiv.id = 'hamFloatingPill';
-  pillDiv.className = 'ham-pill';
+  pillDiv.className = salvaAlert?.triggered ? 'ham-pill has-alert' : 'ham-pill';
   pillDiv.title = 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico';
   pillDiv.setAttribute('role', 'button');
   pillDiv.setAttribute('tabindex', '0');
   pillDiv.setAttribute('aria-label', 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico');
+
+  if (salvaAlert?.triggered && salvaAlert.badgeText) {
+    pillDiv.setAttribute(
+      'aria-label',
+      `FORTUNATO — ${salvaAlert.badgeText}. Clique para ver Curadoria, Cupons e Histórico`
+    );
+  }
+
+  const badgeHtml = salvaAlert?.triggered && salvaAlert.badgeText
+    ? `<span class="ham-pill-micro-badge ${
+        salvaAlert.badgeType === 'tecido'
+          ? 'ham-micro-badge-amber'
+          : 'ham-micro-badge-terracotta'
+      }" role="note">
+        <span class="sr-only">Aviso do Stylist:</span>
+        <span class="ham-badge-icon" aria-hidden="true">⚠️</span>
+        <span>${escapeHtml(salvaAlert.badgeText.replace(/^⚠️\s*/, ''))}</span>
+      </span>`
+    : '';
+
+  const pipHtml = salvaAlert?.triggered
+    ? `<span class="ham-pill-pip" aria-hidden="true"></span>`
+    : '';
+
   pillDiv.innerHTML = `
     <div class="ham-pill-icon">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-gap="2.0">
         <path d="M 12 2.5 L 17.5 8.5 C 20.0 11.5, 19.5 16.5, 16.5 19.0 C 14.0 21.0, 10.0 21.0, 7.5 19.0 C 4.5 16.5, 4.0 11.5, 6.5 8.5 L 12 2.5 Z" />
         <circle cx="12" cy="14" r="2" fill="currentColor" stroke="none" opacity="0.7" />
       </svg>
+      ${pipHtml}
     </div>
     <div class="ham-pill-content">
       <span class="ham-pill-brand">FORTUNATO</span>
       <span class="ham-pill-price">R$ ${curPriceStr}</span>
+      ${badgeHtml}
       <span style="color: #94A3B8; font-size: 10px;" aria-hidden="true">▲</span>
     </div>
   `;
@@ -1153,6 +1875,103 @@ function renderShadowWidget(
   bodyDiv.appendChild(combosDiv);
   bodyDiv.appendChild(leadFormDiv);
 
+  // Se houver alerta do mecanismo Salva-Compras ativo, insere o card consultivo no topo de bodyDiv (antes de blogDiv)
+  if (salvaAlert && salvaAlert.triggered && salvaAlert.curatedAlternative) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = 'ham-alert-section';
+    alertDiv.id = 'hamSalvaComprasAlert';
+
+    const alt = salvaAlert.curatedAlternative;
+    const altPriceStr = alt.price ? alt.price.toFixed(2).replace('.', ',') : '0,00';
+    const altSellerName = alt.sellerName || 'Loja Verificada';
+    const altRating = alt.ratingAverage ? `${alt.ratingAverage.toFixed(1)}★` : '4.8★';
+    const badgeLabel = salvaAlert.badgeText || (salvaAlert.alertaTecido ? '⚠️ DICA DE TECIDO' : '⚠️ ALERTA DE COMPRA');
+
+    let verdictHeading = 'Aviso da Consultoria de Estilo HAM';
+    if (salvaAlert.alertaTecido && salvaAlert.alertaVendedor) {
+      verdictHeading = 'Risco Duplo: Tecido Desfavorável & Vendedor';
+    } else if (salvaAlert.alertaTecido) {
+      verdictHeading = 'Alerta de Matéria-Prima: Tecido Sintético';
+    } else if (salvaAlert.alertaVendedor) {
+      verdictHeading = 'Atenção: Vendedor sem Selo de Autoridade';
+    }
+
+    alertDiv.innerHTML = `
+      <div class="ham-alert-header">
+        <span class="ham-alert-badge" id="hamAlertBadge">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M 10.29 3.86 L 1.82 18 A 2 2 0 0 0 3.55 21 L 20.45 21 A 2 2 0 0 0 22.18 18 L 13.71 3.86 A 2 2 0 0 0 10.29 3.86 Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>${escapeHtml(badgeLabel)}</span>
+        </span>
+      </div>
+
+      <div class="ham-verdict-banner">
+        <div class="ham-verdict-title">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span>${escapeHtml(verdictHeading)}</span>
+        </div>
+        <p class="ham-verdict-desc">${escapeHtml(salvaAlert.stylistCritique || '')}</p>
+      </div>
+
+      <div class="ham-curated-alt-card">
+        <div class="ham-curated-alt-tag">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="#D97706" stroke="none" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          </svg>
+          <span>Peça Superior Curada (Triplo Filtro)</span>
+        </div>
+
+        <div class="ham-curated-product-row">
+          ${alt.imageUrl ? `<img class="ham-curated-thumb" src="${escapeHtml(alt.imageUrl)}" alt="${escapeHtml(alt.name || alt.title)}" loading="lazy" />` : ''}
+          <div class="ham-curated-info">
+            <div class="ham-curated-title" title="${escapeHtml(alt.name || alt.title)}">${escapeHtml(alt.name || alt.title)}</div>
+            <div class="ham-curated-seller">
+              <span>${escapeHtml(altSellerName)}</span>
+              <span style="color: #D97706;">• ${escapeHtml(altRating)}</span>
+              ${alt.isFull ? '<span class="ham-curated-seller-badge">• Full ⚡</span>' : ''}
+            </div>
+            <div class="ham-curated-price-row">
+              <span class="ham-curated-price">R$ ${altPriceStr}</span>
+            </div>
+          </div>
+        </div>
+
+        ${alt.stylistVerdict ? `<p class="ham-curated-tip">"${escapeHtml(alt.stylistVerdict)}"` : ''}
+
+        <a class="ham-btn-curated-cta" data-prod-id="${escapeHtml(alt.id)}" href="${escapeHtml(alt.affiliateUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Ver Peça Superior Recomendada: ${escapeHtml(alt.name || alt.title)}">
+          <span>Ver Peça Superior Recomendada ↗</span>
+        </a>
+      </div>
+    `;
+
+    // Telemetry Click Handler (Zero Inline Scripts)
+    const curatedCtaLink = alertDiv.querySelector<HTMLAnchorElement>('.ham-btn-curated-cta');
+    curatedCtaLink?.addEventListener('click', () => {
+      let telemetryReason = 'substituicao_poliester';
+      if (salvaAlert.reason === 'alerta_vendedor') {
+        telemetryReason = 'reputacao_vendedor';
+      } else if (salvaAlert.reason === 'ambos') {
+        telemetryReason = 'alerta_duplo';
+      }
+
+      sendLogAffiliateClick({
+        product_id: alt.id,
+        clicked_url: alt.affiliateUrl,
+        source: 'salva_compras',
+        reason: telemetryReason,
+      });
+    });
+
+    bodyDiv.insertBefore(alertDiv, blogDiv);
+  }
+
   // Botões secundários sóbrios para Testar Cupons do Mercado Livre e Diagnóstico Completo
   const actionBtnsDiv = document.createElement('div');
   actionBtnsDiv.innerHTML = `
@@ -1197,6 +2016,14 @@ function renderShadowWidget(
       ev.preventDefault();
       widgetContainer.classList.remove('ham-hidden');
       pillDiv.classList.add('ham-hidden');
+
+      // Foco acessível no primeiro controle interativo do card (WCAG 2.4.3)
+      const firstAction = widgetContainer.querySelector<HTMLElement>(
+        '.ham-btn-curated-cta, .ham-btn-toggle, input, button'
+      );
+      if (firstAction && typeof firstAction.focus === 'function') {
+        firstAction.focus();
+      }
     }
   });
 
@@ -1204,6 +2031,9 @@ function renderShadowWidget(
   const collapseToPill = () => {
     widgetContainer.classList.add('ham-hidden');
     pillDiv.classList.remove('ham-hidden');
+    if (typeof pillDiv.focus === 'function') {
+      pillDiv.focus();
+    }
   };
 
   toggleBtn?.addEventListener('click', collapseToPill);
@@ -1525,8 +2355,19 @@ export async function handleProductDiscovery(force: boolean = false): Promise<Ac
       if (coupon && !checkResponse.product.coupon) {
         checkResponse.product.coupon = coupon;
       }
+
+      // Extração de especificações e reputação do vendedor no DOM
+      const domSpecs = extractSpecificationsFromDOM(typeof document !== 'undefined' ? document : undefined);
+      const domSeller = extractSellerReputationFromDOM(typeof document !== 'undefined' ? document : undefined);
+
+      // Consulta catálogo SWR para substituição curada Triplo Filtro
+      const { items: curatedCatalog } = await getCuratedProductsSWR();
+
+      // Análise Salva-Compras Anti-Cilada
+      const salvaAlert = analyzeSalvaCompras(title, domSpecs, domSeller, curatedCatalog);
+
       const combos = checkResponse.combinations || checkResponse.style_combinations || [];
-      renderShadowWidget(checkResponse.product, combos);
+      renderShadowWidget(checkResponse.product, combos, salvaAlert);
     }
   } catch (err) {
     console.warn('[Content Script] Erro ao verificar produto:', err);

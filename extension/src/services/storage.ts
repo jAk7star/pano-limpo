@@ -2,6 +2,39 @@
  * Chrome Storage Wrapper — Armazenamento seguro de preferências, cache local e lista de salvos
  */
 
+import { CURATED_FISHED_PRODUCTS, FishedCapsuleProduct } from '../data/curatedCapsuleProducts.ts';
+
+export type { FishedCapsuleProduct };
+
+/**
+ * In-memory fallback store for Node.js test environments or contexts where
+ * neither chrome.storage.local nor localStorage is available.
+ */
+const inMemoryStore = new Map<string, string>();
+
+function getFallbackItem(key: string): string | null {
+  if (typeof localStorage !== 'undefined') {
+    return localStorage.getItem(key);
+  }
+  return inMemoryStore.get(key) ?? null;
+}
+
+function setFallbackItem(key: string, value: string): void {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(key, value);
+  } else {
+    inMemoryStore.set(key, value);
+  }
+}
+
+function removeFallbackItem(key: string): void {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(key);
+  } else {
+    inMemoryStore.delete(key);
+  }
+}
+
 export interface ActiveProductContext {
   title: string;
   price?: number;
@@ -46,16 +79,16 @@ export async function setDetectedProduct(data: ActiveProductContext): Promise<vo
   }
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ activeProduct: data });
-  } else if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('activeProduct', JSON.stringify(data));
+  } else {
+    setFallbackItem('activeProduct', JSON.stringify(data));
   }
 }
 
 export async function clearDetectedProduct(): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.remove('activeProduct');
-  } else if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem('activeProduct');
+  } else {
+    removeFallbackItem('activeProduct');
   }
 }
 
@@ -69,16 +102,13 @@ export async function getDetectedProduct(): Promise<ActiveProductContext | null>
     }
     return prod;
   }
-  if (typeof localStorage !== 'undefined') {
-    const raw = localStorage.getItem('activeProduct');
-    const prod = raw ? (JSON.parse(raw) as ActiveProductContext) : null;
-    if (prod && !isValidWebProductEntry(prod.url, prod.title)) {
-      localStorage.removeItem('activeProduct');
-      return null;
-    }
-    return prod;
+  const raw = getFallbackItem('activeProduct');
+  const prod = raw ? (JSON.parse(raw) as ActiveProductContext) : null;
+  if (prod && !isValidWebProductEntry(prod.url, prod.title)) {
+    removeFallbackItem('activeProduct');
+    return null;
   }
-  return null;
+  return prod;
 }
 
 /**
@@ -90,7 +120,7 @@ export async function getSavedProductsFromCache(): Promise<SavedWatchlistItem[]>
     const res = await chrome.storage.local.get('savedWatchlist');
     return (res.savedWatchlist as SavedWatchlistItem[]) || [];
   }
-  const raw = localStorage.getItem('savedWatchlist');
+  const raw = getFallbackItem('savedWatchlist');
   return raw ? JSON.parse(raw) : [];
 }
 
@@ -107,7 +137,7 @@ export async function saveProductToCache(item: SavedWatchlistItem): Promise<void
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ savedWatchlist: current });
   } else {
-    localStorage.setItem('savedWatchlist', JSON.stringify(current));
+    setFallbackItem('savedWatchlist', JSON.stringify(current));
   }
 }
 
@@ -118,7 +148,7 @@ export async function removeProductFromCache(id: string): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ savedWatchlist: updated });
   } else {
-    localStorage.setItem('savedWatchlist', JSON.stringify(updated));
+    setFallbackItem('savedWatchlist', JSON.stringify(updated));
   }
 }
 
@@ -135,7 +165,7 @@ export async function getVerifierEnabled(): Promise<boolean> {
     const res = await chrome.storage.local.get('verifierEnabled');
     return res.verifierEnabled !== false; // Padrão: TRUE (ativado)
   }
-  const raw = localStorage.getItem('verifierEnabled');
+  const raw = getFallbackItem('verifierEnabled');
   return raw !== null ? JSON.parse(raw) : true;
 }
 
@@ -143,7 +173,7 @@ export async function setVerifierEnabled(enabled: boolean): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ verifierEnabled: enabled });
   } else {
-    localStorage.setItem('verifierEnabled', JSON.stringify(enabled));
+    setFallbackItem('verifierEnabled', JSON.stringify(enabled));
   }
 }
 
@@ -154,7 +184,7 @@ export async function setActiveDiscoveredProduct(product: any): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ activeDiscoveredProduct: product });
   } else {
-    localStorage.setItem('activeDiscoveredProduct', JSON.stringify(product));
+    setFallbackItem('activeDiscoveredProduct', JSON.stringify(product));
   }
 }
 
@@ -163,7 +193,7 @@ export async function getActiveDiscoveredProduct(): Promise<any | null> {
     const res = await chrome.storage.local.get('activeDiscoveredProduct');
     return res.activeDiscoveredProduct || null;
   }
-  const raw = localStorage.getItem('activeDiscoveredProduct');
+  const raw = getFallbackItem('activeDiscoveredProduct');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -189,7 +219,7 @@ export async function getUserProfile(): Promise<UserProfileDiagnosis | null> {
     const res = await chrome.storage.local.get('userProfileDiagnosis');
     return (res.userProfileDiagnosis as UserProfileDiagnosis) || null;
   }
-  const raw = localStorage.getItem('userProfileDiagnosis');
+  const raw = getFallbackItem('userProfileDiagnosis');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -197,7 +227,7 @@ export async function saveUserProfile(profile: UserProfileDiagnosis): Promise<vo
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ userProfileDiagnosis: profile });
   } else {
-    localStorage.setItem('userProfileDiagnosis', JSON.stringify(profile));
+    setFallbackItem('userProfileDiagnosis', JSON.stringify(profile));
   }
 }
 
@@ -226,16 +256,13 @@ export async function getBrowsingHistory(): Promise<AccessedProduct[]> {
     }
     return validList;
   }
-  if (typeof localStorage !== 'undefined') {
-    const raw = localStorage.getItem('browsingHistory');
-    const rawList: AccessedProduct[] = raw ? JSON.parse(raw) : [];
-    const validList = rawList.filter((p) => isValidWebProductEntry(p?.url, p?.title));
-    if (validList.length !== rawList.length) {
-      localStorage.setItem('browsingHistory', JSON.stringify(validList));
-    }
-    return validList;
+  const raw = getFallbackItem('browsingHistory');
+  const rawList: AccessedProduct[] = raw ? JSON.parse(raw) : [];
+  const validList = rawList.filter((p) => isValidWebProductEntry(p?.url, p?.title));
+  if (validList.length !== rawList.length) {
+    setFallbackItem('browsingHistory', JSON.stringify(validList));
   }
-  return [];
+  return validList;
 }
 
 export async function appendToBrowsingHistory(item: AccessedProduct): Promise<void> {
@@ -252,16 +279,60 @@ export async function appendToBrowsingHistory(item: AccessedProduct): Promise<vo
 
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ browsingHistory: trimmed });
-  } else if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('browsingHistory', JSON.stringify(trimmed));
+  } else {
+    setFallbackItem('browsingHistory', JSON.stringify(trimmed));
   }
 }
 
 export async function clearBrowsingHistory(): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.remove('browsingHistory');
-  } else if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem('browsingHistory');
+  } else {
+    removeFallbackItem('browsingHistory');
   }
 }
 
+/**
+ * SWR (Stale-While-Revalidate) Cache — Acervo Curado do Triplo Filtro
+ */
+
+export const CATALOG_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+export interface CuratedCatalogCache {
+  items: FishedCapsuleProduct[];
+  lastSyncedAt: number;
+}
+
+export async function getCuratedCatalogCache(): Promise<CuratedCatalogCache | null> {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    const res = await chrome.storage.local.get('curatedCatalogCache');
+    return (res.curatedCatalogCache as CuratedCatalogCache) || null;
+  }
+  const raw = getFallbackItem('curatedCatalogCache');
+  return raw ? (JSON.parse(raw) as CuratedCatalogCache) : null;
+}
+
+export async function setCuratedCatalogCache(items: FishedCapsuleProduct[]): Promise<void> {
+  const cacheData: CuratedCatalogCache = {
+    items,
+    lastSyncedAt: Date.now(),
+  };
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    await chrome.storage.local.set({ curatedCatalogCache: cacheData });
+  } else {
+    setFallbackItem('curatedCatalogCache', JSON.stringify(cacheData));
+  }
+}
+
+/**
+ * Stale-While-Revalidate: Leitura instantânea do cache local com fallback embutido nas sementes curadas
+ */
+export async function getCuratedProductsSWR(): Promise<{ items: FishedCapsuleProduct[]; isStale: boolean }> {
+  const cache = await getCuratedCatalogCache();
+  if (cache && Array.isArray(cache.items) && cache.items.length > 0) {
+    const isStale = Date.now() - cache.lastSyncedAt > CATALOG_CACHE_TTL_MS;
+    return { items: cache.items, isStale };
+  }
+  // Fallback embutido instantâneo se cache ainda não inicializado
+  return { items: CURATED_FISHED_PRODUCTS, isStale: true };
+}

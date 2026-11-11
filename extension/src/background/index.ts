@@ -14,8 +14,10 @@ import {
   apiRegisterLeadAndAlert,
   apiGetChecklist,
   apiLogAffiliateClick,
+  syncCuratedCatalogWithSupabase,
   getProductBySlugOrName,
 } from '../services/api.ts';
+import { getCuratedCatalogCache } from '../services/storage.ts';
 
 // Mapeamento de notificationId para URL de destino (Mercado Livre)
 export const notificationUrlMap = new Map<string, string>();
@@ -135,10 +137,47 @@ if (typeof chrome !== 'undefined' && chrome.notifications && chrome.notification
   chrome.notifications.onClosed.addListener(handleNotificationClosed);
 }
 
+// ----------------------------------------------------------------------------
+// Alarme e Sincronização Periódica de Catálogo Curado (6 horas)
+// ----------------------------------------------------------------------------
+export const SYNC_CATALOG_ALARM = 'sync_curated_catalog_6h';
+
+if (typeof chrome !== 'undefined' && chrome.alarms) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === SYNC_CATALOG_ALARM) {
+      syncCuratedCatalogWithSupabase().catch((err) => {
+        console.warn('[Background] sync_curated_catalog_6h alarm error:', err);
+      });
+    }
+  });
+}
+
 if (typeof chrome !== 'undefined' && chrome.runtime) {
   chrome.runtime.onInstalled.addListener(() => {
     console.log('[Elite Bot Background] Service Worker Instalado com Sucesso!');
+
+    if (typeof chrome !== 'undefined' && chrome.alarms && chrome.alarms.create) {
+      chrome.alarms.create(SYNC_CATALOG_ALARM, { periodInMinutes: 360 });
+    }
+
+    syncCuratedCatalogWithSupabase().catch((err) => {
+      console.warn('[Background] syncCuratedCatalogWithSupabase initial onInstalled error:', err);
+    });
   });
+
+  if (chrome.runtime.onStartup) {
+    chrome.runtime.onStartup.addListener(async () => {
+      try {
+        const cache = await getCuratedCatalogCache();
+        const isStale = !cache || !cache.lastSyncedAt || (Date.now() - cache.lastSyncedAt > 21_600_000);
+        if (isStale) {
+          await syncCuratedCatalogWithSupabase();
+        }
+      } catch (err) {
+        console.warn('[Background] onStartup syncCuratedCatalogWithSupabase error:', err);
+      }
+    });
+  }
 
   // Ao clicar no ícone da extensão, abre prioritariamente o Side Panel lateral (aba lateral)
   // Sem abrir abas duplicadas ou janelas soltas na página principal
@@ -229,7 +268,14 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
     // ------------------------------------------------------------------------
     if (action === 'LOG_AFFILIATE_CLICK') {
       const payload = message.payload || {};
-      apiLogAffiliateClick(payload)
+      apiLogAffiliateClick({
+        product_id: payload.product_id,
+        lead_id: payload.lead_id || null,
+        clicked_url: payload.clicked_url || null,
+        source: payload.source || 'extension',
+        reason: payload.reason || null,
+        offer_id: payload.offer_id || null,
+      })
         .then((result) => {
           sendResponse(result);
         })
@@ -240,6 +286,22 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
             error: err.message || String(err),
           });
         });
+      return true; // Mantém o canal aberto para resposta assíncrona
+    }
+
+    // ------------------------------------------------------------------------
+    // Contrato SWR: SYNC_CURATED_CATALOG
+    // ------------------------------------------------------------------------
+    if (action === 'SYNC_CURATED_CATALOG') {
+      syncCuratedCatalogWithSupabase()
+        .then((items) => sendResponse({ success: true, items }))
+        .catch((err) =>
+          sendResponse({
+            success: false,
+            error: err?.message || String(err),
+            items: null,
+          })
+        );
       return true; // Mantém o canal aberto para resposta assíncrona
     }
 

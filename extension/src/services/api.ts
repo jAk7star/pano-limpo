@@ -28,6 +28,10 @@ import {
   extractMarketplaceAndExternalId,
   isOutOfCuratorialScope,
 } from './productUrl.ts';
+import { setCuratedCatalogCache } from './storage.ts';
+import type { FishedCapsuleProduct } from '../data/curatedCapsuleProducts.ts';
+
+export type { LogAffiliateClickPayload };
 
 // Supabase Cloud Endpoints & Anon Key (Schema Fortunato)
 export const SUPABASE_URL = 'https://vkqzbedbobqaregtdcbz.supabase.co';
@@ -531,6 +535,7 @@ export async function apiLogAffiliateClick(
     lead_id: payload.lead_id || null,
     clicked_url: payload.clicked_url || null,
     source: payload.source || 'extension',
+    reason: payload.reason || null,
     offer_id: payload.offer_id || null,
   };
 
@@ -556,6 +561,54 @@ export async function apiLogAffiliateClick(
   }
 
   return { success: true };
+}
+
+/**
+ * Sincronização em Background do Acervo Curado do Triplo Filtro com Supabase
+ */
+export async function syncCuratedCatalogWithSupabase(): Promise<FishedCapsuleProduct[] | null> {
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/products?is_active=eq.true&order=id.asc`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: getSupabaseHeaders(),
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      return null;
+    }
+
+    const items: FishedCapsuleProduct[] = data.map((r: any) => ({
+      id: String(r.id),
+      title: r.title || r.name || 'Peça Curada',
+      name: r.name || r.title || 'Peça Curada',
+      pieceCategory: r.pieceCategory || r.category || 'Essencial',
+      price: Number(r.current_price ?? r.price) || 0,
+      lowestPrice90d: Number(r.lowest_price_90d ?? r.lowestPrice90d ?? r.current_price ?? r.price) || 0,
+      originalPrice: r.original_price != null ? Number(r.original_price) : (r.originalPrice != null ? Number(r.originalPrice) : undefined),
+      imageUrl: r.image_url || r.imageUrl || '',
+      url: r.clean_url || r.url || `https://produto.mercadolivre.com.br/${r.id}`,
+      affiliateUrl: r.affiliate_url || r.affiliateUrl || r.clean_url || r.url || '',
+      isFull: r.is_full ?? r.isFull ?? true,
+      sellerType: (r.seller_type || r.sellerType || 'mercadolider_platinum') as FishedCapsuleProduct['sellerType'],
+      sellerName: r.seller_name || r.sellerName || 'Vendedor Verificado',
+      ratingAverage: Number(r.rating_average ?? r.ratingAverage) || 4.7,
+      ratingCount: Number(r.rating_count ?? r.ratingCount) || 100,
+      coupon: r.coupon || undefined,
+      stylistVerdict: r.stylist_verdict || r.gatilho_pre_compra || r.stylistVerdict || 'Peça essencial selecionada pelo Triplo Filtro.',
+    }));
+
+    await setCuratedCatalogCache(items);
+    return items;
+  } catch (err) {
+    console.warn('[API] syncCuratedCatalogWithSupabase warning:', err);
+    return null;
+  }
 }
 
 // ============================================================================
