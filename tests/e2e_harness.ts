@@ -1457,6 +1457,7 @@ if (isMainScript) {
     } catch {
       await import('./tier4_real_world.test.ts');
     }
+    await import('./static_integrity.test.ts');
   });
 }
 
