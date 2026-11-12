@@ -166,19 +166,36 @@
     }
 
     .nav-cta-btn {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       min-height: 44px;
       padding: 0 18px;
       border-radius: 10px;
-      background: var(--accent);
+      background: #16181d;
+      border: 1px solid rgba(200, 90, 50, 0.45);
       color: #ffffff;
       font-size: 13px;
       font-weight: 600;
       text-decoration: none;
       white-space: nowrap;
       transition: background-color 0.18s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-cta-btn span,
+    .btn-primary span {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .btn-primary.paper-shader-active,
+    .nav-cta-btn.paper-shader-active {
+      background: #12141a !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
     }
 
     .nav-cta-btn:hover {
@@ -252,6 +269,9 @@
     }
 
     .btn-primary {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -263,9 +283,13 @@
       padding: 12px 22px;
       border-radius: 10px;
       text-decoration: none;
-      border: none;
+      border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .btn-primary.paper-shader-active {
+      color: #f3f4f6;
     }
 
     .btn-primary:hover {
@@ -1333,62 +1357,6 @@
         </div>
       </div>
 
-      <!-- Screenshot Gallery from real tests (Motion Design Agent + A11y Lightbox) -->
-      <div class="screenshot-gallery js-animate-container">
-        <article class="screenshot-card js-animate-card">
-          <button
-            type="button"
-            class="screenshot-trigger"
-            data-lightbox-src="./screenshots/print1_anuncio_pilula_discreta.png"
-            data-lightbox-title="Fase 1: Pílula Discreta no Anúncio"
-            aria-label="Ampliar imagem: Pílula Discreta no Anúncio"
-          >
-            <img src="./screenshots/print1_anuncio_pilula_discreta.png" width="1438" height="968" alt="Pílula Discreta no Anúncio do Mercado Livre" loading="lazy" />
-            <span class="screenshot-zoom-hint">Ampliar ↗</span>
-          </button>
-          <div class="screenshot-caption">
-            <div class="screenshot-tag">Fase 1: Detecção</div>
-            <h3 class="screenshot-title">Pílula Discreta no Canto</h3>
-            <p class="screenshot-desc">Aparece sem bloquear botões de compra, galerias ou seletores de tamanho do Mercado Livre.</p>
-          </div>
-        </article>
-
-        <article class="screenshot-card js-animate-card">
-          <button
-            type="button"
-            class="screenshot-trigger"
-            data-lightbox-src="./screenshots/print2_barra_lateral_limpa.png"
-            data-lightbox-title="Fase 2: Veredito do Estilista & Salva-Compras"
-            aria-label="Ampliar imagem: Barra Lateral Limpa e Salva-Compras"
-          >
-            <img src="./screenshots/print2_barra_lateral_limpa.png" width="1920" height="1048" alt="Barra Lateral Limpa com Salva-Compras" loading="lazy" />
-            <span class="screenshot-zoom-hint">Ampliar ↗</span>
-          </button>
-          <div class="screenshot-caption">
-            <div class="screenshot-tag">Fase 2: Expansão</div>
-            <h3 class="screenshot-title">Veredito do Estilista & Salva-Compras</h3>
-            <p class="screenshot-desc">Ao abrir, alerta sobre armadilhas de tecido sintético e sugere a alternativa curada superior.</p>
-          </div>
-        </article>
-
-        <article class="screenshot-card js-animate-card">
-          <button
-            type="button"
-            class="screenshot-trigger"
-            data-lightbox-src="./screenshots/print3_card_ativo_com_email.png"
-            data-lightbox-title="Fase 3: Radar de Preço & Notificação Multi-Canal"
-            aria-label="Ampliar imagem: Card Ativo com Alerta de Preço"
-          >
-            <img src="./screenshots/print3_card_ativo_com_email.png" width="1438" height="1038" alt="Card Ativo com Alerta Multi-Canal" loading="lazy" />
-            <span class="screenshot-zoom-hint">Ampliar ↗</span>
-          </button>
-          <div class="screenshot-caption">
-            <div class="screenshot-tag">Fase 3: Automação</div>
-            <h3 class="screenshot-title">Radar de Preço & Notificação Multi-Canal</h3>
-            <p class="screenshot-desc">1 clique para definir a meta de desconto e receber aviso no E-mail ou WhatsApp quando atingir o valor.</p>
-          </div>
-        </article>
-      </div>
     </section>
 
     <!-- Weekly Editorial Newsletter Section (Case News Today / Morning Brew) -->
@@ -2029,7 +1997,7 @@
     renderProducts('all');
 
     // Motion Design Agent: IntersectionObserver GPU-Only (Zero-Reflow) com respeito a prefers-reduced-motion
-    (function initMotionAndLightbox() {
+    (function initMotion() {
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const animatedCards = document.querySelectorAll('.js-animate-card');
 
@@ -2048,52 +2016,80 @@
         }, { threshold: 0.12 });
         animatedCards.forEach(card => observer.observe(card));
       }
+    })();
+  </script>
 
-      // A11y Lightbox Dialog para capturas de tela
-      const dialog = document.getElementById('screenshot-lightbox');
-      const dialogImg = document.getElementById('lightbox-img');
-      const dialogTitle = document.getElementById('lightbox-title');
-      const closeBtn = document.getElementById('lightbox-close');
-      let lastTrigger = null;
+  <!-- Paper Shaders (WebGL2 PulsingBorder nos Botões Principais) -->
+  <script type="module">
+    (async function mountPaperButtonShaders() {
+      try {
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const {
+          ShaderMount,
+          pulsingBorderFragmentShader,
+          getShaderColorFromString
+        } = await import('https://esm.sh/@paper-design/shaders');
 
-      if (dialog && dialogImg && dialogTitle) {
-        document.querySelectorAll('.screenshot-trigger').forEach(btn => {
-          btn.addEventListener('click', () => {
-            lastTrigger = btn;
-            dialogImg.src = btn.getAttribute('data-lightbox-src') || '';
-            dialogImg.alt = btn.getAttribute('data-lightbox-title') || 'Ampliação da extensão';
-            dialogTitle.textContent = btn.getAttribute('data-lightbox-title') || '';
-            if (typeof dialog.showModal === 'function') {
-              dialog.showModal();
-            }
-          });
+        const buttons = document.querySelectorAll('.nav-cta-btn, .btn-primary');
+        buttons.forEach((btn) => {
+          if (!btn || btn.dataset.paperShaderMounted) return;
+          // Envolve texto solto em span z-index 1 para ficar acima do canvas WebGL (-1)
+          if (!btn.querySelector('span')) {
+            const label = document.createElement('span');
+            label.textContent = btn.textContent;
+            btn.textContent = '';
+            btn.appendChild(label);
+          }
+
+          btn.classList.add('paper-shader-active');
+          btn.dataset.paperShaderMounted = 'true';
+
+          const uniforms = {
+            u_colorBack: getShaderColorFromString('#12141a'),
+            u_colors: [
+              getShaderColorFromString('#c85a32'),
+              getShaderColorFromString('#e59500'),
+              getShaderColorFromString('#f59e0b')
+            ],
+            u_colorsCount: 3,
+            u_roundness: 0.35,
+            u_thickness: 0.08,
+            u_softness: 0.25,
+            u_intensity: 0.75,
+            u_bloom: 0.45,
+            u_spots: 2,
+            u_spotSize: 0.22,
+            u_pulse: 0.15,
+            u_smoke: 0.0,
+            u_smokeSize: 0.0,
+            u_marginLeft: 0,
+            u_marginRight: 0,
+            u_marginTop: 0,
+            u_marginBottom: 0,
+            u_aspectRatio: 0
+          };
+
+          const baseSpeed = reducedMotion ? 0 : 0.7;
+          const mount = new ShaderMount(btn, pulsingBorderFragmentShader, uniforms, {}, baseSpeed);
+
+          if (!reducedMotion) {
+            btn.addEventListener('mouseenter', () => {
+              mount.setSpeed(1.8);
+              mount.setUniforms({ u_bloom: 0.85, u_intensity: 1.0 });
+            });
+            btn.addEventListener('mouseleave', () => {
+              mount.setSpeed(0.7);
+              mount.setUniforms({ u_bloom: 0.45, u_intensity: 0.75 });
+            });
+          }
         });
-
-        const closeDialog = () => {
-          if (typeof dialog.close === 'function') dialog.close();
-          if (lastTrigger && typeof lastTrigger.focus === 'function') lastTrigger.focus();
-        };
-
-        if (closeBtn) closeBtn.addEventListener('click', closeDialog);
-        dialog.addEventListener('click', (e) => {
-          if (e.target === dialog) closeDialog();
-        });
+      } catch (err) {
+        console.warn('[Paper Shaders] Fallback CSS ativo:', err);
       }
     })();
   </script>
 
   <!-- Status oculto acessível (sem poluição visual na navbar) -->
   <span id="cloud-status-text" class="sr-only" aria-live="polite"></span>
-
-  <!-- Lightbox Acessível (WCAG 2.2) para Visualização Ampliada dos Prints -->
-  <dialog id="screenshot-lightbox" class="lightbox-dialog" aria-labelledby="lightbox-title">
-    <div class="lightbox-inner">
-      <div class="lightbox-header">
-        <h3 id="lightbox-title" style="font-size: 14px; font-weight: 600; color: #f3f4f6;"></h3>
-        <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Fechar ampliação">✕</button>
-      </div>
-      <img id="lightbox-img" class="lightbox-img" src="" alt="" />
-    </div>
-  </dialog>
 </body>
 </html>
