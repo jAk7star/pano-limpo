@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, MessageSquare } from 'lucide-react';
 import { getVerifierEnabled, setVerifierEnabled } from '../../services/storage.ts';
 import { FortunatoMark } from './icons/CustomIcons.tsx';
 
@@ -8,6 +8,8 @@ interface HeaderProps {
   onGoHome?: () => void;
   canGoBack?: boolean;
   isExpandedMode?: boolean;
+  onToggleChatwoot?: () => void;
+  isChatwootOpen?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -15,6 +17,8 @@ export const Header: React.FC<HeaderProps> = ({
   onGoHome,
   canGoBack,
   isExpandedMode = false,
+  onToggleChatwoot,
+  isChatwootOpen = false,
 }) => {
   const [isVerifierEnabled, setIsVerifierEnabled] = useState<boolean>(true);
 
@@ -130,6 +134,24 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        {/* Botão de Alternar CRM / Consultor Chatwoot */}
+        {onToggleChatwoot && (
+          <button
+            type="button"
+            id="fortunato-btn-toggle-chatwoot"
+            onClick={onToggleChatwoot}
+            className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
+              isChatwootOpen
+                ? 'bg-[#C85A32] border-[#C85A32] text-white shadow-sm'
+                : 'bg-[#16181D] hover:bg-[#1E2028] border-[#262830] hover:border-[#C85A32]/60 text-[#94A3B8] hover:text-[#F1F2F5]'
+            }`}
+            title={isChatwootOpen ? 'Voltar para o Radar de Preços' : 'Abrir Consultor & Suporte Chatwoot'}
+            aria-label={isChatwootOpen ? 'Voltar para o Radar de Preços' : 'Abrir Consultor & Suporte Chatwoot'}
+          >
+            <MessageSquare className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+
         {/* Switch Mecânico Sincronizado (SidePanel ↔ Aba Principal) */}
         <button
           type="button"

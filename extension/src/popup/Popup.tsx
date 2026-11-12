@@ -55,11 +55,12 @@ import {
   AuthenticityShield,
   CouponTicket,
 } from './components/icons/CustomIcons.tsx';
+import { ChatwootPanel } from './components/ChatwootPanel.tsx';
 import '../styles/main.css';
 
 export { isSupportedStoreUrl, getStoreNameFromUrl, extractProductFromTabUrl };
 
-type ViewMode = 'list' | 'detail' | 'saved' | 'out_of_scope';
+type ViewMode = 'list' | 'detail' | 'saved' | 'out_of_scope' | 'chatwoot';
 
 export function formatCouponText(raw?: string): { isShortCode: boolean; display: string } {
   if (!raw) return { isShortCode: false, display: '' };
@@ -812,6 +813,8 @@ export const Popup: React.FC = () => {
         onBack={handleGoHome}
         onGoHome={handleGoHome}
         isExpandedMode={isExpandedMode}
+        onToggleChatwoot={() => setViewMode(viewMode === 'chatwoot' ? 'list' : 'chatwoot')}
+        isChatwootOpen={viewMode === 'chatwoot'}
       />
 
       {/* Barra de Navegação em 3 Abas Claras (Início • Produto • Salvos) + Contexto da Loja */}
@@ -989,6 +992,14 @@ export const Popup: React.FC = () => {
           <div className="py-16 flex flex-col items-center justify-center gap-2 text-[#94A3B8]">
             <Loader2 className="w-5 h-5 animate-spin text-[#C85A32]" aria-hidden="true" />
             <span className="text-xs font-medium">Lendo contexto do anúncio...</span>
+          </div>
+        ) : viewMode === 'chatwoot' ? (
+          /* Módulo de Atendimento & CRM Integrado via Chatwoot REST v1 */
+          <div className="-m-4 h-[calc(100%+32px)]">
+            <ChatwootPanel
+              activeProduct={liveTabContext || unmatchedContext}
+              onClose={() => setViewMode('list')}
+            />
           </div>
         ) : viewMode === 'out_of_scope' ? (
           /* Estado Neutro: Produto da Aba Atual Fora do Escopo Sartorial */
