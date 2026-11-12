@@ -164,6 +164,9 @@ async function runAdversarialTests() {
   // Verify memory map has it initially
   assert.strictEqual(notificationUrlMap.get(notifId), testNotifUrl);
 
+  // Allow simulated jittered storage persistence to complete before simulating SW idle termination
+  await new Promise((r) => setTimeout(r, 50));
+
   // SIMULATE SERVICE WORKER IDLE TERMINATION:
   // In MV3, Chrome terminates the background SW after 30s of inactivity.
   // All in-memory structures (notificationUrlMap, closures, variables) are wiped.

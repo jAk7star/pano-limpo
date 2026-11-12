@@ -249,19 +249,21 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
           <button
             type="button"
             onClick={() => setIsConfigOpen(!isConfigOpen)}
-            className="w-7 h-7 rounded-lg bg-[#1E2028] hover:bg-[#262830] border border-[#2E313B] text-[#94A3B8] hover:text-[#F1F2F5] flex items-center justify-center transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-lg bg-[#1E2028] hover:bg-[#262830] border border-[#2E313B] text-[#94A3B8] hover:text-[#F1F2F5] flex items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
             title="Configurações da Conexão Chatwoot"
+            aria-label="Configurações da Conexão Chatwoot"
           >
-            <Settings className="w-3.5 h-3.5" />
+            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 rounded-lg bg-[#1E2028] hover:bg-[#262830] border border-[#2E313B] text-[#94A3B8] hover:text-[#F1F2F5] flex items-center justify-center transition-colors cursor-pointer"
-              title="Fechar"
+              className="w-7 h-7 rounded-lg bg-[#1E2028] hover:bg-[#262830] border border-[#2E313B] text-[#94A3B8] hover:text-[#F1F2F5] flex items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+              title="Fechar painel do Chatwoot"
+              aria-label="Fechar painel do Chatwoot"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -309,55 +311,63 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
               </h4>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
+                <label htmlFor="chatwoot-base-url" className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
                   Base URL (Chatwoot Cloud ou On-Premise)
                 </label>
                 <input
+                  id="chatwoot-base-url"
                   type="text"
                   value={config.baseUrl}
                   onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
                   placeholder="https://app.chatwoot.com"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                  aria-label="Chatwoot Base URL"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
+                <label htmlFor="chatwoot-access-token" className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
                   API Access Token (Agente ou Conta)
                 </label>
                 <input
+                  id="chatwoot-access-token"
                   type="password"
                   value={config.apiAccessToken}
                   onChange={(e) => setConfig({ ...config, apiAccessToken: e.target.value })}
                   placeholder="Seu token de API do Chatwoot"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                  aria-label="API Access Token do Chatwoot"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
+                  <label htmlFor="chatwoot-account-id" className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
                     Account ID
                   </label>
                   <input
+                    id="chatwoot-account-id"
                     type="text"
                     value={config.accountId}
                     onChange={(e) => setConfig({ ...config, accountId: e.target.value })}
                     placeholder="1"
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                    aria-label="Account ID do Chatwoot"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
+                  <label htmlFor="chatwoot-inbox-id" className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
                     Inbox ID (Opcional)
                   </label>
                   <input
+                    id="chatwoot-inbox-id"
                     type="text"
                     value={config.inboxId || ''}
                     onChange={(e) => setConfig({ ...config, inboxId: e.target.value })}
                     placeholder="ex: 12"
-                    className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                    aria-label="Inbox ID do Chatwoot (opcional)"
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                   />
                 </div>
               </div>
@@ -367,14 +377,15 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
                   type="checkbox"
                   checked={config.enabled}
                   onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
-                  className="rounded border-[#262830] text-[#C85A32] focus:ring-0"
+                  aria-label="Habilitar Integração Chatwoot"
+                  className="rounded border-[#262830] text-[#C85A32] focus:ring-0 focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                 />
                 <span className="text-xs text-[#CBD5E1]">Habilitar Integração Chatwoot</span>
               </label>
             </div>
 
             {errorMsg && (
-              <p className="text-xs text-red-400 bg-red-950/20 border border-red-800/30 p-2 rounded-lg">
+              <p className="text-xs text-red-400 bg-red-950/20 border border-red-800/30 p-2 rounded-lg" role="alert">
                 {errorMsg}
               </p>
             )}
@@ -382,14 +393,14 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 h-8 rounded-lg bg-[#C85A32] hover:bg-[#D96B43] text-white text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                className="flex-1 h-8 rounded-lg bg-[#C85A32] hover:bg-[#D96B43] text-white text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
               >
                 Salvar Credenciais
               </button>
               <button
                 type="button"
                 onClick={() => setIsConfigOpen(false)}
-                className="px-3 h-8 rounded-lg bg-[#1E2028] hover:bg-[#262830] text-xs text-[#94A3B8] transition-colors cursor-pointer"
+                className="px-3 h-8 rounded-lg bg-[#1E2028] hover:bg-[#262830] text-xs text-[#94A3B8] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
               >
                 Voltar
               </button>
@@ -428,24 +439,27 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
               </p>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
+                <label htmlFor="chatwoot-user-name" className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
                   Seu Nome *
                 </label>
                 <input
+                  id="chatwoot-user-name"
                   type="text"
                   required
                   value={userName}
                   onChange={(e) => setUserName(e.target.value)}
                   placeholder="Ex: Carlos Eduardo"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                  aria-label="Seu Nome completo"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
+                <label htmlFor="chatwoot-user-contact" className="block text-[10px] font-mono uppercase text-[#94A3B8] mb-1">
                   E-mail ou WhatsApp
                 </label>
                 <input
+                  id="chatwoot-user-contact"
                   type="text"
                   value={userEmail || userPhone}
                   onChange={(e) => {
@@ -459,12 +473,13 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
                     }
                   }}
                   placeholder="exemplo@email.com ou (11) 99999-9999"
-                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                  aria-label="E-mail ou WhatsApp para contato"
+                  className="w-full h-8 px-2.5 rounded-lg bg-[#0F1012] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                 />
               </div>
 
               {errorMsg && (
-                <p className="text-xs text-red-400 bg-red-950/20 border border-red-800/30 p-2 rounded-lg">
+                <p className="text-xs text-red-400 bg-red-950/20 border border-red-800/30 p-2 rounded-lg" role="alert">
                   {errorMsg}
                 </p>
               )}
@@ -472,7 +487,7 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
               <button
                 type="submit"
                 disabled={sending}
-                className="w-full h-9 rounded-lg bg-[#C85A32] hover:bg-[#D96B43] disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer mt-2"
+                className="w-full h-9 rounded-lg bg-[#C85A32] hover:bg-[#D96B43] disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer mt-2 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
               >
                 {sending ? 'Iniciando...' : 'Iniciar Conversa & Anexar Produto'}
               </button>
@@ -482,7 +497,7 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
           /* Janela de Chat Ativa */
           <div className="flex flex-col h-full space-y-3">
             {/* Histórico de Mensagens */}
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1" role="log" aria-live="polite">
               {messages.length === 0 ? (
                 <div className="text-center py-6 text-xs text-[#94A3B8]">
                   Nenhuma mensagem ainda. Inicie o diálogo abaixo.
@@ -526,14 +541,16 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Escreva sua mensagem..."
-                  className="flex-1 h-9 px-3 rounded-lg bg-[#16181D] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32]"
+                  aria-label="Mensagem para o consultor"
+                  className="flex-1 h-9 px-3 rounded-lg bg-[#16181D] border border-[#262830] text-xs text-[#F1F2F5] focus:outline-none focus:border-[#C85A32] focus-visible:ring-2 focus-visible:ring-[#C85A32]"
                 />
                 <button
                   type="submit"
                   disabled={sending || !inputText.trim()}
-                  className="w-9 h-9 rounded-lg bg-[#C85A32] hover:bg-[#D96B43] disabled:opacity-40 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  aria-label="Enviar mensagem"
+                  className="w-9 h-9 rounded-lg bg-[#C85A32] hover:bg-[#D96B43] disabled:opacity-40 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-4 h-4" aria-hidden="true" />
                 </button>
               </form>
 
@@ -542,7 +559,7 @@ export const ChatwootPanel: React.FC<ChatwootPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleEndChat}
-                  className="hover:text-red-400 transition-colors underline cursor-pointer"
+                  className="hover:text-red-400 transition-colors underline cursor-pointer focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none rounded"
                 >
                   Encerrar conversa
                 </button>
