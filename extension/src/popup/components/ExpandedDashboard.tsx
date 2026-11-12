@@ -17,6 +17,7 @@ import {
   FishedCapsuleProduct,
 } from '../../data/curatedCapsuleProducts.ts';
 import { ShaderBackground } from './ShaderBackground.tsx';
+import { PuckStudio } from '../../editor/PuckStudio.tsx';
 import {
   CheckCircle2,
   ArrowLeft,
@@ -73,6 +74,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
   const [emailInput, setEmailInput] = useState('');
   const [saasAlertSuccess, setSaasAlertSuccess] = useState(false);
   const [isSubmittingEmail, setIsSubmittingEmail] = useState(false);
+  const [isPuckEditorOpen, setIsPuckEditorOpen] = useState(false);
 
   // Carrega Perfil e Histórico do Storage Local
   useEffect(() => {
@@ -315,6 +317,10 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
 
   const isMonitored = (id: string) => savedProducts.some((p) => p.id === id);
 
+  if (isPuckEditorOpen) {
+    return <PuckStudio onBack={() => setIsPuckEditorOpen(false)} />;
+  }
+
   return (
     <div className="relative w-full min-h-screen bg-[#0E0F12] text-[#F1F2F5] font-sans selection:bg-[#C85A32] selection:text-white overflow-x-hidden">
       {/* Paper Shaders WebGL Background */}
@@ -362,6 +368,16 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
         </div>
 
         <div className="flex items-center gap-3 text-xs font-mono shrink-0">
+          <button
+            type="button"
+            id="fortunato-btn-open-puck"
+            onClick={() => setIsPuckEditorOpen(true)}
+            className="h-8 px-3 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-sans font-medium flex items-center gap-2 transition-colors js-animate-btn cursor-pointer"
+            title="Abrir Editor Visual Drag-and-Drop (Puck)"
+          >
+            <Layers className="w-3.5 h-3.5 text-[#C85A32]" aria-hidden="true" />
+            <span>Editor Vitrine (Puck)</span>
+          </button>
           <span className="hidden md:inline-flex items-center gap-2 text-[#94A3B8] bg-[#16181D] px-3 py-1.5 rounded-lg border border-[#262830]">
             <AuthenticityShield size={14} className="text-[#C85A32]" aria-hidden="true" />
             <span>Radar Mercado Livre</span>
