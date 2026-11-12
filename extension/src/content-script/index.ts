@@ -31,6 +31,11 @@ import {
 } from '../services/storage.ts';
 
 import {
+  extractJsonLdProductData,
+  extractOpenGraphProductData,
+} from '../services/semanticExtractor.ts';
+
+import {
   CURATED_FISHED_PRODUCTS,
   type FishedCapsuleProduct,
 } from '../data/curatedCapsuleProducts.ts';
@@ -85,10 +90,17 @@ function parseAndesMoneyAmount(container: Element | null): number | undefined {
 /**
  * Extrator Robusto Anti-Falso-Positivo para Preços em Páginas de Detalhe (PDP)
  * Desconsidera expressamente preços originais riscados (<s>, <del>, .line-through)
+ * Prioriza cascata semântica Schema.org (open-seo) com fallback determinístico.
  */
 export function extractPriceFromDOM(doc?: Document | any): number | undefined {
   const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
   if (!targetDoc) return undefined;
+
+  // 0. Cascata Semântica (Padrão open-seo): JSON-LD Structured Data Schema.org/Product
+  const jsonLd = extractJsonLdProductData(targetDoc);
+  if (jsonLd && jsonLd.price && jsonLd.price > 0) {
+    return jsonLd.price;
+  }
 
   // 1. Mercado Livre: Prioridade para o preço vigente com desconto (.ui-pdp-price__second-line)
   const mlSecondLine = targetDoc.querySelector('.ui-pdp-price__second-line');
@@ -198,11 +210,17 @@ export function extractPriceFromDOM(doc?: Document | any): number | undefined {
 }
 
 /**
- * Extrator Confiável de Título do Produto no DOM
+ * Extrator Confiável de Título do Produto no DOM (com Cascata Semântica Open-SEO)
  */
 export function extractTitleFromDOM(doc?: Document | any): string {
   const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
   if (!targetDoc) return '';
+
+  // 0. Cascata Semântica (Padrão open-seo): JSON-LD Structured Data Schema.org/Product
+  const jsonLd = extractJsonLdProductData(targetDoc);
+  if (jsonLd && jsonLd.title && jsonLd.title.length > 2) {
+    return jsonLd.title;
+  }
 
   // 1. Mercado Livre PDP
   const mlTitle =
@@ -238,11 +256,17 @@ export function extractTitleFromDOM(doc?: Document | any): string {
 }
 
 /**
- * Extrator de Imagem do Produto no DOM
+ * Extrator de Imagem do Produto no DOM (com Cascata Semântica Open-SEO)
  */
 export function extractImageUrlFromDOM(doc?: Document | any): string | undefined {
   const targetDoc: Document = doc || (typeof document !== 'undefined' ? document : undefined);
   if (!targetDoc) return undefined;
+
+  // 0. Cascata Semântica (Padrão open-seo): JSON-LD Structured Data Schema.org/Product
+  const jsonLd = extractJsonLdProductData(targetDoc);
+  if (jsonLd && jsonLd.imageUrl && jsonLd.imageUrl.startsWith('http')) {
+    return jsonLd.imageUrl;
+  }
 
   const pickHttpAttr = (sel: string, attr: string = 'src'): string | undefined => {
     const el = targetDoc.querySelector(sel);
