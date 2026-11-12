@@ -58,7 +58,7 @@ export const fortunatoPuckConfig: Config<FortunatoPuckProps> = {
         },
       },
       defaultProps: {
-        badgeText: 'FORTUNATO • GUIA DO HOMEM BARATO',
+        badgeText: 'FORTUNATO • O PARCEIRO DO DRIP & DESCONTO',
         title: 'Vista-se com Autoridade Pagando o Mínimo Histórico',
         subtitle:
           'Radar em tempo real no Mercado Livre, cupons testados em 1 clique e curadoria sartorial sem poluição visual.',
@@ -233,7 +233,7 @@ export const fortunatoPuckConfig: Config<FortunatoPuckProps> = {
         ctaLabel: { type: 'text', label: 'Texto do Botão de Inscrição' },
       },
       defaultProps: {
-        headline: 'Dossiê Semanal do Homem Barato',
+        headline: 'Radar Semanal de Drip & Desconto',
         subheadline:
           'Toda terça às 08h: 3 achados com queda real de preço, 1 guia rápido de caimento e cupons secretos antes de expirarem.',
         sponsorTag: 'Edição com espaço editorial para parceiros selecionados',
