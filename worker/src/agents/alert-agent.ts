@@ -11,6 +11,7 @@
 
 import { db } from '../database/client.ts';
 import { sendPriceAlertNotification } from '../services/notification-service.ts';
+import { generateJustInTimeAffiliateUrl } from '../services/mercadolivre-affiliate.ts';
 
 interface ActiveAlert {
   id: string;
@@ -22,6 +23,7 @@ interface ActiveAlert {
   user_email?: string;
   user_phone?: string;
   last_triggered_at?: string;
+  source_table: 'alerts' | 'user_tracked_items';
 }
 
 interface BestPrice {
@@ -60,14 +62,42 @@ export async function processAlerts(): Promise<{
   checked: number;
   triggered: number;
 }> {
-  // 1. Busca alertas ativos que NÃO foram disparados nas últimas 12 horas (Cooldown anti-spam)
+  // 1. Cooldown de 24 horas por ciclo promocional (Decisão estratégica do Grill-Me)
+  // Combina a tabela clássica 'alerts' e a tabela 'user_tracked_items' (leads do WhatsApp)
   const alertsResult = await db.query<ActiveAlert>(
-    `SELECT a.id, a.user_id, a.product_id, a.target_price, a.currency, a.last_triggered_at,
-            p.name AS product_name
+    `SELECT a.id,
+            a.user_id::text AS user_id,
+            a.product_id::text AS product_id,
+            a.target_price::text AS target_price,
+            a.currency,
+            a.last_triggered_at,
+            p.name AS product_name,
+            u.email AS user_email,
+            NULL AS user_phone,
+            'alerts' AS source_table
        FROM alerts a
        JOIN products p ON p.id = a.product_id
+  LEFT JOIN users u ON u.id = a.user_id
       WHERE a.is_active = TRUE
-        AND (a.last_triggered_at IS NULL OR a.last_triggered_at < NOW() - INTERVAL '12 hours')`,
+        AND (a.last_triggered_at IS NULL OR a.last_triggered_at < NOW() - INTERVAL '24 hours')
+
+      UNION ALL
+
+     SELECT uti.id,
+            l.id::text AS user_id,
+            uti.product_id::text AS product_id,
+            uti.target_price::text AS target_price,
+            'BRL' AS currency,
+            uti.notified_at AS last_triggered_at,
+            COALESCE(p.title, p.name) AS product_name,
+            l.email AS user_email,
+            COALESCE(l.whatsapp_normalized, l.whatsapp) AS user_phone,
+            'user_tracked_items' AS source_table
+       FROM user_tracked_items uti
+       JOIN leads l ON l.id = uti.lead_id
+       JOIN products p ON p.id = uti.product_id
+      WHERE uti.is_active = TRUE
+        AND (uti.notified_at IS NULL OR uti.notified_at < NOW() - INTERVAL '24 hours')`,
   );
 
   const alerts = alertsResult.rows;
@@ -105,18 +135,22 @@ export async function processAlerts(): Promise<{
     const isBigDrop = avgHistoricalPrice !== null && bestPrice <= avgHistoricalPrice * 0.85;
 
     if (targetReached || isHistoricalLow || isBigDrop) {
-      // Constrói URL direta do anúncio com tracking de afiliado (sem passar por portas locais inativas)
-      const redirectUrl = buildDirectAffiliateOfferUrl(best.affiliate_url || best.product_url);
+      // Gera URL de afiliado oficial assinado (/sec/...) Just-in-Time com Fallback Seguro
+      const affiliateData = await generateJustInTimeAffiliateUrl(
+        best.affiliate_url || best.product_url,
+        { campaign: 'alert_price_drop', subId: alert.user_id }
+      );
+      const redirectUrl = affiliateData.affiliateUrl;
 
       let triggerReason = 'Alerta de Preço Alvo';
       if (isHistoricalLow) triggerReason = '🔥 Mínima Histórica do Mercado (All-Time-Low)';
       else if (isBigDrop) triggerReason = '⚡ Queda Pretensiosa >15% abaixo da Média';
 
       console.log(
-        `[alert-agent] TRIGGERED (${triggerReason}) alert=${alert.id} ` +
+        `[alert-agent] TRIGGERED (${triggerReason}) [isSec=${affiliateData.isSecLink}] alert=${alert.id} ` +
         `product="${alert.product_name}" ` +
         `best=R$ ${bestPrice.toFixed(2)} target=R$ ${targetPrice.toFixed(2)} ` +
-        `store=${best.store_name}`,
+        `store=${best.store_name} url=${redirectUrl}`,
       );
 
       // Dispara envio de notificações multi-canal (WhatsApp, Email, Push)
@@ -132,14 +166,24 @@ export async function processAlerts(): Promise<{
         offerUrl: redirectUrl,
       });
 
-      // Atualiza data do último disparo no banco para ativar o Cooldown
-      await db.query(
-        `UPDATE alerts
-            SET last_triggered_at = NOW(),
-                updated_at        = NOW()
-          WHERE id = $1`,
-        [alert.id],
-      );
+      // Atualiza data do último disparo na respectiva tabela para ativar o Cooldown de 24h
+      if (alert.source_table === 'alerts') {
+        await db.query(
+          `UPDATE alerts
+              SET last_triggered_at = NOW(),
+                  updated_at        = NOW()
+            WHERE id = $1`,
+          [alert.id],
+        );
+      } else {
+        await db.query(
+          `UPDATE user_tracked_items
+              SET notified_at = NOW(),
+                  updated_at  = NOW()
+            WHERE id = $1`,
+          [alert.id],
+        );
+      }
 
       triggered++;
     }

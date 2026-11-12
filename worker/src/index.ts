@@ -52,8 +52,8 @@ async function main() {
   // Inicializa o servidor HTTP de monetização e redirecionamento
   startRedirectServer();
 
-  // JOB-001 — a cada 30 minutos
-  schedule('ingest-prices',   '*/30 * * * *', jobIngestPrices);
+  // JOB-001 — a cada 1 hora (no minuto 0) — Coleta e validação de preços
+  schedule('ingest-prices',   '0 */1 * * *',  jobIngestPrices);
 
   // JOB-002 — a cada hora (no minuto 5)
   schedule('match-products',  '5 * * * *',    jobMatchProducts);
@@ -61,8 +61,8 @@ async function main() {
   // JOB-003 — a cada hora (no minuto 10, após o match)
   schedule('calculate-deals', '10 * * * *',   jobCalculateDeals);
 
-  // JOB-004 — a cada 15 minutos
-  schedule('process-alerts',  '*/15 * * * *', jobProcessAlerts);
+  // JOB-004 — a cada 1 hora (no minuto 15) — Processamento de alertas e disparo omnichannel
+  schedule('process-alerts',  '15 */1 * * *', jobProcessAlerts);
 
   // JOB-005 — a cada 12 horas (no minuto 0)
   schedule('ingest-sitemaps', '0 */12 * * *', jobIngestSitemaps);
