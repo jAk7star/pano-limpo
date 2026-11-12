@@ -23,6 +23,7 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
   onSelectProductDetails,
 }) => {
   const [selectedPillar, setSelectedPillar] = useState<PillarFilter>('all');
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const filterProducts = () => {
     let list = CURATED_FISHED_PRODUCTS;
@@ -140,12 +141,18 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                 {/* Linha Superior: Foto + Badges + Metadados */}
                 <div className="flex gap-3 items-start min-w-0">
                   <div className="relative w-16 h-16 rounded-lg bg-[#121316] border border-[#262830] overflow-hidden shrink-0 flex items-center justify-center">
-                    {item.imageUrl ? (
+                    {item.imageUrl && !brokenImages[item.id] ? (
                       <img
                         src={item.imageUrl}
                         alt={item.name}
+                        width={64}
+                        height={64}
                         className="w-full h-full object-cover"
                         loading="lazy"
+                        decoding="async"
+                        onError={() =>
+                          setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
+                        }
                       />
                     ) : (
                       <div className="text-xs font-mono font-bold text-[#C85A32]">

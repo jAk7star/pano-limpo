@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" fill="none">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#C85A32" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#121316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="160" height="160" rx="14" fill="#121316"/>
+  <rect width="160" height="160" rx="14" fill="url(#g)"/>
+  <rect x="6" y="6" width="148" height="148" rx="10" stroke="#262830" stroke-width="1"/>
+  
+    <path d="M50 34 L110 34 L114 122 L87 122 L80 66 L73 122 L46 122 Z" fill="#171A21" stroke="#E2E8F0" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M50 43 L110 43 M78 34 L78 43 M82 34 L82 43" stroke="#D97706" stroke-width="1.6"/>
+    <path d="M64 46 L61 118 M96 46 L99 118" stroke="#C85A32" stroke-width="1.5" stroke-linecap="round"/>
+  
+  <text x="80" y="144" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace,monospace" font-size="9" letter-spacing="1.4">ALFAIATARIA</text>
+</svg>

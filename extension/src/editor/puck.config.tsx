@@ -17,6 +17,7 @@ export type FortunatoPuckProps = {
   ProductCard: {
     productId: string;
     title: string;
+    imageUrl?: string;
     price: string;
     lowestPrice90d?: string;
     affiliateUrl: string;
@@ -108,6 +109,7 @@ export const fortunatoPuckConfig: Config<FortunatoPuckProps> = {
       fields: {
         productId: { type: 'text', label: 'ID do Produto (MLB / ASIN)' },
         title: { type: 'text', label: 'Nome da Peça' },
+        imageUrl: { type: 'text', label: 'URL da Imagem do Produto' },
         price: { type: 'text', label: 'Preço Atual (ex: R$ 132,49)' },
         lowestPrice90d: { type: 'text', label: 'Mínima 90 Dias (ex: R$ 119,90)' },
         affiliateUrl: { type: 'text', label: 'Link Afiliado (/sec/ ou matt_tool)' },
@@ -125,6 +127,7 @@ export const fortunatoPuckConfig: Config<FortunatoPuckProps> = {
       defaultProps: {
         productId: 'MLB4007635433',
         title: 'Camisa Masculina 100% Linho Puro Manga Longa Slim',
+        imageUrl: './products/camisa-linho.svg',
         price: 'R$ 132,49',
         lowestPrice90d: 'R$ 119,90',
         affiliateUrl: 'https://www.mercadolivre.com.br/?matt_tool=elitebot&matt_word=homem_barato',
@@ -135,6 +138,7 @@ export const fortunatoPuckConfig: Config<FortunatoPuckProps> = {
       render: ({
         productId,
         title,
+        imageUrl,
         price,
         lowestPrice90d,
         affiliateUrl,
@@ -143,17 +147,32 @@ export const fortunatoPuckConfig: Config<FortunatoPuckProps> = {
         badgeText,
       }) => (
         <div className="max-w-md mx-auto my-4 bg-[#16181D] border border-white/[0.07] rounded-xl p-5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] text-[#F1F2F5] relative">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
-              #{productId}
-            </span>
-            {badgeText && (
-              <span className="px-2.5 py-0.5 rounded-md bg-[#C85A32]/15 border border-[#C85A32]/30 text-[#E46F45] text-[11px] font-medium">
-                {badgeText}
-              </span>
+          <div className="flex items-start gap-3 mb-3">
+            {imageUrl && (
+              <img
+                src={imageUrl}
+                alt={title}
+                width={64}
+                height={64}
+                loading="lazy"
+                decoding="async"
+                className="w-16 h-16 rounded-lg object-cover border border-white/[0.08] bg-[#121316] shrink-0"
+              />
             )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  #{productId}
+                </span>
+                {badgeText && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#C85A32]/15 border border-[#C85A32]/30 text-[#E46F45] text-[11px] font-medium">
+                    {badgeText}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-base font-semibold text-[#F1F2F5] leading-snug">{title}</h3>
+            </div>
           </div>
-          <h3 className="text-base font-semibold text-[#F1F2F5] leading-snug mb-3">{title}</h3>
           {showPrice && (
             <div className="flex items-baseline gap-3 mb-4">
               <span className="text-xl font-bold font-mono text-[#10B981]">{price}</span>

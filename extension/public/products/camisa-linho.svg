@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" fill="none">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#C85A32" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#121316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="160" height="160" rx="14" fill="#121316"/>
+  <rect width="160" height="160" rx="14" fill="url(#g)"/>
+  <rect x="6" y="6" width="148" height="148" rx="10" stroke="#262830" stroke-width="1"/>
+  
+    <path d="M56 38 L40 48 L28 84 L42 88 L48 64 L48 118 L112 118 L112 64 L118 88 L132 84 L120 48 L104 38 L92 44 C85 48 75 48 68 44 Z" fill="#1A1D24" stroke="#E2E8F0" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M68 44 L80 54 L92 44 M80 54 L80 118" stroke="#C85A32" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="80" cy="68" r="1.8" fill="#D97706"/><circle cx="80" cy="84" r="1.8" fill="#D97706"/><circle cx="80" cy="100" r="1.8" fill="#D97706"/>
+  
+  <text x="80" y="144" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace,monospace" font-size="9" letter-spacing="1.4">LINHO PURO</text>
+</svg>

@@ -1563,6 +1563,7 @@
         current_price: 299.00,
         lowest_price_90d: 269.00,
         coupon: 'MODA15',
+        image_url: './products/camisa-linho.svg',
         clean_url: 'https://lista.mercadolivre.com.br/camisa-linho-masculina-manga-longa',
         tip: 'Peça curinga respirável: use com calça chino bege ou jeans escuro bruto sem rasgos.'
       },
@@ -1574,6 +1575,7 @@
         current_price: 189.90,
         lowest_price_90d: 169.90,
         coupon: 'MELI10',
+        image_url: './products/calca-chino.svg',
         clean_url: 'https://lista.mercadolivre.com.br/calca-jeans-escura-slim-masculina',
         tip: 'Lavagem índigo limpa que transita do escritório casual ao jantar sem esforço.'
       },
@@ -1585,6 +1587,7 @@
         current_price: 349.90,
         lowest_price_90d: 299.90,
         coupon: 'MODA15',
+        image_url: './products/tenis-couro.svg',
         clean_url: 'https://lista.mercadolivre.com.br/tenis-couro-legitimo-minimalista-masculino',
         tip: 'Solado caixa baixa e couro fácil de limpar. Substitui o tênis de corrida no dia a dia.'
       },
@@ -1596,6 +1599,7 @@
         current_price: 249.00,
         lowest_price_90d: 209.00,
         coupon: 'MELI10',
+        image_url: './products/perfume-amadeirado.svg',
         clean_url: 'https://lista.mercadolivre.com.br/perfume-asad-lattafa-100ml-original',
         tip: 'Acordes de Especiado Quente, Âmbar e Baunilha Seca. Alta projeção noturna.'
       },
@@ -1607,6 +1611,7 @@
         current_price: 89.90,
         lowest_price_90d: 69.90,
         coupon: 'VALE10',
+        image_url: './products/camiseta-modal.svg',
         clean_url: 'https://lista.mercadolivre.com.br/camiseta-modal-preta-masculina',
         tip: 'Não desbota na lavagem e mantém a gola firme sob jaquetas ou camisas abertas.'
       },
@@ -1618,6 +1623,7 @@
         current_price: 329.00,
         lowest_price_90d: 279.00,
         coupon: 'MODA15',
+        image_url: './products/bota-chelsea.svg',
         clean_url: 'https://lista.mercadolivre.com.br/bota-chelsea-couro-masculina',
         tip: 'Alonga a silhueta masculina quando combinada com calça escura ajustada na barra.'
       }
@@ -1738,11 +1744,24 @@
         return `
           <article class="product-card" data-product-id="${p.id}">
             <div>
-              <div class="product-meta">
-                <span class="product-category">${p.category_name}</span>
-                <span class="product-id">${p.id} • Cupom: ${p.coupon}</span>
+              <div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 10px;">
+                <img
+                  src="${escapeHtml(p.image_url || './products/camisa-linho.svg')}"
+                  alt="${escapeHtml(p.name)}"
+                  width="72"
+                  height="72"
+                  loading="lazy"
+                  decoding="async"
+                  style="width: 72px; height: 72px; border-radius: 10px; border: 1px solid var(--border-subtle); object-fit: cover; flex-shrink: 0; background: #121316;"
+                />
+                <div style="min-width: 0; flex: 1;">
+                  <div class="product-meta">
+                    <span class="product-category">${p.category_name}</span>
+                    <span class="product-id">${p.id} • Cupom: ${p.coupon}</span>
+                  </div>
+                  <h3 class="product-title" style="margin: 6px 0 0;">${p.name}</h3>
+                </div>
               </div>
-              <h3 class="product-title" style="margin: 8px 0 10px;">${p.name}</h3>
               <p class="product-tip">${p.tip}</p>
             </div>
 

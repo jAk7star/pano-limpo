@@ -112,6 +112,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
 
   // Remoção de produto acessado (com desfazer)
   const [removedItem, setRemovedItem] = useState<{ item: AccessedProduct; index: number } | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleRemoveAccessed = async (item: AccessedProduct) => {
@@ -742,12 +743,18 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                       <div className="space-y-3">
                         {/* Imagem + Badges de Autoridade */}
                         <div className="relative aspect-square w-full rounded-lg bg-[#16181D] border border-[#262830] overflow-hidden flex items-center justify-center">
-                          {item.imageUrl ? (
+                          {item.imageUrl && !brokenImages[item.id] ? (
                             <img
                               src={item.imageUrl}
                               alt={item.name}
+                              width={160}
+                              height={160}
                               className="w-full h-full object-cover"
                               loading="lazy"
+                              decoding="async"
+                              onError={() =>
+                                setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
+                              }
                             />
                           ) : (
                             <div className="text-xs font-mono font-bold text-[#C85A32]">
@@ -917,11 +924,18 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                     <div className="space-y-4">
                       {/* Imagem e Badge */}
                       <div className="h-40 rounded-lg overflow-hidden bg-[#121316] border border-[#262830] relative flex items-center justify-center">
-                        {item.imageUrl ? (
+                        {item.imageUrl && !brokenImages[item.id] ? (
                           <img
                             src={item.imageUrl}
                             alt={item.title}
+                            width={160}
+                            height={160}
                             className="w-full h-full object-contain p-2"
+                            loading="lazy"
+                            decoding="async"
+                            onError={() =>
+                              setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
+                            }
                           />
                         ) : (
                           <SartorialHanger size={32} className="text-[#94A3B8]" aria-hidden="true" />

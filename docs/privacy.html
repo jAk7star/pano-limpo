@@ -268,7 +268,7 @@
     </p>
     <ul>
       <li><strong>Radar de Preços e Mínima de 90 Dias:</strong> Identificação automática do preço à vista na página do produto (PDP) e comparação com o histórico recente.</li>
-      <li><strong>Testador Automático de Cupons Verificados:</strong> Consulta ao catálogo público comunitário (<code>fortunato.coupons</code>) para testar e aplicar códigos promocionais ativos.</li>
+      <li><strong>Testador Automático de Cupons Verificados:</strong> Consulta ao catálogo público comunitário (base pública de cupons verificados) para testar e aplicar códigos promocionais ativos.</li>
       <li><strong>Alertas Opcionais de Queda de Preço:</strong> Cadastro voluntário de preço-alvo (<code>-10%</code>, <code>-20%</code> ou <code>Menor 90d</code>) para notificação quando o item atingir o valor desejado.</li>
     </ul>
 
@@ -279,8 +279,8 @@
     <ul>
       <li><strong>Uso sem Login Obrigatório:</strong> Você pode utilizar a pílula discreta na página, o painel lateral (SidePanel) e o testador de cupons sem criar conta.</li>
       <li><strong>Dados de Produto (Não-Pessoais):</strong> Ao visitar um anúncio suportado, a extensão lê apenas metadados públicos da oferta (título da peça, código identificador do anúncio como <code>MLB...</code>, preço público exibido e URL limpa do produto).</li>
-      <li><strong>Dados de Contato Voluntários (Alertas):</strong> Caso você opte explicitamente por receber avisos de queda de preço por E-mail ou WhatsApp, o endereço informado é enviado de forma criptografada (HTTPS/TLS 1.3) para a tabela <code>fortunato.price_alerts</code> no Supabase Cloud.</li>
-      <li><strong>Blindagem Row-Level Security (RLS Migration 012):</strong> O banco de dados utiliza inserção cega autenticada (<code>Prefer: return=minimal</code>) para o perfil público (<code>anon</code>). Nenhum usuário não autenticado possui permissão de leitura (<code>SELECT</code>), edição (<code>UPDATE</code>) ou exclusão (<code>DELETE</code>) sobre os alertas registrados, impedindo qualquer vazamento de e-mails ou contatos.</li>
+      <li><strong>Dados de Contato Voluntários (Alertas):</strong> Caso você opte explicitamente por receber avisos de queda de preço por E-mail ou WhatsApp, o endereço informado é enviado de forma criptografada (HTTPS/TLS 1.3) para a base isolada de alertas de preço via API Segura em Nuvem (HTTPS/TLS).</li>
+      <li><strong>Blindagem Row-Level Security (RLS):</strong> O banco de dados utiliza inserção cega autenticada (<code>Prefer: return=minimal</code>) para o perfil público (<code>anon</code>). Nenhum usuário não autenticado possui permissão de leitura (<code>SELECT</code>), edição (<code>UPDATE</code>) ou exclusão (<code>DELETE</code>) sobre os alertas registrados, impedindo qualquer vazamento de e-mails ou contatos.</li>
     </ul>
 
     <h2>3. Justificativa Técnica de Permissões (Manifest V3)</h2>
@@ -316,8 +316,8 @@
           <td>Exibir avisos nativos no navegador quando um item monitorado atingir o preço-alvo configurado.</td>
         </tr>
         <tr>
-          <td><code>vkqzbedbobqaregtdcbz.supabase.co</code> &amp; Lojas Suportadas</td>
-          <td>Comunicação segura via PostgREST com o schema isolado <code>fortunato</code> para consultar cupons verificados e registrar alertas de preço, além de leitura pública de metadados de ofertas nas lojas suportadas.</td>
+          <td><code>API Segura em Nuvem (HTTPS/TLS)</code> &amp; Lojas Suportadas</td>
+          <td>Comunicação criptografada (HTTPS/TLS) com a base pública de cupons verificados e a base isolada de alertas de preço, além de leitura pública de metadados de ofertas nas lojas suportadas.</td>
         </tr>
       </tbody>
     </table>

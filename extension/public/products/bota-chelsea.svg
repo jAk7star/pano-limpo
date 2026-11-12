@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" fill="none">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#C85A32" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#121316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="160" height="160" rx="14" fill="#121316"/>
+  <rect width="160" height="160" rx="14" fill="url(#g)"/>
+  <rect x="6" y="6" width="148" height="148" rx="10" stroke="#262830" stroke-width="1"/>
+  
+    <path d="M48 40 L84 40 L86 72 C102 74 124 78 130 86 C133 91 132 96 126 98 L46 98 Z" fill="#3B2316" stroke="#D97706" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="60" y="48" width="14" height="24" rx="5" fill="#16181D" stroke="#94A3B8" stroke-width="1.4"/>
+    <path d="M44 98 L130 98 L130 105 L82 105 L78 101 L62 101 L62 106 L44 106 Z" fill="#121316" stroke="#C85A32" stroke-width="1.4"/>
+  
+  <text x="80" y="144" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace,monospace" font-size="9" letter-spacing="1.4">CHELSEA COURO</text>
+</svg>

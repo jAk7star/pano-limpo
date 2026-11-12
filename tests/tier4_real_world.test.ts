@@ -883,8 +883,11 @@ describe('Tier 4 — Scenario 4: Mercado Livre Intelligent Target Price, Coupon 
     // Chrome Web Store MV3 & LGPD Privacy Policy assertions
     expect(privacyHtml).toContain('Lei nº 13.709/2018');
     expect(privacyHtml).toContain('Limited Use');
-    expect(privacyHtml).toContain('fortunato.price_alerts');
-    expect(privacyHtml).toContain('fortunato.coupons');
+    expect(privacyHtml).toContain('base isolada de alertas de preço');
+    expect(privacyHtml).toContain('base pública de cupons verificados');
+    expect(privacyHtml).not.toContain('vkqzbedbobqaregtdcbz.supabase.co');
+    expect(privacyHtml).not.toContain('fortunato.price_alerts');
+    expect(privacyHtml).not.toContain('fortunato.coupons');
     expect(privacyHtml).toContain('Prefer: return=minimal');
     expect(privacyHtml).toContain('activeTab');
     expect(privacyHtml).toContain('sidePanel');

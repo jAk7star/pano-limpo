@@ -43,7 +43,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 132.49,
     lowestPrice90d: 119.9,
     originalPrice: 159.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_672583-MLB71891283921_092023-O.webp',
+    imageUrl: './products/camisa-linho.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3418529011-camisa-linho-puro-manga-longa-slim',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3418529011-camisa-linho-puro-manga-longa-slim'
@@ -64,7 +64,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 149.9,
     lowestPrice90d: 134.9,
     originalPrice: 179.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_891273-MLB72918273910_102023-O.webp',
+    imageUrl: './products/camisa-gola-padre.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3892716492-camisa-linho-algodao-gola-padre',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3892716492-camisa-linho-algodao-gola-padre'
@@ -86,7 +86,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 139.9,
     lowestPrice90d: 124.9,
     originalPrice: 169.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_918273-MLB71829384710_082023-O.webp',
+    imageUrl: './products/calca-chino.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3219847120-calca-sarja-masculina-slim-chino',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3219847120-calca-sarja-masculina-slim-chino'
@@ -107,7 +107,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 159.0,
     lowestPrice90d: 142.0,
     originalPrice: 189.0,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_819283-MLB70192837491_072023-O.webp',
+    imageUrl: './products/calca-alfaiataria.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3654129871-calca-alfaiataria-slim-fit-social',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3654129871-calca-alfaiataria-slim-fit-social'
@@ -129,7 +129,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 229.9,
     lowestPrice90d: 199.9,
     originalPrice: 289.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_728192-MLB72918274019_112023-O.webp',
+    imageUrl: './products/tenis-couro.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-2981746201-tenis-couro-legitimo-branco-casual',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-2981746201-tenis-couro-legitimo-branco-casual'
@@ -152,7 +152,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 119.9,
     lowestPrice90d: 107.9,
     originalPrice: 149.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_681920-MLB71029384710_082023-O.webp',
+    imageUrl: './products/camisa-oxford.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3129487190-camisa-oxford-masculina-slim-fio-nobre',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3129487190-camisa-oxford-masculina-slim-fio-nobre'
@@ -174,7 +174,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 249.9,
     lowestPrice90d: 219.9,
     originalPrice: 319.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_829102-MLB72019283749_102023-O.webp',
+    imageUrl: './products/sapato-derby.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-2891472910-sapato-loafer-couro-legitimo-cafe',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-2891472910-sapato-loafer-couro-legitimo-cafe'
@@ -197,7 +197,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 289.9,
     lowestPrice90d: 259.0,
     originalPrice: 359.0,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_901928-MLB71928374019_092023-O.webp',
+    imageUrl: './products/blazer-estruturado.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3198274019-blazer-masculino-slim-fit-alfaiataria',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3198274019-blazer-masculino-slim-fit-alfaiataria'
@@ -219,7 +219,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 79.9,
     lowestPrice90d: 69.9,
     originalPrice: 99.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_710293-MLB71829301928_092023-O.webp',
+    imageUrl: './products/camiseta-modal.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3401928471-camiseta-tech-modal-masculina-preta',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3401928471-camiseta-tech-modal-masculina-preta'
@@ -241,7 +241,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 279.9,
     lowestPrice90d: 249.9,
     originalPrice: 349.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_619283-MLB70291827391_072023-O.webp',
+    imageUrl: './products/bota-chelsea.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3091827419-bota-chelsea-masculina-couro-cafe',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3091827419-bota-chelsea-masculina-couro-cafe'
@@ -263,7 +263,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 239.9,
     lowestPrice90d: 209.9,
     originalPrice: 299.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_891029-MLB72910293847_112023-O.webp',
+    imageUrl: './products/jaqueta-couro.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3301928471-jaqueta-masculina-suede-slim-cafe',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3301928471-jaqueta-masculina-suede-slim-cafe'
@@ -286,7 +286,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 199.9,
     lowestPrice90d: 179.9,
     originalPrice: 229.9,
-    imageUrl: 'https://http2.mlstatic.com/D_NQ_NP_612984-MLB71928301928_092023-O.webp',
+    imageUrl: './products/perfume-amadeirado.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-2691820491-perfume-masculino-malbec-black-100ml',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-2691820491-perfume-masculino-malbec-black-100ml'
