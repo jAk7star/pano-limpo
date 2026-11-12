@@ -14,6 +14,21 @@
   ],
   "host_permissions": [
     "https://vkqzbedbobqaregtdcbz.supabase.co/*",
+    "https://app.chatwoot.com/*",
+    "https://*.oboticario.com.br/*",
+    "https://*.natura.com.br/*",
+    "https://*.belezanaweb.com.br/*",
+    "https://*.lojasrenner.com.br/*",
+    "https://*.cea.com.br/*",
+    "https://*.hering.com.br/*",
+    "https://*.dafiti.com.br/*",
+    "https://*.netshoes.com.br/*",
+    "https://*.democrata.com.br/*",
+    "https://*.ferracini.com.br/*",
+    "https://*.mercadolivre.com.br/*",
+    "https://*.amazon.com.br/*"
+  ],
+  "optional_host_permissions": [
     "https://*/*"
   ],
   "background": {

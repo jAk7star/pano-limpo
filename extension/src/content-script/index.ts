@@ -1367,7 +1367,9 @@ function renderShadowWidget(
       font-weight: 600;
       transition: max-width 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), padding-right 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1);
       user-select: none;
-      max-width: 42px;
+      min-width: 44px;
+      min-height: 44px;
+      max-width: 44px;
       overflow: hidden;
       white-space: nowrap;
     }

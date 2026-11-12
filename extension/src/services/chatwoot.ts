@@ -104,14 +104,41 @@ export async function getChatwootConfig(): Promise<ChatwootConfig> {
 }
 
 /**
+ * Solicita permissão opcional do Chrome MV3 sob demanda se a URL do Chatwoot for um domínio customizado (on-premises)
+ */
+export async function requestCustomOriginPermission(baseUrl: string): Promise<boolean> {
+  if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) {
+    return true;
+  }
+  try {
+    const urlObj = new URL(baseUrl);
+    const originPattern = `${urlObj.origin}/*`;
+    // Se for o domínio padrão já contemplado no manifest, não precisa pedir
+    if (urlObj.hostname.includes('chatwoot.com') || urlObj.hostname.includes('supabase.co')) {
+      return true;
+    }
+    return await chrome.permissions.request({ origins: [originPattern] });
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Salva ou atualiza a configuração do Chatwoot no storage
  */
 export async function saveChatwootConfig(config: Partial<ChatwootConfig>): Promise<ChatwootConfig> {
   const current = await getChatwootConfig();
+  const rawBaseUrl = (config.baseUrl ?? current.baseUrl).trim().replace(/\/+$/, '');
+
+  // Se o usuário informou um domínio customizado, solicita permissão sob demanda
+  if (config.enabled && rawBaseUrl) {
+    await requestCustomOriginPermission(rawBaseUrl);
+  }
+
   const updated: ChatwootConfig = {
     ...current,
     ...config,
-    baseUrl: (config.baseUrl ?? current.baseUrl).trim().replace(/\/+$/, ''),
+    baseUrl: rawBaseUrl,
     apiAccessToken: (config.apiAccessToken ?? current.apiAccessToken).trim(),
     accountId: (config.accountId ?? current.accountId).trim(),
     inboxId: (config.inboxId ?? current.inboxId ?? '').trim(),
