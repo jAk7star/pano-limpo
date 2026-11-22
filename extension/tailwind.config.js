@@ -7,9 +7,17 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#0e0f12',
-        surface: '#14151a',
-        border: '#22242b',
+        background: '#0A0C14',
+        surface: '#131726',
+        border: 'rgba(255, 255, 255, 0.10)',
+        brand: '#3B82F6',
+        darkbg: '#0A0C14',
+        gold: {
+          300: '#F7E7CE',
+          400: '#FBBF24',
+          500: '#D4AF37',
+          600: '#AA7C11',
+        },
         copper: {
           300: '#FFB59C', // Tom claro de alta luminância para fundos escuros (WCAG AAA)
           400: '#E46F45', // Terracota acessível para texto e tags em fundo escuro (WCAG AA/AAA)
@@ -34,12 +42,13 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
-        display: ['Inter', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        heading: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
         code: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        authority: ['Inter', 'sans-serif'],
-        luxury: ['Inter', 'sans-serif'],
-        editorial: ['Inter', 'sans-serif'],
+        authority: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        luxury: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        editorial: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
       },
       letterSpacing: {
         tightest: '-0.035em',

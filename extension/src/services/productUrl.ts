@@ -498,3 +498,39 @@ export function extractProductFromTabUrl(url?: string): ActiveProductContext | n
 
   return null;
 }
+
+/**
+ * Converte qualquer URL de loja parceira (Mercado Livre, Amazon) no formato de link de afiliado oficial.
+ * Garante que 100% dos monitoramentos salvem a URL convertida com tracking tags.
+ */
+export function buildAffiliateUrl(rawUrl?: string): string {
+  const fallback = 'https://www.mercadolivre.com.br';
+  if (!rawUrl || !rawUrl.startsWith('http')) return fallback;
+
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+
+    if (host.includes('mercadolivre.com') || host.includes('mercadolibre.com')) {
+      if (!parsed.searchParams.has('matt_tool')) {
+        parsed.searchParams.set('matt_tool', 'elitebot');
+      }
+      if (!parsed.searchParams.has('matt_word')) {
+        parsed.searchParams.set('matt_word', 'homem_barato');
+      }
+      return parsed.toString();
+    }
+
+    if (host.includes('amazon.com')) {
+      if (!parsed.searchParams.has('tag')) {
+        parsed.searchParams.set('tag', 'homemacimadamedia-20');
+      }
+      return parsed.toString();
+    }
+
+    return rawUrl;
+  } catch {
+    return rawUrl || fallback;
+  }
+}
+

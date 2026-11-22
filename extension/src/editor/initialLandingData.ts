@@ -2,6 +2,7 @@ import type { Data } from '@measured/puck';
 
 /**
  * Payload JSON inicial no formato Puck (`Data`) da Vitrine & Landing Page Fortunato.
+ * Copy humanizada com foco em conversão, Fogg Behavior Model e aversão à perda.
  * Sem lock-in: pode ser persistido diretamente no Supabase (JSONB) e renderizado via `<Render />`.
  */
 export const initialLandingData: Data = {
@@ -10,12 +11,13 @@ export const initialLandingData: Data = {
       type: 'HeroBlock',
       props: {
         id: 'hero-fortunato-1',
-        badgeText: 'FORTUNATO • O PARCEIRO DO DRIP & DESCONTO',
-        title: 'Vista-se com Autoridade Pagando o Mínimo Histórico',
+        badgeText: 'RADAR VERIFICADO • MERCADO LIVRE',
+        title: 'Nunca mais compre no Mercado Livre pelo preço que eles querem te cobrar',
         subtitle:
-          'Radar em tempo real no Mercado Livre, cupons testados em 1 clique e curadoria sartorial sem poluição visual.',
-        ctaText: 'Ver Demonstração ao Vivo',
-        ctaLink: '#demonstracao',
+          'Uma extensão ultradiscreta que vigia o histórico real de 90 dias, testa cupons válidos em 1 clique e te avisa quando o preço despenca de verdade — sem popups bloqueando sua tela e sem pedir seu cadastro.',
+        ctaText: 'Adicionar ao Chrome — É Grátis',
+        ctaSubtext: 'Instalação em 8 segundos • Zero cadastro obrigatório • Não altera seu carrinho',
+        ctaLink: '#instalar',
         align: 'center',
       },
     },
@@ -23,9 +25,9 @@ export const initialLandingData: Data = {
       type: 'DemoShowcase',
       props: {
         id: 'demo-pill-1',
-        heading: 'Pílula Discreta sem Disputa de Atenção',
+        heading: 'A Pílula que respeita o seu espaço',
         description:
-          'A extensão inicia recolhida no canto inferior direito do Mercado Livre, mantendo botões de compra e galeria 100% livres.',
+          'Nada de banners pulando na sua frente quando você só quer ver as fotos do produto. O assistente vive como uma discreta pílula no rodapé (👔 HAM • GUIA). Se você não clicar, ele não atrapalha seu checkout.',
         pillPrice: 'R$ 132,49',
         showAlertBadge: true,
       },
@@ -36,23 +38,24 @@ export const initialLandingData: Data = {
         id: 'product-linho-1',
         productId: 'MLB4007635433',
         title: 'Camisa Masculina 100% Linho Puro Manga Longa Slim',
+        imageUrl: '/products/camisa-linho.svg',
         price: 'R$ 132,49',
         lowestPrice90d: 'R$ 119,90',
         affiliateUrl: 'https://www.mercadolivre.com.br/?matt_tool=elitebot&matt_word=homem_barato',
         couponCode: '10% OFF',
         showPrice: true,
-        badgeText: 'Selo Curadoria 4.8★',
+        badgeText: 'Curadoria Verificada 4.8',
       },
     },
     {
       type: 'NewsletterBlock',
       props: {
         id: 'newsletter-dossie-1',
-        headline: 'Radar Semanal de Drip & Desconto',
+        headline: 'O Dossiê Semanal do Homem Barato',
         subheadline:
-          'Toda terça às 08h: 3 achados com queda real de preço, 1 guia rápido de caimento e cupons secretos antes de expirarem.',
-        sponsorTag: 'Modelo Editorial News Today • Espaço para Patrocinadores',
-        ctaLabel: 'Receber no E-mail',
+          'Toda terça às 08h: 3 peças de alta qualidade com queda real de preço no Mercado Livre, 1 conselho prático de caimento e cupons que ainda não vazaram para a massa.',
+        sponsorTag: 'Edição Semanal Verificada',
+        ctaLabel: 'Receber Achados Verificados',
       },
     },
   ],

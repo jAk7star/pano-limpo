@@ -12,6 +12,11 @@ interface PuckStudioProps {
 }
 
 export const PuckStudio: React.FC<PuckStudioProps> = ({ onBack }) => {
+  // Bloqueio estrito: o editor visual Puck nunca pode ser renderizado dentro do contexto chrome-extension://
+  if (typeof window !== 'undefined' && window.location?.protocol === 'chrome-extension:') {
+    return null;
+  }
+
   const [data, setData] = useState<Data>(initialLandingData);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [copied, setCopied] = useState(false);

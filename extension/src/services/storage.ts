@@ -45,6 +45,8 @@ export interface ActiveProductContext {
   marketplace?: string;
   externalId?: string;
   coupon?: string;
+  specs?: any;
+  seller?: any;
 }
 
 export interface SavedWatchlistItem {

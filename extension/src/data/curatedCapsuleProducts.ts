@@ -43,7 +43,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 132.49,
     lowestPrice90d: 119.9,
     originalPrice: 159.9,
-    imageUrl: './products/camisa-linho.svg',
+    imageUrl: '/products/camisa-linho.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3418529011-camisa-linho-puro-manga-longa-slim',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3418529011-camisa-linho-puro-manga-longa-slim'
@@ -64,7 +64,7 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 149.9,
     lowestPrice90d: 134.9,
     originalPrice: 179.9,
-    imageUrl: './products/camisa-gola-padre.svg',
+    imageUrl: '/products/camisa-gola-padre.svg',
     url: 'https://produto.mercadolivre.com.br/MLB-3892716492-camisa-linho-algodao-gola-padre',
     affiliateUrl: decorateAffiliateUrl(
       'https://produto.mercadolivre.com.br/MLB-3892716492-camisa-linho-algodao-gola-padre'
@@ -86,10 +86,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 139.9,
     lowestPrice90d: 124.9,
     originalPrice: 169.9,
-    imageUrl: './products/calca-chino.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3219847120-calca-sarja-masculina-slim-chino',
+    imageUrl: '/products/calca-chino.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-4388911224-calca-masculina-sarja-premium-esporte-fino-bolso-faca-lycra-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3219847120-calca-sarja-masculina-slim-chino'
+      'https://produto.mercadolivre.com.br/MLB-4388911224-calca-masculina-sarja-premium-esporte-fino-bolso-faca-lycra-_JM'
     ),
     isFull: true,
     sellerType: 'mercadolider_platinum',
@@ -107,10 +107,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 159.0,
     lowestPrice90d: 142.0,
     originalPrice: 189.0,
-    imageUrl: './products/calca-alfaiataria.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3654129871-calca-alfaiataria-slim-fit-social',
+    imageUrl: '/products/calca-alfaiataria.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-3817120847-calca-alfaiataria-masculina-slim-fit-elastano-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3654129871-calca-alfaiataria-slim-fit-social'
+      'https://produto.mercadolivre.com.br/MLB-3817120847-calca-alfaiataria-masculina-slim-fit-elastano-_JM'
     ),
     isFull: true,
     sellerType: 'mercadolider_gold',
@@ -129,10 +129,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 229.9,
     lowestPrice90d: 199.9,
     originalPrice: 289.9,
-    imageUrl: './products/tenis-couro.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-2981746201-tenis-couro-legitimo-branco-casual',
+    imageUrl: '/products/tenis-couro.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-4133313211-tnis-calce-facil-elastico-couro-sola-alta-costurada-casual-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-2981746201-tenis-couro-legitimo-branco-casual'
+      'https://produto.mercadolivre.com.br/MLB-4133313211-tnis-calce-facil-elastico-couro-sola-alta-costurada-casual-_JM'
     ),
     isFull: true,
     sellerType: 'official_store',
@@ -152,10 +152,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 119.9,
     lowestPrice90d: 107.9,
     originalPrice: 149.9,
-    imageUrl: './products/camisa-oxford.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3129487190-camisa-oxford-masculina-slim-fio-nobre',
+    imageUrl: '/products/camisa-oxford.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-3572328335-camisa-social-manga-longa-masculina-sem-bolso-luxuosa-slim-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3129487190-camisa-oxford-masculina-slim-fio-nobre'
+      'https://produto.mercadolivre.com.br/MLB-3572328335-camisa-social-manga-longa-masculina-sem-bolso-luxuosa-slim-_JM'
     ),
     isFull: true,
     sellerType: 'mercadolider_platinum',
@@ -174,10 +174,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 249.9,
     lowestPrice90d: 219.9,
     originalPrice: 319.9,
-    imageUrl: './products/sapato-derby.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-2891472910-sapato-loafer-couro-legitimo-cafe',
+    imageUrl: '/products/sapato-derby.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-6196804358-sapato-masculino-oxford-sport-couro-legitimo-cadarco-loafer-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-2891472910-sapato-loafer-couro-legitimo-cafe'
+      'https://produto.mercadolivre.com.br/MLB-6196804358-sapato-masculino-oxford-sport-couro-legitimo-cadarco-loafer-_JM'
     ),
     isFull: true,
     sellerType: 'official_store',
@@ -197,10 +197,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 289.9,
     lowestPrice90d: 259.0,
     originalPrice: 359.0,
-    imageUrl: './products/blazer-estruturado.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3198274019-blazer-masculino-slim-fit-alfaiataria',
+    imageUrl: '/products/blazer-estruturado.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-4064097951-blazer-slim-masculino-kb-moda-alafaiataria-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3198274019-blazer-masculino-slim-fit-alfaiataria'
+      'https://produto.mercadolivre.com.br/MLB-4064097951-blazer-slim-masculino-kb-moda-alafaiataria-_JM'
     ),
     isFull: true,
     sellerType: 'mercadolider_platinum',
@@ -219,10 +219,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 79.9,
     lowestPrice90d: 69.9,
     originalPrice: 99.9,
-    imageUrl: './products/camiseta-modal.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3401928471-camiseta-tech-modal-masculina-preta',
+    imageUrl: '/products/camiseta-modal.svg',
+    url: 'https://produto.mercadolivre.com.br/MLB-3839511571-camiseta-tech-modal-masculina-basica-anti-odor-no-amassa-_JM',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3401928471-camiseta-tech-modal-masculina-preta'
+      'https://produto.mercadolivre.com.br/MLB-3839511571-camiseta-tech-modal-masculina-basica-anti-odor-no-amassa-_JM'
     ),
     isFull: true,
     sellerType: 'mercadolider_platinum',
@@ -241,10 +241,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 279.9,
     lowestPrice90d: 249.9,
     originalPrice: 349.9,
-    imageUrl: './products/bota-chelsea.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3091827419-bota-chelsea-masculina-couro-cafe',
+    imageUrl: '/products/bota-chelsea.svg',
+    url: 'https://www.mercadolivre.com.br/bota-chelsea-masculina-botina-couro-classica-casual-country/up/MLBU2734569592',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3091827419-bota-chelsea-masculina-couro-cafe'
+      'https://www.mercadolivre.com.br/bota-chelsea-masculina-botina-couro-classica-casual-country/up/MLBU2734569592'
     ),
     isFull: true,
     sellerType: 'official_store',
@@ -263,10 +263,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 239.9,
     lowestPrice90d: 209.9,
     originalPrice: 299.9,
-    imageUrl: './products/jaqueta-couro.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3301928471-jaqueta-masculina-suede-slim-cafe',
+    imageUrl: '/products/jaqueta-couro.svg',
+    url: 'https://www.mercadolivre.com.br/jaqueta-masculina-inverno-suede-casaco-elegante-com-ziper/up/MLBU4127595901',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3301928471-jaqueta-masculina-suede-slim-cafe'
+      'https://www.mercadolivre.com.br/jaqueta-masculina-inverno-suede-casaco-elegante-com-ziper/up/MLBU4127595901'
     ),
     isFull: true,
     sellerType: 'mercadolider_platinum',
@@ -286,10 +286,10 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     price: 199.9,
     lowestPrice90d: 179.9,
     originalPrice: 229.9,
-    imageUrl: './products/perfume-amadeirado.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-2691820491-perfume-masculino-malbec-black-100ml',
+    imageUrl: '/products/perfume-amadeirado.svg',
+    url: 'https://www.mercadolivre.com.br/perfume-masculino-o-boticario-malbec-black-colonia-100ml/up/MLBU4420177158',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-2691820491-perfume-masculino-malbec-black-100ml'
+      'https://www.mercadolivre.com.br/perfume-masculino-o-boticario-malbec-black-colonia-100ml/up/MLBU4420177158'
     ),
     isFull: true,
     sellerType: 'official_store',
@@ -344,6 +344,29 @@ export function getFishedProductsForPieces(essentialPieces: string[]): FishedCap
   }
 
   return matched.length > 0 ? matched : CURATED_FISHED_PRODUCTS.slice(0, 4);
+}
+
+/**
+ * Resolve o SVG técnico local correspondente ao nome/categoria da peça
+ * como fallback instantâneo 100% offline.
+ */
+export function resolveProductFallbackSvg(titleOrCategory?: string): string {
+  const t = (titleOrCategory || '').toLowerCase();
+  if (t.includes('gola padre')) return '/products/camisa-gola-padre.svg';
+  if (t.includes('oxford')) return '/products/camisa-oxford.svg';
+  if (t.includes('linho') || t.includes('camisa')) return '/products/camisa-linho.svg';
+  if (t.includes('chino') || t.includes('sarja')) return '/products/calca-chino.svg';
+  if (t.includes('calça') || t.includes('calca')) return '/products/calca-alfaiataria.svg';
+  if (t.includes('tênis') || t.includes('tenis') || t.includes('sneaker')) return '/products/tenis-couro.svg';
+  if (t.includes('loafer') || t.includes('derby') || t.includes('sapato')) return '/products/sapato-derby.svg';
+  if (t.includes('bota') || t.includes('chelsea')) return '/products/bota-chelsea.svg';
+  if (t.includes('blazer') || t.includes('paletó')) return '/products/blazer-estruturado.svg';
+  if (t.includes('camiseta') || t.includes('modal') || t.includes('pima')) return '/products/camiseta-modal.svg';
+  if (t.includes('jaqueta') || t.includes('suede') || t.includes('couro')) return '/products/jaqueta-couro.svg';
+  if (t.includes('perfume') || t.includes('malbec') || t.includes('edp') || t.includes('toilette')) {
+    return '/products/perfume-amadeirado.svg';
+  }
+  return '/products/camisa-linho.svg';
 }
 
 /**

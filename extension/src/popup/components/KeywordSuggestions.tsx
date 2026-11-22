@@ -64,7 +64,7 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-[#C85A32] block">
+          <span className="text-[10.5px] font-sans font-semibold uppercase tracking-[0.08em] text-[#E2E8F0] block">
             {title}
           </span>
           {subtitle && (
@@ -159,11 +159,11 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
                   className="flex-1 min-w-0 cursor-pointer space-y-0.5 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-[9.5px] font-mono font-semibold uppercase tracking-wider text-[#C85A32]">
+                    <span className="text-[9.5px] font-sans font-semibold uppercase tracking-wider text-[#94A3B8]">
                       {item.categoryLabel}
                     </span>
                   </div>
-                  <h4 className="text-xs font-semibold text-[#F1F2F5] group-hover:text-[#C85A32] transition-colors truncate font-sans">
+                  <h4 className="text-xs font-semibold text-[#F1F2F5] transition-colors truncate font-sans">
                     {item.label}
                   </h4>
                   {item.hint && (

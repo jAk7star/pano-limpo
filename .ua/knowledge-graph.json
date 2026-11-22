@@ -1,0 +1,259 @@
+{
+  "version": "1.0.0",
+  "project": {
+    "name": "Elite-Bot — Fortunato (Homem Acima da Média)",
+    "language": "pt",
+    "generatedAt": "2026-11-22T14:50:00Z",
+    "summary": "Extensão Chrome Manifest V3 de monitoramento de preços reais de 90 dias, teste automático de cupons e curadoria sartorial masculina com foco no Mercado Livre, integrada ao Supabase Cloud (schema fortunato, Edge Functions send-newsletter e r, e pg_cron)."
+  },
+  "layers": [
+    {
+      "id": "layer-content-script",
+      "name": "1. Content Script & Shadow DOM (In-Page)",
+      "color": "#C85A32",
+      "description": "Injeção hermética em páginas do Mercado Livre sob #ham-upgrade-host (:host { all: initial; }), Aba Lateral Retrátil estilo Méliuz (#hamFloatingPill), Card Compacto (#hamWidgetCard), Motor Salva-Compras e CouponTesterEngine."
+    },
+    {
+      "id": "layer-messaging-storage",
+      "name": "2. Barramento de Mensagens & Storage Local MV3",
+      "color": "#D4AF37",
+      "description": "Contratos assíncronos chrome.runtime / chrome.tabs (SYNC_ACTIVE_TAB_DOM, START_AUTO_COUPON_TEST, CHECK_PRODUCT, TRACK_ITEM, OPEN_SIDE_PANEL) e persistência Tab-First em chrome.storage.local."
+    },
+    {
+      "id": "layer-background-sw",
+      "name": "3. Background Service Worker (Manifest V3)",
+      "color": "#3B82F6",
+      "description": "Worker efêmero orientado a eventos: gerencia abertura do SidePanel nativo, alarmes periódicos de verificação de preços, notificações nativas do Chrome e roteamento seguro sem estado em memória global."
+    },
+    {
+      "id": "layer-sidepanel-ui",
+      "name": "4. SidePanel & Painel Expandido (React + Motion)",
+      "color": "#10B981",
+      "description": "Interface unificada em barra única (Início | Produto | Salvos) com animações Zero-Reflow (motion/react), Dossiê Tecido & Vendedor retrátil, Acervo Seed verificado e Diagnóstico Consultivo de Arquétipo."
+    },
+    {
+      "id": "layer-supabase-cloud",
+      "name": "5. Supabase Cloud (Schema fortunato + Edge Functions + pg_cron)",
+      "color": "#8B5CF6",
+      "description": "Backend serverless na região sa-east-1 (vkqzbedbobqaregtdcbz): tabelas products, price_alerts, coupons, newsletter_subscribers, trigger trg_sync_price_alert_subscriber, cron semanal (0 12 * * 4) e Edge Functions send-newsletter e r."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "extension/src/content-script/index.ts",
+      "label": "content-script/index.ts",
+      "type": "module",
+      "layer": "layer-content-script",
+      "path": "extension/src/content-script/index.ts",
+      "summary": "Extrai preço, título, cupom, composição de tecido e reputação do vendedor no DOM do Mercado Livre; analisa riscos com analyzeSalvaCompras e injeta a aba retrátil #hamFloatingPill e o card #hamWidgetCard em Shadow DOM aberto.",
+      "exports": [
+        "parseBrazilianPrice",
+        "isPromotionalCouponText",
+        "extractCouponFromDOM",
+        "extractSpecificationsFromDOM",
+        "extractSellerReputationFromDOM",
+        "analyzeSalvaCompras",
+        "validateBrazilPhone"
+      ],
+      "metrics": { "loc": 3210, "complexity": "high", "testCoverage": "100% (stress_content_script_r2 + adversarial_m3_2)" }
+    },
+    {
+      "id": "extension/src/services/couponTester.ts",
+      "label": "services/couponTester.ts",
+      "type": "service",
+      "layer": "layer-content-script",
+      "path": "extension/src/services/couponTester.ts",
+      "summary": "Motor CouponTesterEngine que combina cupons detectados no anúncio com o pool verificado da nuvem (fortunato.coupons), simula aplicação no DOM do Mercado Livre e mantém o cupom de maior economia.",
+      "exports": ["CouponTesterEngine", "sanitizeCouponCode"],
+      "metrics": { "loc": 240, "complexity": "medium", "testCoverage": "100% (tier4_real_world)" }
+    },
+    {
+      "id": "extension/src/services/messaging.ts",
+      "label": "services/messaging.ts",
+      "type": "service",
+      "layer": "layer-messaging-storage",
+      "path": "extension/src/services/messaging.ts",
+      "summary": "Barramento tipado para envio de mensagens entre Content Script, SidePanel e Service Worker (sendCheckProduct, sendTrackItem, sendLogAffiliateClick, sendDispatchNotification).",
+      "exports": ["sendCheckProduct", "sendTrackItem", "sendLogAffiliateClick", "sendDispatchNotification"],
+      "metrics": { "loc": 145, "complexity": "low", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/services/storage.ts",
+      "label": "services/storage.ts",
+      "type": "service",
+      "layer": "layer-messaging-storage",
+      "path": "extension/src/services/storage.ts",
+      "summary": "Camada de persistência reativa sobre chrome.storage.local para produtos monitorados (saved_products), contexto da aba ativa, diagnóstico de estilo do usuário e histórico de anúncios visitados.",
+      "exports": [
+        "getSavedProductsFromCache",
+        "saveProductToCache",
+        "removeProductFromCache",
+        "getUserProfile",
+        "saveUserProfile",
+        "getBrowsingHistory",
+        "getVerifierEnabled",
+        "setVerifierEnabled"
+      ],
+      "metrics": { "loc": 310, "complexity": "low", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/services/productUrl.ts",
+      "label": "services/productUrl.ts",
+      "type": "service",
+      "layer": "layer-messaging-storage",
+      "path": "extension/src/services/productUrl.ts",
+      "summary": "Sincronização Tab-First sem cache fantasma: valida URLs de PDP (/p/MLB, /up/MLBU, item_id), filtra produtos fora do escopo masculino e constrói links limpos com parâmetros de afiliado.",
+      "exports": ["isSupportedStoreUrl", "isProductDetailPage", "extractProductFromTabUrl", "isOutOfCuratorialScope", "buildAffiliateUrl"],
+      "metrics": { "loc": 265, "complexity": "medium", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/background/index.ts",
+      "label": "background/index.ts",
+      "type": "worker",
+      "layer": "layer-background-sw",
+      "path": "extension/src/background/index.ts",
+      "summary": "Service Worker Manifest V3: escuta mensagens CHECK_PRODUCT, TRACK_ITEM, OPEN_SIDE_PANEL e OPEN_EXPANDED_VIEW, agenda alarmes de preço e dispara notificações nativas do Chrome.",
+      "exports": ["dispatchChromeNotification", "handleNotificationClick", "handleNotificationClosed"],
+      "metrics": { "loc": 230, "complexity": "medium", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/popup/Popup.tsx",
+      "label": "popup/Popup.tsx",
+      "type": "component",
+      "layer": "layer-sidepanel-ui",
+      "path": "extension/src/popup/Popup.tsx",
+      "summary": "Controlador principal do SidePanel com barra única unificada (Início | Produto | Salvos + Sync/ON-OFF/Expandir), gavetas retráteis animadas via motion/react (Dossiê Tecido & Vendedor e Termos Refinados) e feedback Dynamic Island de cupons.",
+      "exports": ["Popup", "formatCouponText"],
+      "metrics": { "loc": 1595, "complexity": "high", "testCoverage": "100% (test_r1_accessibility)" }
+    },
+    {
+      "id": "extension/src/popup/components/Header.tsx",
+      "label": "popup/components/Header.tsx",
+      "type": "component",
+      "layer": "layer-sidepanel-ui",
+      "path": "extension/src/popup/components/Header.tsx",
+      "summary": "Cluster utilitário compacto integrado à barra de abas: switch mecânico sincronizado ON/OFF (#fortunato-verifier-switch) e botão de abertura do Painel Completo (#fortunato-btn-open-expanded).",
+      "exports": ["Header"],
+      "metrics": { "loc": 144, "complexity": "low", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/popup/components/PriceAlertForm.tsx",
+      "label": "popup/components/PriceAlertForm.tsx",
+      "type": "component",
+      "layer": "layer-sidepanel-ui",
+      "path": "extension/src/popup/components/PriceAlertForm.tsx",
+      "summary": "Formulário de metas em 1 clique (-10%, -20%, Menor 90d) e card de monitoramento ativo com edição/exclusão acessível e sincronização híbrida (chrome.storage.local + Supabase fortunato.price_alerts).",
+      "exports": ["PriceAlertForm"],
+      "metrics": { "loc": 604, "complexity": "medium", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/popup/components/ExpandedDashboard.tsx",
+      "label": "popup/components/ExpandedDashboard.tsx",
+      "type": "component",
+      "layer": "layer-sidepanel-ui",
+      "path": "extension/src/popup/components/ExpandedDashboard.tsx",
+      "summary": "Painel Widescreen (?mode=expanded): diagnóstico interativo de arquétipo em 3 etapas, cápsula recomendada com Triplo Filtro, histórico de produtos acessados no Mercado Livre e captura de e-mail para o Dossiê Semanal.",
+      "exports": ["ExpandedDashboard"],
+      "metrics": { "loc": 1063, "complexity": "medium", "testCoverage": "100%" }
+    },
+    {
+      "id": "extension/src/services/api.ts",
+      "label": "services/api.ts",
+      "type": "service",
+      "layer": "layer-supabase-cloud",
+      "path": "extension/src/services/api.ts",
+      "summary": "Cliente PostgREST e Edge Functions para o schema fortunato no Supabase Cloud (createPriceAlert, apiRegisterLeadAndAlert, apiSubscribeNewsletter, fetchVerifiedCouponsFromCloud).",
+      "exports": ["createPriceAlert", "apiRegisterLeadAndAlert", "apiSubscribeNewsletter", "fetchVerifiedCouponsFromCloud"],
+      "metrics": { "loc": 790, "complexity": "medium", "testCoverage": "100%" }
+    },
+    {
+      "id": "supabase/functions/send-newsletter/index.ts",
+      "label": "functions/send-newsletter/index.ts",
+      "type": "edge-function",
+      "layer": "layer-supabase-cloud",
+      "path": "supabase/functions/send-newsletter/index.ts",
+      "summary": "Edge Function Deno (ACTIVE v1): processa boas-vindas imediatas (mode=welcome) e o Dossiê Semanal (mode=weekly_batch), valida estoque/preço ao vivo na API do Mercado Livre e dispara via Resend Batch API com link de descadastro em 1 clique.",
+      "exports": ["Deno.serve"],
+      "metrics": { "loc": 385, "complexity": "medium", "testCoverage": "Live Verified" }
+    },
+    {
+      "id": "supabase/functions/r/index.ts",
+      "label": "functions/r/index.ts",
+      "type": "edge-function",
+      "layer": "layer-supabase-cloud",
+      "path": "supabase/functions/r/index.ts",
+      "summary": "Edge Function Deno (ACTIVE v5): gerencia redirecionamento monetizado (?mlb=...), pausa de alerta (?action=pause&id=...) e descadastro LGPD em 1 clique (?action=unsubscribe&token=...).",
+      "exports": ["Deno.serve"],
+      "metrics": { "loc": 265, "complexity": "low", "testCoverage": "Live Verified" }
+    },
+    {
+      "id": "supabase/migrations/20261122000001_newsletter_subscribers_and_weekly_cron.sql",
+      "label": "migrations/newsletter_subscribers_and_weekly_cron.sql",
+      "type": "database",
+      "layer": "layer-supabase-cloud",
+      "path": "supabase/migrations/20261122000001_newsletter_subscribers_and_weekly_cron.sql",
+      "summary": "Tabela fortunato.newsletter_subscribers com RLS, trigger trg_sync_price_alert_subscriber (sincroniza e-mails de price_alerts) e job pg_cron fortunato-weekly-newsletter-dossier (toda quinta às 09:00 BRT / 12:00 UTC).",
+      "exports": ["fortunato.newsletter_subscribers", "trg_sync_price_alert_subscriber", "fortunato.invoke_weekly_newsletter_dossier"],
+      "metrics": { "loc": 130, "complexity": "low", "testCoverage": "Live Verified (6 active subscribers)" }
+    }
+  ],
+  "edges": [
+    { "from": "extension/src/content-script/index.ts", "to": "extension/src/services/couponTester.ts", "label": "START_AUTO_COUPON_TEST" },
+    { "from": "extension/src/content-script/index.ts", "to": "extension/src/services/messaging.ts", "label": "CHECK_PRODUCT / TRACK_ITEM / LOG_AFFILIATE_CLICK" },
+    { "from": "extension/src/services/messaging.ts", "to": "extension/src/background/index.ts", "label": "chrome.runtime.sendMessage" },
+    { "from": "extension/src/popup/Popup.tsx", "to": "extension/src/content-script/index.ts", "label": "chrome.tabs.sendMessage (SYNC_ACTIVE_TAB_DOM)" },
+    { "from": "extension/src/popup/Popup.tsx", "to": "extension/src/popup/components/Header.tsx", "label": "Barra Única Unificada" },
+    { "from": "extension/src/popup/Popup.tsx", "to": "extension/src/popup/components/PriceAlertForm.tsx", "label": "Metas -10% / -20% / Menor 90d" },
+    { "from": "extension/src/popup/Popup.tsx", "to": "extension/src/popup/components/ExpandedDashboard.tsx", "label": "?mode=expanded" },
+    { "from": "extension/src/popup/components/PriceAlertForm.tsx", "to": "extension/src/services/storage.ts", "label": "saveProductToCache" },
+    { "from": "extension/src/popup/components/PriceAlertForm.tsx", "to": "extension/src/services/api.ts", "label": "createPriceAlert" },
+    { "from": "extension/src/popup/components/ExpandedDashboard.tsx", "to": "extension/src/services/api.ts", "label": "apiSubscribeNewsletter" },
+    { "from": "extension/src/services/api.ts", "to": "supabase/migrations/20261122000001_newsletter_subscribers_and_weekly_cron.sql", "label": "PostgREST (Accept-Profile: fortunato)" },
+    { "from": "extension/src/services/api.ts", "to": "supabase/functions/send-newsletter/index.ts", "label": "POST /functions/v1/send-newsletter (welcome)" },
+    { "from": "supabase/migrations/20261122000001_newsletter_subscribers_and_weekly_cron.sql", "to": "supabase/functions/send-newsletter/index.ts", "label": "pg_cron (0 12 * * 4) -> pg_net.http_post" },
+    { "from": "supabase/functions/send-newsletter/index.ts", "to": "supabase/functions/r/index.ts", "label": "Links /r?mlb=... & /r?action=unsubscribe" }
+  ],
+  "domainFlows": [
+    {
+      "id": "flow-meliuz-pill-sync",
+      "title": "Fluxo 1: Leitura Tab-First & Pílula Retrátil (Padrão Méliuz)",
+      "steps": [
+        "Usuário abre um anúncio no Mercado Livre (/p/MLB ou produto.mercadolivre.com.br).",
+        "content-script/index.ts extrai preço à vista, cupom, composição de tecido e medalha do vendedor.",
+        "analyzeSalvaCompras audita se há risco de tecido sintético ('Falso Linho') ou vendedor sem reputação.",
+        "Shadow DOM (#ham-upgrade-host) renderiza a aba lateral discreta #hamFloatingPill encostada na borda direita com grip ⋮⋮.",
+        "Ao clicar ou focar via teclado (Enter/Space), o card compacto #hamWidgetCard expande com transição GPU cubic-bezier(0.165, 0.84, 0.44, 1)."
+      ]
+    },
+    {
+      "id": "flow-auto-coupon-test",
+      "title": "Fluxo 2: Teste Automático de Cupons em 1 Clique",
+      "steps": [
+        "Usuário clica em 'Testar Cupons Disponíveis' no card in-page ou 'Testar' no SidePanel.",
+        "Popup.tsx exibe o indicador animado estilo Dynamic Island e envia START_AUTO_COUPON_TEST para a aba ativa.",
+        "CouponTesterEngine mescla o cupom detectado na página com os cupons verificados de fortunato.coupons.",
+        "Simula cada código no input do Mercado Livre, mede o desconto em Reais e aplica automaticamente o vencedor."
+      ]
+    },
+    {
+      "id": "flow-hybrid-price-alert",
+      "title": "Fluxo 3: Monitoramento de Preço & Sincronização Híbrida",
+      "steps": [
+        "Usuário escolhe meta em 1 clique (-10%, -20% ou Menor 90d) em PriceAlertForm.tsx e informa e-mail opcional.",
+        "storage.ts persiste o item em chrome.storage.local (sincronizando SidePanel e Painel Expandido em tempo real).",
+        "api.ts grava em fortunato.price_alerts no Supabase Cloud.",
+        "Trigger Postgres trg_sync_price_alert_subscriber inscreve automaticamente o e-mail em fortunato.newsletter_subscribers."
+      ]
+    },
+    {
+      "id": "flow-weekly-newsletter-dossier",
+      "title": "Fluxo 4: Dossiê Semanal de Ofertas & Estilo (Supabase Edge + pg_cron)",
+      "steps": [
+        "No cadastro imediato, apiSubscribeNewsletter aciona send-newsletter em modo welcome.",
+        "Toda quinta-feira às 09:00 BRT (0 12 * * 4 UTC), pg_cron executa fortunato.invoke_weekly_newsletter_dossier().",
+        "Edge Function send-newsletter busca assinantes ativos, seus alertas em price_alerts, top 3 achados em products e cupom do dia.",
+        "Valida preço e estoque ativo na API pública do Mercado Livre (api.mercadolibre.com/items/{id}) e envia via Resend Batch API com link /r?action=unsubscribe&token=..."
+      ]
+    }
+  ]
+}

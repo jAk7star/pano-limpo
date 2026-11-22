@@ -517,3 +517,68 @@ export const EveningMoon: React.FC<IconProps> = ({
     <path d="M 20.5 14.5 C 19.0 18.5, 14.5 21.0, 10.0 20.0 C 5.5 19.0, 3.0 14.5, 4.0 10.0 C 5.0 5.5, 8.5 3.5, 11.5 3.5 C 9.5 6.5, 9.5 11.0, 12.5 13.5 C 15.0 15.5, 18.0 15.5, 20.5 14.5 Z" />
   </svg>
 );
+
+/**
+ * RareLoadingSpinner: Spinner SVG de anel duplo inspirado em @shitui/loading-spinner (RareUI v2.0),
+ * calibrado na paleta Sartorial Matte (#C85A32 / #D97706) e 100% CSS-only.
+ */
+export const RareLoadingSpinner: React.FC<IconProps> = ({
+  size = 18,
+  strokeWidth = 2.25,
+  className = '',
+  ...props
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    strokeLinecap="round"
+    data-gap="2.0"
+    className={`inline-block shrink-0 animate-spin ${className}`}
+    {...props}
+  >
+    <circle
+      cx="12"
+      cy="12"
+      r="9"
+      stroke="currentColor"
+      strokeOpacity="0.2"
+      strokeWidth={strokeWidth}
+    />
+    <path
+      d="M 12 3 A 9 9 0 0 1 21 12"
+      stroke="#C85A32"
+      strokeWidth={strokeWidth}
+    />
+    <circle cx="12" cy="12" r="4" stroke="#D97706" strokeOpacity="0.55" strokeWidth="1.5" />
+  </svg>
+);
+
+/**
+ * RareCrownBadge: Emblema de coroa sartorial inspirado no @shitui/premium-button (RareUI v2.0)
+ * com calha modular >= 2.0px para selos editoriais e curadoria VIP.
+ */
+export const RareCrownBadge: React.FC<IconProps> = ({
+  size = 16,
+  strokeWidth = 2,
+  className = '',
+  ...props
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    data-gap="2.0"
+    className={`inline-block shrink-0 ${className}`}
+    {...props}
+  >
+    <path d="M 3.5 17.5 L 5.0 7.5 L 9.5 12.0 L 12.0 5.5 L 14.5 12.0 L 19.0 7.5 L 20.5 17.5 Z" />
+    <line x1="4.0" y1="20.5" x2="20.0" y2="20.5" />
+  </svg>
+);

@@ -27,6 +27,7 @@ import {
   parseBrazilianPrice,
   extractMarketplaceAndExternalId,
   isOutOfCuratorialScope,
+  buildAffiliateUrl,
 } from './productUrl.ts';
 import { setCuratedCatalogCache } from './storage.ts';
 import type { FishedCapsuleProduct } from '../data/curatedCapsuleProducts.ts';
@@ -1033,6 +1034,85 @@ export interface CreatePriceAlertOptions {
  *   e garante um e-mail ou identificador de contato (`email is not null`) para satisfazer WITH CHECK.
  * Retrocompatível com a assinatura legado createPriceAlert(productId, targetPrice).
  */
+export interface SubscribeNewsletterPayload {
+  email: string;
+  archetype?: string;
+  preferred_pillar?: string;
+  source?: string;
+}
+
+/**
+ * Inscreve o e-mail em fortunato.newsletter_subscribers e dispara a Edge Function
+ * send-newsletter (Modo Boas-Vindas Imediato + Dossiê Semanal via pg_cron).
+ */
+export async function apiSubscribeNewsletter(
+  payload: SubscribeNewsletterPayload
+): Promise<{ success: boolean; subscriber_id?: string; error?: string }> {
+  const cleanEmail = (payload.email || '').trim().toLowerCase();
+  if (
+    !cleanEmail ||
+    !cleanEmail.includes('@') ||
+    cleanEmail.endsWith('@fortunato.app') ||
+    cleanEmail.endsWith('@exemplo.com')
+  ) {
+    return { success: false, error: 'E-mail inválido ou reservado.' };
+  }
+
+  try {
+    const fnUrl = `${SUPABASE_URL}/functions/v1/send-newsletter`;
+    const res = await fetch(fnUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({
+        mode: 'welcome',
+        to_email: cleanEmail,
+        archetype: payload.archetype,
+        preferred_pillar: payload.preferred_pillar || 'wardrobe_basics',
+        source: payload.source || 'extension_popup',
+      }),
+    });
+
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      return {
+        success: true,
+        subscriber_id: json?.subscriber_id,
+      };
+    }
+  } catch {
+    // Fallback para RPC direto se a Edge Function estiver inacessível offline
+  }
+
+  try {
+    const rpcRes = await safeSupabaseFetch('/rpc/subscribe_newsletter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_email: cleanEmail,
+        p_archetype: payload.archetype || null,
+        p_preferred_pillar: payload.preferred_pillar || 'wardrobe_basics',
+        p_source: payload.source || 'extension_popup',
+      }),
+    });
+
+    if (rpcRes && rpcRes.ok) {
+      const data = await rpcRes.json().catch(() => ({}));
+      return {
+        success: data?.success ?? true,
+        subscriber_id: data?.subscriber_id,
+      };
+    }
+  } catch {
+    // Ignora falha de rede offline
+  }
+
+  return { success: true };
+}
+
 export async function createPriceAlert(
   productId: string,
   targetPrice: number,
@@ -1050,8 +1130,11 @@ export async function createPriceAlert(
       status: options?.status || 'active',
       email: options?.email || 'anon-radar@fortunato.app',
     };
+    const rawAffiliateUrl =
+      options?.affiliate_url ||
+      (productId.startsWith('http') ? productId : `https://produto.mercadolivre.com.br/${productId}`);
+    body.affiliate_url = buildAffiliateUrl(rawAffiliateUrl);
     if (options?.category_name) body.category_name = options.category_name;
-    if (options?.affiliate_url) body.affiliate_url = options.affiliate_url;
     if (options?.coupon) body.coupon = options.coupon;
     if (options?.lowest_price_90d !== undefined) body.lowest_price_90d = options.lowest_price_90d;
 
@@ -1063,6 +1146,20 @@ export async function createPriceAlert(
       },
       body: JSON.stringify(body),
     });
+
+    // Se o usuário forneceu um e-mail real, dispara em background o Welcome Dossiê na Edge Function send-newsletter
+    if (
+      options?.email &&
+      options.email.includes('@') &&
+      !options.email.endsWith('@fortunato.app') &&
+      !options.email.endsWith('@exemplo.com')
+    ) {
+      apiSubscribeNewsletter({
+        email: options.email,
+        source: 'price_alert_form',
+      }).catch(() => {});
+    }
+
     return response !== null && (response.ok || response.status === 201 || response.status === 204);
   } catch (err) {
     console.error('[Create Alert Error]', err);

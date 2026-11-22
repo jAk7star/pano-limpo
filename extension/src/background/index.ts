@@ -67,7 +67,7 @@ export function dispatchChromeNotification(params: {
         {
           type: 'basic',
           iconUrl,
-          title: `🔥 Alerta de Preço: ${params.title}`,
+          title: `Alerta de Preço: ${params.title}`,
           message: `Preço atingido: ${priceFormatted}${discountText}${couponText}! Clique para abrir o anúncio no Mercado Livre.`,
           priority: 2,
           requireInteraction: true,
@@ -331,9 +331,13 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
       return true;
     }
 
-    if (action === 'OPEN_SIDE_PANEL' && sender.tab?.id) {
-      if (chrome.sidePanel && chrome.sidePanel.open) {
-        chrome.sidePanel.open({ tabId: sender.tab.id }).catch(() => {
+    if (action === 'OPEN_SIDE_PANEL') {
+      const tabId = sender.tab?.id;
+      if (message.payload?.section) {
+        chrome.storage.local.set({ targetSidePanelSection: message.payload.section }).catch(() => {});
+      }
+      if (tabId && chrome.sidePanel && chrome.sidePanel.open) {
+        chrome.sidePanel.open({ tabId }).catch(() => {
           const popupUrl = chrome.runtime.getURL('index.html');
           chrome.tabs.create({ url: popupUrl });
         });
@@ -341,7 +345,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
         const popupUrl = chrome.runtime.getURL('index.html');
         chrome.tabs.create({ url: popupUrl });
       }
-      return;
+      sendResponse?.({ success: true });
+      return true;
     }
 
     if (action === 'PRODUCT_DETECTED' && message.payload) {

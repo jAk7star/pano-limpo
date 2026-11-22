@@ -36,7 +36,7 @@ export const ShaderBackground: React.FC<ShaderBackgroundProps> = ({ className = 
       {!hasWebGLError && (
         <div className="absolute inset-0 w-full h-full opacity-45 mix-blend-screen transition-opacity duration-1000">
           <MeshGradient
-            colors={['#0a0b0e', '#13141b', '#1c1514', '#11181c']}
+            colors={['#0A0C14', '#131726', '#2A1F10', '#0D111C']}
             distortion={0.35}
             swirl={0.15}
             speed={prefersReducedMotion ? 0 : 0.25}
@@ -55,8 +55,11 @@ export const ShaderBackground: React.FC<ShaderBackgroundProps> = ({ className = 
         }}
       />
 
+      {/* Gradiente Radial Dourado no Topo (Assinatura Visual da Landing) */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(212,175,55,0.12)_0%,rgba(10,12,20,0)_70%)] pointer-events-none" />
+
       {/* Gradiente de Vinheta Suave para Profundidade e Autoridade Editorial */}
-      <div className="absolute inset-0 bg-radial-[circle_at_50%_0%] from-transparent via-[#0e0f12]/40 to-[#0e0f12]/90 pointer-events-none" />
+      <div className="absolute inset-0 bg-radial-[circle_at_50%_0%] from-transparent via-[#0A0C14]/40 to-[#0A0C14]/90 pointer-events-none" />
     </div>
   );
 };

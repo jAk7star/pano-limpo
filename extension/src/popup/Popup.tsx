@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Header } from './components/Header.tsx';
 import { ProductHero } from './components/ProductHero.tsx';
 import { PriceAlertForm } from './components/PriceAlertForm.tsx';
@@ -50,17 +51,26 @@ import {
   ArrowRight,
   RefreshCw,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import {
   AuthenticityShield,
   CouponTicket,
+  PriceRadar,
+  BespokeTag,
+  SartorialHanger,
+  RareLoadingSpinner,
 } from './components/icons/CustomIcons.tsx';
-import { ChatwootPanel } from './components/ChatwootPanel.tsx';
+import {
+  analyzeSalvaCompras,
+  type SalvaComprasAnalysis,
+} from '../content-script/index.ts';
+import { sendLogAffiliateClick } from '../services/messaging.ts';
 import '../styles/main.css';
 
 export { isSupportedStoreUrl, getStoreNameFromUrl, extractProductFromTabUrl };
 
-type ViewMode = 'list' | 'detail' | 'saved' | 'out_of_scope' | 'chatwoot';
+type ViewMode = 'list' | 'detail' | 'saved' | 'out_of_scope';
 
 export function formatCouponText(raw?: string): { isShortCode: boolean; display: string } {
   if (!raw) return { isShortCode: false, display: '' };
@@ -259,6 +269,11 @@ export const Popup: React.FC = () => {
   const [savedProducts, setSavedProducts] = useState<SavedWatchlistItem[]>([]);
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
 
+  // Gavetas Retráteis Minimalistas (Padrão Méliuz: foco na ação principal, detalhes sob demanda)
+  const [isDossierOpen, setIsDossierOpen] = useState<boolean>(false);
+  const [isConsultiveHubOpen, setIsConsultiveHubOpen] = useState<boolean>(false);
+  const shouldReduceMotion = useReducedMotion();
+
   useEffect(() => {
     getSavedProductsFromCache().then(setSavedProducts).catch(() => {});
 
@@ -325,6 +340,76 @@ export const Popup: React.FC = () => {
   const viewModeRef = useRef<ViewMode>('list');
   const activeTabIdRef = useRef<number | undefined>(undefined);
   const activeTabUrlRef = useRef<string>('');
+
+  const curatorialAnalysis: SalvaComprasAnalysis | null = React.useMemo(() => {
+    if (!selectedProduct && !liveTabContext) return null;
+    const title = selectedProduct?.name || liveTabContext?.title || '';
+    const specs = liveTabContext?.specs || { composicao: '', raw: {} };
+    const seller = liveTabContext?.seller || {
+      sellerType: 'other',
+      hasMedal: false,
+      isOfficialStore: false,
+      isReputable: true,
+      ratingAverage: 4.8,
+      sellerDetected: false,
+    };
+    return analyzeSalvaCompras(title, specs, seller);
+  }, [selectedProduct, liveTabContext]);
+
+  useEffect(() => {
+    if (curatorialAnalysis?.triggered) {
+      setIsDossierOpen(true);
+    }
+  }, [curatorialAnalysis?.triggered]);
+
+  // Deep Link do SidePanel (quando acionado pelo HUD da página: "Ver Dossiê no SidePanel ↗")
+  useEffect(() => {
+    const handleSidePanelDeepLink = async () => {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+          const stored = await chrome.storage.local.get('targetSidePanelSection');
+          const targetSection = stored?.targetSidePanelSection;
+          if (targetSection) {
+            await chrome.storage.local.remove('targetSidePanelSection');
+            if (targetSection === 'curadoria') {
+              setIsDossierOpen(true);
+              if (liveTabContext && viewModeRef.current !== 'detail') {
+                loadProductContext(liveTabContext);
+              }
+              setTimeout(() => {
+                const el = document.getElementById('curatorial-dossier-card');
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  el.classList.add('ring-2', 'ring-[#D4AF37]');
+                  setTimeout(() => {
+                    el.classList.remove('ring-2', 'ring-[#D4AF37]');
+                  }, 2500);
+                }
+              }, 400);
+            } else if (targetSection === 'dashboard') {
+              handleGoHome();
+            }
+          }
+        }
+      } catch {}
+    };
+
+    handleSidePanelDeepLink();
+
+    const storageListener = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      area: string
+    ) => {
+      if (area === 'local' && changes.targetSidePanelSection?.newValue) {
+        handleSidePanelDeepLink();
+      }
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener(storageListener);
+      return () => chrome.storage.onChanged.removeListener(storageListener);
+    }
+  }, [liveTabContext]);
 
   useEffect(() => {
     viewModeRef.current = viewMode;
@@ -801,44 +886,65 @@ export const Popup: React.FC = () => {
     return <ExpandedDashboard product={selectedProduct} onExitExpanded={handleExitExpanded} />;
   }
 
-  const canGoBackToHome = viewMode !== 'list' || searchTerm.trim() !== '';
-
   return (
-    <div className="relative w-full min-h-screen bg-[#0E0F12] text-[#F1F2F5] flex flex-col font-sans overflow-x-hidden selection:bg-[#C85A32] selection:text-white">
+    <div className="relative w-full min-h-screen bg-[#0A0C14] text-[#F8FAFC] flex flex-col font-sans overflow-x-hidden selection:bg-[#3B82F6] selection:text-white">
       {/* Paper Shaders WebGL Background */}
       <ShaderBackground />
 
-      <Header
-        canGoBack={canGoBackToHome}
-        onBack={handleGoHome}
-        onGoHome={handleGoHome}
-        isExpandedMode={isExpandedMode}
-        onToggleChatwoot={() => setViewMode(viewMode === 'chatwoot' ? 'list' : 'chatwoot')}
-        isChatwootOpen={viewMode === 'chatwoot'}
-      />
-
-      {/* Barra de Navegação em 3 Abas Claras (Início • Produto • Salvos) + Contexto da Loja */}
-      <div className="px-4 py-2 border-b border-[#22242B] bg-[#121316] flex items-center justify-between gap-2 shrink-0 relative z-10">
-        <div className="flex items-center gap-1 p-0.5 bg-[#16181D] rounded-lg border border-[#262830]" role="tablist" aria-label="Visualização do painel">
+      {/* Barra Única Unificada: 3 Abas (Início • Produto • Salvos) à esquerda + Controles Utilitários (Sync • ON/OFF • ↗) à direita */}
+      <header className="px-3 py-2 border-b border-white/10 bg-[#0A0C14]/90 backdrop-blur-md flex items-center justify-between gap-2 shrink-0 relative z-20">
+        <div
+          className="flex items-center gap-1 p-0.5 bg-black/40 rounded-lg border border-white/10"
+          role="tablist"
+          aria-label="Visualização do painel"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              const tabs = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]:not(:disabled)')
+              );
+              const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
+              if (idx !== -1 && tabs.length > 1) {
+                e.preventDefault();
+                const nextIdx =
+                  e.key === 'ArrowRight'
+                    ? (idx + 1) % tabs.length
+                    : (idx - 1 + tabs.length) % tabs.length;
+                tabs[nextIdx]?.focus();
+                tabs[nextIdx]?.click();
+              }
+            }
+          }}
+        >
           <button
             type="button"
             id="nav-tab-home"
             role="tab"
             aria-selected={viewMode === 'list'}
+            aria-controls="popup-main-tabpanel"
             onClick={handleGoHome}
-            className={`px-2.5 py-1 rounded-[6px] text-xs font-semibold font-sans transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
+            className={`relative px-2.5 py-1 rounded-[6px] text-xs font-semibold font-sans transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none inline-flex items-center gap-1.5 ${
               viewMode === 'list'
-                ? 'bg-[#242731] text-[#F1F2F5]'
-                : 'text-[#94A3B8] hover:text-[#F1F2F5]'
+                ? 'text-white'
+                : 'text-[#CBD5E1] hover:text-white'
             }`}
           >
-            Início
+            {viewMode === 'list' && (
+              <motion.span
+                layoutId="sidepanel-nav-pill"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 rounded-[6px] bg-white/10 border border-white/15"
+              />
+            )}
+            <SartorialHanger size={12} className="relative z-10 text-[#3B82F6]" aria-hidden="true" />
+            <span className="relative z-10">Início</span>
           </button>
+
           <button
             type="button"
             id="nav-tab-product"
             role="tab"
             aria-selected={viewMode === 'detail' || viewMode === 'out_of_scope'}
+            aria-controls="popup-main-tabpanel"
             onClick={handleSelectProductTab}
             disabled={!isSupportedStore && !selectedProduct}
             title={
@@ -846,92 +952,81 @@ export const Popup: React.FC = () => {
                 ? 'Navegue até um anúncio no Mercado Livre para inspecionar preços ao vivo'
                 : 'Ver produto ativo'
             }
-            className={`px-2.5 py-1 rounded-[6px] text-xs font-semibold font-sans transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
+            className={`relative px-2.5 py-1 rounded-[6px] text-xs font-semibold font-sans transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none inline-flex items-center gap-1.5 ${
               viewMode === 'detail' || viewMode === 'out_of_scope'
-                ? 'bg-[#242731] text-[#F1F2F5]'
+                ? 'text-white'
                 : !isSupportedStore && !selectedProduct
-                ? 'text-[#525666] opacity-60 cursor-not-allowed'
-                : 'text-[#94A3B8] hover:text-[#F1F2F5]'
+                ? 'text-[#94A3B8] opacity-50 cursor-not-allowed'
+                : 'text-[#CBD5E1] hover:text-white'
             }`}
           >
-            Produto
+            {(viewMode === 'detail' || viewMode === 'out_of_scope') && (
+              <motion.span
+                layoutId="sidepanel-nav-pill"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 rounded-[6px] bg-white/10 border border-white/15"
+              />
+            )}
+            <PriceRadar size={12} className="relative z-10 text-[#3B82F6]" aria-hidden="true" />
+            <span className="relative z-10">Produto</span>
           </button>
+
           <button
             type="button"
             id="nav-tab-saved"
             role="tab"
             aria-selected={viewMode === 'saved'}
+            aria-controls="popup-main-tabpanel"
             onClick={() => setViewMode('saved')}
-            className={`px-2.5 py-1 rounded-[6px] text-xs font-semibold font-sans transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
+            className={`relative px-2.5 py-1 rounded-[6px] text-xs font-semibold font-sans transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none inline-flex items-center gap-1.5 ${
               viewMode === 'saved'
-                ? 'bg-[#242731] text-[#F1F2F5]'
-                : 'text-[#94A3B8] hover:text-[#F1F2F5]'
+                ? 'text-white'
+                : 'text-[#CBD5E1] hover:text-white'
             }`}
           >
-            Salvos
+            {viewMode === 'saved' && (
+              <motion.span
+                layoutId="sidepanel-nav-pill"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 rounded-[6px] bg-white/10 border border-white/15"
+              />
+            )}
+            <BespokeTag size={12} className="relative z-10 text-[#3B82F6]" aria-hidden="true" />
+            <span className="relative z-10">Salvos</span>
           </button>
         </div>
 
-        {isSupportedStore ? (
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[11px] font-mono text-[#94A3B8] truncate max-w-[96px]">
-              {activeStoreName}
-            </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isSupportedStore && (
             <button
               type="button"
               id="elitebot-sync-active-tab"
               onClick={handleManualSync}
               disabled={syncingDom}
-              title={syncSuccess ? 'Sincronizado com a página' : 'Sincronizar dados da aba ativa'}
+              title={syncSuccess ? `Sincronizado (${activeStoreName})` : `Sincronizar dados de ${activeStoreName}`}
               aria-label="Sincronizar dados da aba ativa"
-              className="w-8 h-8 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] text-[#94A3B8] hover:text-[#F1F2F5] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50 btn-authority-secondary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+              className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[#CBD5E1] hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50 btn-authority-secondary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none"
             >
               {syncingDom ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C85A32]" aria-hidden="true" />
+                <RareLoadingSpinner size={13} aria-hidden="true" />
               ) : syncSuccess ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#D4AF37]" aria-hidden="true" />
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[10.5px] font-mono text-[#94A3B8] truncate max-w-[110px]">
-              Menu Inicial
-            </span>
-          </div>
-        )}
-      </div>
+          )}
 
-      {/* Banner Elegante de Contexto quando o usuário estiver fora do Mercado Livre */}
-      {!isSupportedStore && (
-        <div className="mx-4 mt-3 p-3 bg-[#16181D] border border-[#262830] rounded-lg flex items-center justify-between gap-3 relative z-10 js-animate-card shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
-          <div className="min-w-0">
-            <span className="text-[10px] font-mono text-[#D97706] uppercase tracking-[0.1em] font-semibold block">
-              Fora do Mercado Livre
-            </span>
-            <p className="text-[11px] text-[#94A3B8] mt-0.5 font-sans leading-tight">
-              Menu Inicial ativo • Explorando Acervo Seed verificado.
-            </p>
-          </div>
-          <a
-            href="https://www.mercadolivre.com.br"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Abrir o Mercado Livre (abre em nova aba)"
-            className="h-7 px-3 rounded-[6px] bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer btn-authority-primary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
-            title="Abrir o Mercado Livre"
-          >
-            <span>Abrir ML</span>
-            <ArrowRight className="w-3 h-3" aria-hidden="true" />
-          </a>
+          <Header isExpandedMode={isExpandedMode} />
         </div>
-      )}
+      </header>
 
       {/* Alerta de Aba Desatualizada (apenas em PDP real quando a leitura falhou) */}
       {isSupportedStore && isActiveTabPdp && needsTabRefresh && (
-        <div className="mx-4 mt-4 p-4 rounded-lg bg-[#16181D] border border-[#C85A32]/40 text-[11px] text-[#94A3B8] space-y-2 relative z-10 font-sans">
+        <div
+          role="alert"
+          className="mx-4 mt-4 p-4 rounded-xl bg-white/[0.03] border border-red-500/30 text-[11px] text-[#CBD5E1] space-y-2 relative z-10 font-sans shadow-[0_8px_30px_rgba(0,0,0,0.12)]"
+        >
           <p className="leading-relaxed">
             Não foi possível ler este anúncio. Recarregue a aba para sincronizar o produto.
           </p>
@@ -940,18 +1035,18 @@ export const Popup: React.FC = () => {
             id="elitebot-reload-active-tab"
             onClick={handleReloadActiveTab}
             disabled={syncingDom}
-            className="w-full h-9 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] font-semibold text-xs cursor-pointer transition-colors js-animate-btn"
+            className="w-full h-9 rounded-lg bg-[#3B82F6] hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white font-bold text-xs cursor-pointer transition-colors js-animate-btn shadow-md"
           >
             Recarregar aba e ler dados
           </button>
         </div>
       )}
 
-      {/* Barra de Busca na Tela Inicial + Chips Rápidos de Curadoria */}
+      {/* Barra de Busca Compacta na Tela Inicial */}
       {viewMode === 'list' && (
-        <div className="px-4 py-2.5 bg-[#121316] border-b border-[#22242B] shrink-0 relative z-10 space-y-2.5">
+        <div className="px-4 py-2.5 bg-[#0A0C14]/90 backdrop-blur-md border-b border-white/10 shrink-0 relative z-10">
           <form role="search" aria-label="Buscar produtos no Mercado Livre" onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="flex-1 h-9 flex items-center bg-[#16181D] border border-[#262830] rounded-lg px-3 text-xs focus-within:border-[#C85A32] transition-colors">
+            <div className="flex-1 h-9 flex items-center bg-black/40 border border-white/10 rounded-lg px-3 text-xs focus-within:border-[#3B82F6] transition-colors">
               <label htmlFor="popup-search-input" className="sr-only">
                 Buscar termo ou peça no Mercado Livre
               </label>
@@ -963,57 +1058,48 @@ export const Popup: React.FC = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar termo ou peça no Mercado Livre (ex: linho, loafer, sarja)..."
-                className="bg-transparent border-none p-0 text-xs text-[#F1F2F5] placeholder-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C85A32] w-full font-sans"
+                className="bg-transparent border-none p-0 text-xs text-white placeholder-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] w-full font-sans"
               />
             </div>
             <button
               type="submit"
-              className="h-9 px-4 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold transition-colors btn-authority-primary js-animate-btn cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#3B82F6] hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white text-xs font-bold transition-all btn-authority-primary js-animate-btn cursor-pointer shadow-md"
             >
               Pesquisar
             </button>
           </form>
-
-          {/* Chips Rápidos de Busca Curada */}
-          <KeywordSuggestions
-            title="Sugestões de Busca no Mercado Livre"
-            suggestions={INITIAL_PILLAR_KEYWORDS}
-            selectedQuery={searchTerm}
-            onSelectKeyword={handleKeywordSelect}
-            variant="chips"
-            showExternalSearchCta={true}
-          />
         </div>
       )}
 
-      {/* Conteúdo Principal com Respiro Estrito de 8px (p-4 = 16px, space-y-4 = 16px) */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin relative z-10">
+      {/* Conteúdo Principal Semântico com Respiro Estrito de 8px (p-4 = 16px, space-y-4 = 16px) */}
+      <main
+        id="popup-main-tabpanel"
+        role="tabpanel"
+        aria-label="Conteúdo principal do assistente Fortunato"
+        className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin relative z-10"
+      >
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-2 text-[#94A3B8]">
+          <div
+            role="status"
+            aria-live="polite"
+            className="py-16 flex flex-col items-center justify-center gap-2 text-[#94A3B8]"
+          >
             <Loader2 className="w-5 h-5 animate-spin text-[#C85A32]" aria-hidden="true" />
             <span className="text-xs font-medium">Lendo contexto do anúncio...</span>
           </div>
-        ) : viewMode === 'chatwoot' ? (
-          /* Módulo de Atendimento & CRM Integrado via Chatwoot REST v1 */
-          <div className="-m-4 h-[calc(100%+32px)]">
-            <ChatwootPanel
-              activeProduct={liveTabContext || unmatchedContext}
-              onClose={() => setViewMode('list')}
-            />
-          </div>
         ) : viewMode === 'out_of_scope' ? (
           /* Estado Neutro: Produto da Aba Atual Fora do Escopo Sartorial */
-          <div className="p-6 bg-[#16181D] rounded-lg border border-[#262830] text-center space-y-4">
-            <div className="w-10 h-10 rounded-lg bg-[#121316] border border-[#C85A32]/40 mx-auto flex items-center justify-center text-[#C85A32]">
+          <div className="p-6 bg-white/[0.03] rounded-xl border border-white/10 text-center space-y-4 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+            <div className="w-10 h-10 rounded-lg bg-black/40 border border-[#3B82F6]/40 mx-auto flex items-center justify-center text-[#3B82F6]">
               <AuthenticityShield size={20} aria-hidden="true" />
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-[#F1F2F5]">
+              <h2 className="text-sm font-bold text-white">
                 Produto Fora da Curadoria
-              </h3>
+              </h2>
               <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                O anúncio aberto <strong className="text-[#F1F2F5]">"{unmatchedTitle}"</strong>
+                O anúncio aberto <strong className="text-white">"{unmatchedTitle}"</strong>
                 {unmatchedContext?.price && unmatchedContext.price > 0
                   ? ` (R$ ${unmatchedContext.price.toFixed(2).replace('.', ',')})`
                   : ''}{' '}
@@ -1021,8 +1107,8 @@ export const Popup: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-[#121316] border border-[#262830] text-[11px] text-[#CBD5E1] text-left space-y-1">
-              <span className="text-[#C85A32] font-mono font-semibold uppercase tracking-wider text-[10px] block">
+            <div className="p-4 rounded-xl bg-black/40 border border-white/10 text-[11px] text-[#CBD5E1] text-left space-y-1">
+              <span className="text-[#3B82F6] font-mono font-bold uppercase tracking-wider text-[10px] block">
                 Integridade de Dados
               </span>
               <p>Não exibimos métricas sintéticas de estilo para itens fora do escopo masculino.</p>
@@ -1033,7 +1119,7 @@ export const Popup: React.FC = () => {
                 type="button"
                 id="btn-out-of-scope-go-home"
                 onClick={handleGoHome}
-                className="w-full h-10 rounded-lg bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold transition-colors cursor-pointer btn-authority-primary js-animate-btn"
+                className="w-full h-10 rounded-lg bg-[#3B82F6] hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white text-xs font-bold transition-all cursor-pointer btn-authority-primary js-animate-btn shadow-md"
               >
                 Voltar para Tela Inicial
               </button>
@@ -1045,7 +1131,7 @@ export const Popup: React.FC = () => {
                   onClick={() =>
                     loadProductContext(unmatchedContext, { allowOutOfScope: true })
                   }
-                  className="w-full h-9 rounded-lg bg-[#1E2028] hover:bg-[#262934] border border-[#2E323D] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-semibold transition-colors cursor-pointer btn-authority-secondary js-animate-btn"
+                  className="w-full h-9 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white text-xs font-semibold transition-colors cursor-pointer btn-authority-secondary js-animate-btn"
                 >
                   Monitorar Preço Mesmo Assim
                 </button>
@@ -1068,24 +1154,24 @@ export const Popup: React.FC = () => {
           /* Visão da Lista de Salvos no Cache Local */
           <SavedProductsList onGoHome={handleGoHome} />
         ) : viewMode === 'detail' && selectedProduct ? (
-          /* Visão de Detalhes do Produto: Limpa, Coesa & Sartorial Matte */
-          <div className="space-y-4">
+          /* Visão de Detalhes do Produto: Minimalista, Retrátil & Fluida (Inspirada na Méliuz) */
+          <div className="space-y-3.5">
             <ProductHero product={selectedProduct} />
 
-            {/* Bloco Unificado de Cupom (Âmbar Discreto + Botão Secundário Sóbrio sem Raio ⚡) */}
+            {/* Bloco Unificado de Cupom + Teste em 1 Clique */}
             <div
               id="elitebot-coupon-badge"
-              className="p-4 bg-[#16181D] border border-[#262830] rounded-lg flex items-center justify-between gap-3 js-animate-card"
+              className="p-3.5 bg-white/[0.03] border border-white/10 rounded-xl flex items-center justify-between gap-3 js-animate-card shadow-[0_8px_30px_rgba(0,0,0,0.12)]"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#121316] border border-[#D97706]/30 flex items-center justify-center shrink-0">
-                  <CouponTicket size={16} className="text-[#D97706]" aria-hidden="true" />
+                <div className="w-8 h-8 rounded-lg bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center shrink-0">
+                  <CouponTicket size={16} className="text-[#D4AF37]" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-[#D97706] block">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-[0.1em] text-[#D4AF37] block">
                     {selectedProduct.coupon ? 'Cupom no Anúncio' : 'Cupons Mercado Livre'}
                   </span>
-                  <p className="text-xs font-medium text-[#F1F2F5] truncate font-sans mt-0.5">
+                  <p className="text-xs font-medium text-white truncate font-sans mt-0.5">
                     {selectedProduct.coupon
                       ? formatCouponText(selectedProduct.coupon).display
                       : 'Testar descontos automáticos'}
@@ -1125,11 +1211,11 @@ export const Popup: React.FC = () => {
                     setTestingCoupons(false);
                   }
                 }}
-                className="h-8 px-3 rounded-lg bg-[#1E2028] hover:bg-[#262934] border border-[#2E323D] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none disabled:opacity-60 text-[#F1F2F5] text-xs font-semibold font-sans transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 btn-authority-secondary js-animate-btn"
+                className="h-8 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#D4AF37]/50 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none disabled:opacity-60 text-white text-xs font-semibold font-sans transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 btn-authority-secondary js-animate-btn"
               >
                 {testingCoupons ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97706]" aria-hidden="true" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" aria-hidden="true" />
                     <span>Testando...</span>
                   </>
                 ) : (
@@ -1138,11 +1224,45 @@ export const Popup: React.FC = () => {
               </button>
             </div>
 
-            {couponTestFeedback && (
-              <div className="text-[11px] px-3 py-2 rounded-lg bg-[#16181D] border border-[#D97706]/30 text-[#E5E7EB] font-sans">
-                {couponTestFeedback}
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {(testingCoupons || couponTestFeedback) && (
+                <motion.div
+                  key="coupon-dynamic-toast"
+                  role="status"
+                  aria-live="polite"
+                  initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.2, ease: [0.165, 0.84, 0.44, 1] }}
+                  className="relative overflow-hidden text-[11px] px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-[#D4AF37]/35 text-white/95 font-sans space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium leading-snug">
+                      {couponTestFeedback || 'Testando cupons na página do Mercado Livre...'}
+                    </span>
+                    {testingCoupons && (
+                      <span className="text-[10px] font-mono text-[#D4AF37] shrink-0">
+                        AUTO
+                      </span>
+                    )}
+                  </div>
+                  {testingCoupons && (
+                    <div className="w-full h-1 rounded-full bg-black/50 overflow-hidden">
+                      <motion.div
+                        className="h-full bg-[#D4AF37] rounded-full"
+                        initial={{ x: '-100%' }}
+                        animate={{ x: '100%' }}
+                        transition={{
+                          repeat: Infinity,
+                          duration: 1.15,
+                          ease: [0.645, 0.045, 0.355, 1],
+                        }}
+                      />
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <PriceAlertForm
               productId={selectedProduct.id}
@@ -1155,26 +1275,178 @@ export const Popup: React.FC = () => {
               coupon={selectedProduct.coupon}
             />
 
-            {/* Sugestões Contextuais Inteligentes: O Que Buscar no Mercado Livre para Combinar */}
-            {(() => {
-              const contextual = getContextualSuggestionsForProduct(
-                selectedProduct.name,
-                selectedProduct.category_name
-              );
-              if (contextual.length === 0) return null;
-              return (
-                <div className="pt-1">
-                  <KeywordSuggestions
-                    title="O Que Buscar no Mercado Livre para Combinar"
-                    subtitle="Sugestões curadas para compor o visual com esta peça"
-                    suggestions={contextual}
-                    onSelectKeyword={handleKeywordSelect}
-                    variant="cards"
-                    showExternalSearchCta={true}
-                  />
+            {/* Dossiê Sartorial Retrátil (Evita concorrência visual quando verificado; abre automaticamente se houver risco) */}
+            <div
+              id="curatorial-dossier-card"
+              className="bg-white/[0.03] border border-white/10 rounded-xl overflow-hidden js-animate-card shadow-[0_8px_30px_rgba(0,0,0,0.12)] transition-all duration-300"
+            >
+              <button
+                type="button"
+                id="btn-toggle-curatorial-dossier"
+                aria-expanded={isDossierOpen}
+                aria-controls="curatorial-dossier-body"
+                onClick={() => setIsDossierOpen((prev) => !prev)}
+                className="w-full p-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-7 h-7 rounded-lg bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center shrink-0">
+                    <AuthenticityShield size={15} className="text-[#D4AF37]" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-white uppercase tracking-[0.06em] truncate font-sans block">
+                      Dossiê Tecido &amp; Vendedor
+                    </span>
+                    <span className="text-[10px] text-[#94A3B8] font-mono block">
+                      {isDossierOpen ? 'Clique para recolher' : 'Clique para expandir auditoria'}
+                    </span>
+                  </div>
                 </div>
-              );
-            })()}
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {curatorialAnalysis?.triggered ? (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono font-bold text-[#F59E0B]">
+                      {curatorialAnalysis.badgeText || 'Risco Detectado'}
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-400">
+                      ✓ Verificado
+                    </span>
+                  )}
+                  <span
+                    className={`text-[10px] text-[#94A3B8] transition-transform duration-200 ${
+                      isDossierOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  >
+                    ▼
+                  </span>
+                </div>
+              </button>
+
+              <motion.div
+                id="curatorial-dossier-body"
+                initial={false}
+                animate={
+                  isDossierOpen
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: shouldReduceMotion ? 0 : -4 }
+                }
+                transition={{ duration: 0.2, ease: [0.165, 0.84, 0.44, 1] }}
+                className={`px-4 pb-4 space-y-3 border-t border-white/10 ${
+                  isDossierOpen ? 'block' : 'hidden'
+                }`}
+              >
+                {/* Status de Composição do Tecido */}
+                <div className="pt-3 space-y-1 text-left">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#CBD5E1]">
+                      Composição &amp; Matéria-Prima
+                    </span>
+                    <span className={`text-[10px] font-bold ${curatorialAnalysis?.alertaTecido ? 'text-[#F59E0B]' : 'text-emerald-400'}`}>
+                      {curatorialAnalysis?.alertaTecido ? 'Atenção ao Tecido' : 'Fibra Nobre Aprovada'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#E2E8F0] leading-relaxed font-sans">
+                    {curatorialAnalysis?.alertaTecido && curatorialAnalysis.stylistCritique
+                      ? curatorialAnalysis.stylistCritique
+                      : 'Peça confeccionada com estrutura adequada para durabilidade, caimento limpo e respirabilidade.'}
+                  </p>
+                </div>
+
+                {/* Status de Reputação do Vendedor */}
+                <div className="pt-2.5 border-t border-white/5 space-y-1 text-left">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#CBD5E1]">
+                      Reputação do Vendedor
+                    </span>
+                    <span className={`text-[10px] font-bold ${curatorialAnalysis?.alertaVendedor ? 'text-[#EF4444]' : 'text-emerald-400'}`}>
+                      {curatorialAnalysis?.alertaVendedor ? 'Risco de Entrega' : 'Vendedor Confiável'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#E2E8F0] leading-relaxed font-sans">
+                    {curatorialAnalysis?.alertaVendedor
+                      ? 'Vendedor sem medalha oficial MercadoLíder ou com pontuação inferior a 4.5★. Risco de atrasos, produto divergente ou cancelamento unilateral.'
+                      : 'Vendedor auditado com medalha de liderança e histórico consistente de expedição e qualidade no Mercado Livre.'}
+                  </p>
+                </div>
+
+                {/* Alternativa Recomendada pelo Stylist (se acionada) */}
+                {curatorialAnalysis?.curatedAlternative && (
+                  <div className="pt-3 border-t border-white/10 space-y-2.5 text-left">
+                    <div className="flex items-center gap-1.5 text-[#D4AF37] text-[10px] font-mono font-bold uppercase tracking-wider">
+                      <AuthenticityShield size={12} className="text-[#D4AF37]" aria-hidden="true" />
+                      <span>Alternativa Recomendada</span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {curatorialAnalysis.curatedAlternative.imageUrl && (
+                        <img
+                          src={curatorialAnalysis.curatedAlternative.imageUrl}
+                          alt={curatorialAnalysis.curatedAlternative.name}
+                          className="w-12 h-12 rounded-lg object-cover bg-black/50 border border-white/10 shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-xs font-semibold text-white truncate font-sans">
+                          {curatorialAnalysis.curatedAlternative.name}
+                        </h3>
+                        <p className="text-[11px] text-[#CBD5E1] font-sans mt-0.5">
+                          {curatorialAnalysis.curatedAlternative.sellerName || 'Vicenza Alfaiataria'} •{' '}
+                          <strong className="text-white font-mono">
+                            R$ {curatorialAnalysis.curatedAlternative.price.toFixed(2).replace('.', ',')}
+                          </strong>
+                        </p>
+                      </div>
+                    </div>
+
+                    {curatorialAnalysis.curatedAlternative.stylistVerdict && (
+                      <p className="text-[10.5px] italic text-[#CBD5E1] font-sans border-l-2 border-[#D4AF37]/40 pl-2">
+                        "{curatorialAnalysis.curatedAlternative.stylistVerdict}"
+                      </p>
+                    )}
+
+                    <a
+                      href={curatorialAnalysis.curatedAlternative.affiliateUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        sendLogAffiliateClick({
+                          product_id: curatorialAnalysis.curatedAlternative!.id,
+                          clicked_url: curatorialAnalysis.curatedAlternative!.affiliateUrl,
+                          source: 'sidepanel_curadoria',
+                          reason: curatorialAnalysis.reason,
+                        });
+                      }}
+                      className="w-full h-8 rounded-lg bg-[#D4AF37] hover:bg-[#E5C358] text-[#0A0C14] text-xs font-bold font-sans flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none shadow-md"
+                    >
+                      <span>Ver Alternativa Recomendada</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                )}
+
+                {/* Sugestões Contextuais Inteligentes dentro da Gaveta Retrátil */}
+                {(() => {
+                  const contextual = getContextualSuggestionsForProduct(
+                    selectedProduct.name,
+                    selectedProduct.category_name
+                  );
+                  if (contextual.length === 0) return null;
+                  return (
+                    <div className="pt-3 border-t border-white/10">
+                      <KeywordSuggestions
+                        title="O Que Buscar no Mercado Livre para Combinar"
+                        subtitle="Sugestões curadas para compor o visual com esta peça"
+                        suggestions={contextual}
+                        onSelectKeyword={handleKeywordSelect}
+                        variant="cards"
+                        showExternalSearchCta={true}
+                      />
+                    </div>
+                  );
+                })()}
+              </motion.div>
+            </div>
           </div>
         ) : (
           /* Tela Inicial do SidePanel: Atalho do Anúncio Ativo (se houver) + Catálogo Curado */
@@ -1191,22 +1463,22 @@ export const Popup: React.FC = () => {
                   }
                 }}
                 aria-label={`Ver anúncio da aba atual: ${liveTabContext.title}`}
-                className="p-3.5 bg-[#16181D] border border-[#C85A32]/45 hover:border-[#C85A32] rounded-lg transition-colors cursor-pointer flex items-center justify-between gap-3 group js-animate-card focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+                className="p-3.5 bg-white/[0.03] border border-[#3B82F6]/40 hover:border-[#3B82F6] rounded-xl transition-colors cursor-pointer flex items-center justify-between gap-3 group js-animate-card focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none shadow-[0_8px_30px_rgba(0,0,0,0.12)]"
               >
                 <div className="min-w-0 space-y-0.5">
-                  <span className="text-[10px] font-mono font-semibold text-[#C85A32] uppercase tracking-[0.1em] block">
+                  <span className="text-[10px] font-mono font-bold text-[#3B82F6] uppercase tracking-[0.1em] block">
                     Anúncio na Aba Atual
                   </span>
-                  <h3 className="text-xs font-semibold text-[#F1F2F5] truncate font-sans">
+                  <h2 className="text-xs font-semibold text-white truncate font-sans">
                     {liveTabContext.title}
-                  </h3>
+                  </h2>
                   {liveTabContext.price && liveTabContext.price > 0 ? (
                     <p className="text-[11px] text-[#CBD5E1] font-sans tabular-nums">
                       R$&nbsp;{liveTabContext.price.toFixed(2).replace('.', ',')}
                     </p>
                   ) : null}
                 </div>
-                <span className="text-xs font-semibold text-[#C85A32] flex items-center gap-1 shrink-0">
+                <span className="text-xs font-bold text-[#3B82F6] flex items-center gap-1 shrink-0">
                   Ver <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               </div>
@@ -1220,67 +1492,103 @@ export const Popup: React.FC = () => {
               searchFilter={searchTerm}
             />
 
-            {/* 2. Hub Consultivo de Inteligência & Refinamentos de Termos */}
+            {/* 2. Hub Consultivo Retrátil de Inteligência & Refinamentos de Termos */}
             {(() => {
               const refinementData = getSearchRefinements(searchTerm);
+              const isOpen = isConsultiveHubOpen || Boolean(searchTerm.trim());
               return (
-                <div className="space-y-4 pt-2 border-t border-[#262830]">
-                  {/* Banner Consultivo de Inteligência de Busca */}
-                  <div className="p-3.5 rounded-lg bg-[#16181D] border border-[#262830] space-y-1.5 js-animate-card">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-[#C85A32]">
+                <div className="pt-2 border-t border-[#262830]">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls="consultive-search-hub-drawer"
+                    onClick={() => setIsConsultiveHubOpen((prev) => !prev)}
+                    className="w-full p-3 rounded-xl bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+                  >
+                    <div>
+                      <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-[#C85A32] block">
                         {refinementData.categoryTitle}
                       </span>
-                      {searchTerm && (
-                        <button
-                          type="button"
-                          onClick={() => setSearchTerm('')}
-                          className="text-[10px] font-mono text-[#94A3B8] hover:text-[#C85A32] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1"
-                        >
-                          Limpar busca
-                        </button>
-                      )}
+                      <span className="text-xs font-semibold text-[#F1F2F5] font-sans">
+                        Termos Refinados &amp; Combinações de Busca
+                      </span>
                     </div>
-                    <p className="text-xs text-[#D1D5DB] leading-relaxed font-sans">
-                      {refinementData.stylistAdvice}
-                    </p>
-                  </div>
+                    <span
+                      className={`text-[10px] text-[#94A3B8] transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    >
+                      ▼
+                    </span>
+                  </button>
 
-                  {/* Seção 1: Termos Refinados para Buscar no Mercado Livre */}
-                  <KeywordSuggestions
-                    title={
-                      searchTerm
-                        ? `Termos Refinados para "${searchTerm}"`
-                        : 'Termos de Alta Conversão no Mercado Livre'
+                  <motion.div
+                    id="consultive-search-hub-drawer"
+                    initial={false}
+                    animate={
+                      isOpen
+                        ? { opacity: 1, y: 0 }
+                        : { opacity: 0, y: shouldReduceMotion ? 0 : -4 }
                     }
-                    subtitle="Clique para pesquisar na aba ativa ou use o botão para copiar o termo"
-                    suggestions={refinementData.refinements}
-                    onSelectKeyword={handleKeywordSelect}
-                    variant="cards"
-                    showExternalSearchCta={true}
-                    showCopyCta={true}
-                  />
-
-                  {/* Seção 2: Peças Complementares para Buscar a Seguir (Cross-Matching) */}
-                  {refinementData.complements.length > 0 && (
-                    <div className="pt-1">
-                      <KeywordSuggestions
-                        title="O Que Buscar a Seguir para Combinar"
-                        subtitle="Peças curingas que elevam a composição desta categoria"
-                        suggestions={refinementData.complements}
-                        onSelectKeyword={handleKeywordSelect}
-                        variant="cards"
-                        showExternalSearchCta={true}
-                        showCopyCta={true}
-                      />
+                    transition={{ duration: 0.2, ease: [0.165, 0.84, 0.44, 1] }}
+                    className={`space-y-4 pt-3 ${isOpen ? 'block' : 'hidden'}`}
+                  >
+                    {/* Banner Consultivo de Inteligência de Busca */}
+                    <div className="p-3.5 rounded-lg bg-[#16181D] border border-[#262830] space-y-1.5 js-animate-card">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.1em] text-[#C85A32]">
+                          Diretriz Sartorial
+                        </span>
+                        {searchTerm && (
+                          <button
+                            type="button"
+                            onClick={() => setSearchTerm('')}
+                            className="text-[10px] font-mono text-[#94A3B8] hover:text-[#C85A32] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1"
+                          >
+                            Limpar busca
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#D1D5DB] leading-relaxed font-sans">
+                        {refinementData.stylistAdvice}
+                      </p>
                     </div>
-                  )}
 
-                  {/* Seção 3: Pilares de Estilo Masculino (Atalhos Rápidos) */}
-                  {searchTerm && (
+                    {/* Seção 1: Termos Refinados para Buscar no Mercado Livre */}
+                    <KeywordSuggestions
+                      title={
+                        searchTerm
+                          ? `Termos Refinados para "${searchTerm}"`
+                          : 'Termos de Alta Conversão no Mercado Livre'
+                      }
+                      subtitle="Clique para pesquisar na aba ativa ou use o botão para copiar o termo"
+                      suggestions={refinementData.refinements}
+                      onSelectKeyword={handleKeywordSelect}
+                      variant="cards"
+                      showExternalSearchCta={true}
+                      showCopyCta={true}
+                    />
+
+                    {/* Seção 2: Peças Complementares para Buscar a Seguir (Cross-Matching) */}
+                    {refinementData.complements.length > 0 && (
+                      <div className="pt-1">
+                        <KeywordSuggestions
+                          title="O Que Buscar a Seguir para Combinar"
+                          subtitle="Peças curingas que elevam a composição desta categoria"
+                          suggestions={refinementData.complements}
+                          onSelectKeyword={handleKeywordSelect}
+                          variant="cards"
+                          showExternalSearchCta={true}
+                          showCopyCta={true}
+                        />
+                      </div>
+                    )}
+
+                    {/* Seção 3: Pilares de Estilo Masculino (Atalhos Rápidos) */}
                     <div className="pt-1">
                       <KeywordSuggestions
-                        title="Explorar Outros Pilares de Estilo"
+                        title="Sugestões de Busca por Pilar no Mercado Livre"
                         suggestions={INITIAL_PILLAR_KEYWORDS}
                         selectedQuery={searchTerm}
                         onSelectKeyword={handleKeywordSelect}
@@ -1289,18 +1597,13 @@ export const Popup: React.FC = () => {
                         showCopyCta={true}
                       />
                     </div>
-                  )}
+                  </motion.div>
                 </div>
               );
             })()}
           </div>
         )}
-      </div>
-
-      <footer className="h-10 px-4 bg-[#121316] border-t border-[#22242B] flex items-center justify-between text-[10px] text-[#94A3B8] shrink-0 font-mono relative z-10">
-        <span className="tracking-[0.12em] uppercase text-[#94A3B8]">FORTUNATO</span>
-        <span>Radar Mercado Livre</span>
-      </footer>
+      </main>
     </div>
   );
 };

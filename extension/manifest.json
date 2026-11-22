@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "FORTUNATO — O Parceiro do Drip & Desconto",
+  "name": "FORTUNATO — Radar de Preço Real & Estilo Masculino",
+  "short_name": "FORTUNATO",
   "version": "1.0.0",
-  "description": "Seu copiloto de compras para se vestir bem pagando pouco. Achados de roupas, tênis e perfumes com radar de preços e cupons marotos.",
+  "description": "Monitore o preço real de 90 dias no Mercado Livre, ative cupons testados em 1 clique e vista-se com elegância pagando o valor justo.",
   "permissions": [
     "sidePanel",
     "storage",
@@ -65,7 +66,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "FORTUNATO — O Parceiro do Drip & Desconto",
+    "default_title": "FORTUNATO — Radar de Preços e Cupons Verificados",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

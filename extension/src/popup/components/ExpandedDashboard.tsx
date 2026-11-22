@@ -11,13 +11,12 @@ import {
   AccessedProduct,
   SavedWatchlistItem,
 } from '../../services/storage.ts';
-import { apiRegisterLeadAndAlert } from '../../services/api.ts';
+import { apiRegisterLeadAndAlert, apiSubscribeNewsletter } from '../../services/api.ts';
 import {
   getFishedProductsForPieces,
   FishedCapsuleProduct,
 } from '../../data/curatedCapsuleProducts.ts';
 import { ShaderBackground } from './ShaderBackground.tsx';
-import { PuckStudio } from '../../editor/PuckStudio.tsx';
 import {
   CheckCircle2,
   ArrowLeft,
@@ -28,6 +27,7 @@ import {
   Mail,
   ExternalLink,
   Palette,
+  Star,
   Layers,
   Check,
   TrendingDown,
@@ -74,7 +74,6 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
   const [emailInput, setEmailInput] = useState('');
   const [saasAlertSuccess, setSaasAlertSuccess] = useState(false);
   const [isSubmittingEmail, setIsSubmittingEmail] = useState(false);
-  const [isPuckEditorOpen, setIsPuckEditorOpen] = useState(false);
 
   // Carrega Perfil e Histórico do Storage Local
   useEffect(() => {
@@ -297,17 +296,32 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
       const prodId = firstProd?.id || 'elite-bot-consultoria';
       const targetPrice = firstProd?.price || 199.0;
 
-      await apiRegisterLeadAndAlert({
-        p_product_id: prodId,
-        p_target_price: targetPrice,
-        p_email: emailInput.trim(),
-        product_name: firstProd?.title || 'Consultoria Fortunato Drip & Preço',
-        current_price: targetPrice,
-        store_name: 'Mercado Livre',
-        affiliate_url: firstProd?.url || 'https://www.mercadolivre.com.br',
-        coupon: firstProd?.coupon,
-        lowest_price_90d: firstProd?.lowestPrice90d,
-      });
+      const mappedPillar =
+        priorityCategory === 'footwear'
+          ? 'footwear_accessories'
+          : priorityCategory === 'perfumes'
+            ? 'fragrance'
+            : 'wardrobe_basics';
+
+      await Promise.all([
+        apiRegisterLeadAndAlert({
+          p_product_id: prodId,
+          p_target_price: targetPrice,
+          p_email: emailInput.trim(),
+          product_name: firstProd?.title || 'Consultoria Fortunato Drip & Preço',
+          current_price: targetPrice,
+          store_name: 'Mercado Livre',
+          affiliate_url: firstProd?.url || 'https://www.mercadolivre.com.br',
+          coupon: firstProd?.coupon,
+          lowest_price_90d: firstProd?.lowestPrice90d,
+        }),
+        apiSubscribeNewsletter({
+          email: emailInput.trim(),
+          archetype: profile?.archetype,
+          preferred_pillar: mappedPillar,
+          source: 'expanded_dashboard',
+        }),
+      ]);
       setSaasAlertSuccess(true);
     } catch {
       setSaasAlertSuccess(true);
@@ -317,10 +331,6 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
   };
 
   const isMonitored = (id: string) => savedProducts.some((p) => p.id === id);
-
-  if (isPuckEditorOpen) {
-    return <PuckStudio onBack={() => setIsPuckEditorOpen(false)} />;
-  }
 
   return (
     <div className="relative w-full min-h-screen bg-[#0E0F12] text-[#F1F2F5] font-sans selection:bg-[#C85A32] selection:text-white overflow-x-hidden">
@@ -343,20 +353,15 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
               <span>Tela Inicial</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onExitExpanded}
-            aria-label="FORTUNATO - Tela Inicial"
-            className="flex items-center gap-3 text-left min-w-0 cursor-pointer hover:opacity-90 transition-opacity rounded-lg focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
-          >
+          <div className="flex items-center gap-3 text-left min-w-0">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#16181D] border border-[#262830] shrink-0">
               <FortunatoMark size={26} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm tracking-[0.16em] text-[#F1F2F5] font-display uppercase truncate">
+                <h1 className="font-bold text-sm tracking-[0.16em] text-[#F1F2F5] font-display uppercase truncate">
                   FORTUNATO
-                </span>
+                </h1>
                 <span className="hidden sm:inline-block text-[11px] font-mono font-semibold text-[#E46F45] tracking-[0.12em] uppercase shrink-0">
                   ACERVO SEED • PEÇAS ESSENCIAIS
                 </span>
@@ -365,36 +370,14 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                 Consultoria Sartorial • Radar Mercado Livre
               </span>
             </div>
-          </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-3 text-xs font-mono shrink-0">
-          <button
-            type="button"
-            id="fortunato-btn-open-puck"
-            onClick={() => setIsPuckEditorOpen(true)}
-            className="h-8 px-3 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#F1F2F5] text-xs font-sans font-medium flex items-center gap-2 transition-colors js-animate-btn cursor-pointer"
-            title="Abrir Editor Visual Drag-and-Drop (Puck)"
-          >
-            <Layers className="w-3.5 h-3.5 text-[#C85A32]" aria-hidden="true" />
-            <span>Editor Vitrine (Puck)</span>
-          </button>
           <span className="hidden md:inline-flex items-center gap-2 text-[#94A3B8] bg-[#16181D] px-3 py-1.5 rounded-lg border border-[#262830]">
             <AuthenticityShield size={14} className="text-[#C85A32]" aria-hidden="true" />
             <span>Radar Mercado Livre</span>
           </span>
-          {profile && (
-            <button
-              type="button"
-              onClick={handleResetQuiz}
-              aria-label="Refazer Diagnóstico de Estilo"
-              className="h-8 px-3 rounded-lg bg-[#16181D] hover:bg-[#1E2028] border border-[#262830] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#94A3B8] hover:text-[#F1F2F5] text-xs font-sans font-medium flex items-center gap-2 transition-colors js-animate-btn cursor-pointer"
-              title="Refazer Diagnóstico de Estilo"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Refazer Teste</span>
-            </button>
-          )}
         </div>
       </header>
 
@@ -646,10 +629,11 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                 <button
                   type="button"
                   onClick={handleResetQuiz}
-                  aria-label="Alterar respostas do diagnóstico de estilo"
-                  className="h-8 px-3 rounded-lg bg-[#121316] border border-[#262830] hover:bg-[#1E2028] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-xs text-[#94A3B8] hover:text-[#F1F2F5] transition-colors cursor-pointer js-animate-btn"
+                  aria-label="Refazer diagnóstico de estilo"
+                  className="h-8 px-3 rounded-lg bg-[#121316] border border-[#262830] hover:bg-[#1E2028] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-xs text-[#94A3B8] hover:text-[#F1F2F5] flex items-center gap-1.5 transition-colors cursor-pointer js-animate-btn"
                 >
-                  Alterar Respostas
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Refazer Diagnóstico</span>
                 </button>
               </div>
             </div>
@@ -725,7 +709,7 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                     </span>
                   </div>
                   <p className="text-xs text-[#CBD5E1] mt-0.5">
-                    Anúncios auditados com vendedores MercadoLíder/Oficiais, nota 4.6★+ e envio Full para o seu arquétipo.
+                    Anúncios auditados com vendedores MercadoLíder/Oficiais, nota 4.6+ e envio Full para o seu arquétipo.
                   </p>
                 </div>
               </div>
@@ -774,8 +758,9 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
                           </div>
 
                           <div className="absolute top-2 right-2">
-                            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-[4px] bg-[#121316]/90 border border-[#262830] text-[#E5E7EB] backdrop-blur-sm">
-                              ★ {item.ratingAverage}
+                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-[4px] bg-[#121316]/90 border border-[#262830] text-[#E5E7EB] backdrop-blur-sm">
+                              <Star className="w-2.5 h-2.5 text-[#D97706] fill-[#D97706]" />
+                              {item.ratingAverage}
                             </span>
                           </div>
                         </div>
@@ -1069,79 +1054,6 @@ export const ExpandedDashboard: React.FC<ExpandedDashboardProps> = ({ onExitExpa
               <span>Foco exclusivo no Mercado Livre</span>
               <span className="text-[#94A3B8]">•</span>
               <span>Cancele a qualquer momento</span>
-            </div>
-          </div>
-        </section>
-
-        {/* BLOCO 5: GUIA DE ALFAIATARIA & ESTILO */}
-        <section className="bg-[#16181D] border border-[#262830] rounded-lg p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#262830] pb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#121316] border border-[#262830] flex items-center justify-center text-[#C85A32] shrink-0">
-                <TailorMeasure size={18} strokeWidth={1.75} aria-hidden="true" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#F1F2F5] text-sm tracking-wide">
-                    GUIA DE ALFAIATARIA & ESTILO
-                  </span>
-                  <span className="text-[10px] bg-[#121316] text-[#C85A32] border border-[#C85A32]/40 rounded-[6px] px-2 py-0.5 font-semibold font-mono">
-                    CURADORIA
-                  </span>
-                </div>
-                <p className="text-xs text-[#CBD5E1] mt-0.5">
-                  Diretrizes de caimento sartorial e combinações complementares de peças para o seu perfil.
-                </p>
-              </div>
-            </div>
-
-            <a
-              href="https://homemacimadamedia.com/artigos/camisa-linho-guia-estilo"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Ver artigos e análises no blog Homem Acima da Média (abre em nova aba)"
-              className="text-xs text-[#C85A32] hover:text-[#D97706] font-semibold flex items-center gap-1.5 shrink-0 transition-colors focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
-            >
-              <span>Ver Artigos & Análises no Blog</span>
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            </a>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-[#121316] border border-[#262830] rounded-lg p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#F1F2F5] text-xs">Calça Jeans Escura Slim Masculina</span>
-                <span className="text-xs font-bold text-[#F1F2F5] tabular-nums whitespace-nowrap">R$&nbsp;189,90</span>
-              </div>
-              <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                Peça curinga versátil para elevar sua presença visual no trabalho e momentos de lazer sem parecer formal demais.
-              </p>
-              <div className="pt-2 border-t border-[#262830] mt-2">
-                <p className="text-[11px] text-[#CBD5E1] leading-snug">
-                  <span className="text-[#C85A32] font-mono font-semibold uppercase tracking-wider text-[10px] mr-2">
-                    Consultoria
-                  </span>
-                  Barra no início do peito do calçado para manter a linha vertical limpa.
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-[#121316] border border-[#262830] rounded-lg p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#F1F2F5] text-xs">Camiseta Preta Tech Modal Gola Redonda</span>
-                <span className="text-xs font-bold text-[#F1F2F5] tabular-nums whitespace-nowrap">R$&nbsp;79,90</span>
-              </div>
-              <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                Camiseta de alta respirabilidade e toque macio para compor camadas com camisas de linho abertas ou jaquetas.
-              </p>
-              <div className="pt-2 border-t border-[#262830] mt-2">
-                <p className="text-[11px] text-[#CBD5E1] leading-snug">
-                  <span className="text-[#C85A32] font-mono font-semibold uppercase tracking-wider text-[10px] mr-2">
-                    Consultoria
-                  </span>
-                  Gola firme e costura milimetricamente alinhada à ponta do ombro.
-                </p>
-              </div>
             </div>
           </div>
         </section>

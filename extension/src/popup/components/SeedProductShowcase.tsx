@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CURATED_FISHED_PRODUCTS,
   FishedCapsuleProduct,
+  resolveProductFallbackSvg,
 } from '../../data/curatedCapsuleProducts.ts';
-import { ExternalLink, Bell, Check, Sparkles, Filter } from 'lucide-react';
+import { resolveAdImage } from '../../data/productImageOverrides.ts';
+import { ExternalLink, Bell, Check, Star } from 'lucide-react';
 
 interface SeedProductShowcaseProps {
   onMonitorProduct: (product: FishedCapsuleProduct) => Promise<void>;
@@ -24,6 +26,36 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
 }) => {
   const [selectedPillar, setSelectedPillar] = useState<PillarFilter>('all');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [liveThumbnails, setLiveThumbnails] = useState<Record<string, string>>({});
+
+  // Estratégia Híbrida Blindada: busca miniatura real (http2.mlstatic.com) quando online
+  // e mantém o croqui técnico SVG local como fallback instantâneo se offline/bloqueado.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (const prod of CURATED_FISHED_PRODUCTS) {
+        if (cancelled) break;
+        try {
+          const q = encodeURIComponent(prod.name);
+          const res = await fetch(
+            `https://api.mercadolibre.com/sites/MLB/search?q=${q}&limit=1`
+          );
+          if (!res.ok) continue;
+          const json = await res.json();
+          const thumb: string | undefined = json?.results?.[0]?.thumbnail;
+          if (thumb && !cancelled) {
+            const hiRes = thumb.replace(/^http:\/\//i, 'https://').replace(/-I\.jpg$/i, '-V.jpg');
+            setLiveThumbnails((prev) => ({ ...prev, [prod.id]: hiRes }));
+          }
+        } catch {
+          // Mantém fallback SVG local silenciosamente
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filterProducts = () => {
     let list = CURATED_FISHED_PRODUCTS;
@@ -72,7 +104,7 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
             <span className="text-[11px] font-mono font-semibold text-[#E46F45] tracking-[0.12em] uppercase">
               ACERVO SEED • PEÇAS ESSENCIAIS
             </span>
-            <span className="text-[9.5px] font-mono text-[#D97706] bg-[#D97706]/10 border border-[#D97706]/30 px-1.5 py-0.2 rounded font-semibold">
+            <span className="text-[9.5px] font-sans text-[#CBD5E1] bg-[#16181D] border border-[#262830] px-1.5 py-0.5 rounded font-semibold">
               Verificadas
             </span>
           </div>
@@ -141,33 +173,40 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                 {/* Linha Superior: Foto + Badges + Metadados */}
                 <div className="flex gap-3 items-start min-w-0">
                   <div className="relative w-16 h-16 rounded-lg bg-[#121316] border border-[#262830] overflow-hidden shrink-0 flex items-center justify-center">
-                    {item.imageUrl && !brokenImages[item.id] ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        width={64}
-                        height={64}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                        onError={() =>
-                          setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
-                        }
-                      />
-                    ) : (
-                      <div className="text-xs font-mono font-bold text-[#C85A32]">
-                        {item.name.charAt(0)}
-                      </div>
-                    )}
+                    {(() => {
+                      const fallbackSvg = item.imageUrl || resolveProductFallbackSvg(item.name);
+                      const overrideImg = resolveAdImage(item.id);
+                      const activeSrc =
+                        !brokenImages[item.id] && (overrideImg || liveThumbnails[item.id])
+                          ? overrideImg || liveThumbnails[item.id]
+                          : fallbackSvg;
+                      return (
+                        <img
+                          src={activeSrc}
+                          alt={item.name}
+                          width={64}
+                          height={64}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (img.src !== fallbackSvg && !img.src.endsWith(fallbackSvg.replace(/^\.?\//, ''))) {
+                              setBrokenImages((prev) => ({ ...prev, [item.id]: true }));
+                            }
+                          }}
+                        />
+                      );
+                    })()}
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[9px] font-mono font-semibold uppercase tracking-wider text-[#C85A32]">
+                      <span className="text-[9.5px] font-sans font-semibold uppercase tracking-wider text-[#94A3B8]">
                         {item.pieceCategory}
                       </span>
                       {item.sellerType === 'official_store' && (
-                        <span className="text-[9px] font-mono text-[#D97706] bg-[#D97706]/10 px-1 py-0.2 rounded font-semibold">
+                        <span className="text-[9px] font-sans text-[#E2E8F0] bg-[#121316] border border-[#262830] px-1.5 py-0.2 rounded font-semibold">
                           OFICIAL
                         </span>
                       )}
@@ -176,12 +215,13 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                           FULL
                         </span>
                       )}
-                      <span className="text-[9px] font-mono text-[#94A3B8] ml-auto">
-                        ★ {item.ratingAverage}
+                      <span className="inline-flex items-center gap-0.5 text-[9px] font-mono text-[#94A3B8] ml-auto">
+                        <Star className="w-2.5 h-2.5 text-[#D97706] fill-[#D97706]" />
+                        {item.ratingAverage}
                       </span>
                     </div>
 
-                    <h4 className="text-xs font-semibold text-[#F1F2F5] leading-snug line-clamp-2 font-sans group-hover:text-[#C85A32] transition-colors">
+                    <h4 className="text-xs font-semibold text-[#F1F2F5] leading-snug line-clamp-2 font-sans transition-colors">
                       {item.name}
                     </h4>
 
