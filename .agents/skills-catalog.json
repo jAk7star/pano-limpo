@@ -1,0 +1,256 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-11-22T15:22:00Z",
+  "workbookId": "fortunato-skills-and-architecture-workbook",
+  "title": "Fortunato (Elite-Bot) — Planilha Mestre de Skills & Arquitetura MV3 + Supabase",
+  "sheets": {
+    "skillsRouting": [
+      {
+        "id": "SK-01",
+        "command": "/fortunato-ux-motion",
+        "triad": "1. UX, Motion & A11y (Local)",
+        "priority": "Core",
+        "whenToUse": "Ao criar, editar ou revisar telas do SidePanel (Popup.tsx, Header.tsx, ExpandedDashboard.tsx) ou o widget Shadow DOM (content-script/index.ts), animações retráteis estilo Méliuz e contraste WCAG 2.2 AAA.",
+        "whenNotToUse": "NÃO usar para migrações SQL, Edge Functions do Supabase ou diagnóstico puramente de backend.",
+        "targetFiles": "extension/src/popup/**, extension/src/content-script/index.ts",
+        "verification": "npx tsx tests/test_r1_accessibility.ts && npx tsx tests/adversarial_m3_2_shadow_dom_a11y.ts"
+      },
+      {
+        "id": "SK-02",
+        "command": "/fortunato-system-architecture",
+        "triad": "3. Arquitetura & Supabase (Local)",
+        "priority": "Core",
+        "whenToUse": "Ao alterar o barramento MV3 (messaging.ts, storage.ts, background/index.ts), sincronização Tab-First, schema fortunato no Supabase Cloud, Edge Functions (send-newsletter, r), pg_cron ou a planilha Univer no architecture-lab.html.",
+        "whenNotToUse": "NÃO usar para ajustes puramente cosméticos de CSS ou copywriting sem impacto em estado/dados.",
+        "targetFiles": "extension/src/services/**, extension/src/background/**, supabase/**, .ua/knowledge-graph.json",
+        "verification": "npx tsx tests/e2e_harness.ts && npx tsx tests/stress_content_script_r2.ts"
+      },
+      {
+        "id": "SK-03",
+        "command": "/nielsen-heuristics-audit",
+        "triad": "1. UX, Motion & A11y",
+        "priority": "Core",
+        "whenToUse": "Ao analisar screenshots da extensão para caçar redundâncias visuais, botões duplicados, excesso de cabeçalhos/rodapés e sobrecarga cognitiva (Heurísticas H4 Consistência e H8 Minimalismo).",
+        "whenNotToUse": "NÃO usar sem uma tela, captura ou componente visual concreto para avaliar.",
+        "targetFiles": "extension/src/popup/Popup.tsx, extension/src/popup/components/**",
+        "verification": "Relatório estruturado H1-H10 (Severidade 0 a 4)"
+      },
+      {
+        "id": "SK-04",
+        "command": "/redesign-screen + /search (Mobbin)",
+        "triad": "1. UX, Motion & A11y",
+        "priority": "Core",
+        "whenToUse": "Quando precisar de referências reais de apps de produção (ex: Méliuz, Dynamic Island, drawers compactos) para redesenhar um fluxo com evidência visual.",
+        "whenNotToUse": "NÃO usar para mudanças de backend ou quando o layout já está aprovado e só precisa de bugfix.",
+        "targetFiles": "extension/src/popup/**, extension/src/content-script/index.ts",
+        "verification": "Job Walk (6 checagens) + evidência visual"
+      },
+      {
+        "id": "SK-05",
+        "command": "/a11y-debugging",
+        "triad": "1. UX, Motion & A11y",
+        "priority": "Core",
+        "whenToUse": "Ao validar árvore semântica WAI-ARIA (tablist, dialog, switch, status), navegação por teclado (Tab, ArrowLeft/Right, Enter, Space, Esc), foco visível e contraste WCAG 2.2 AAA.",
+        "whenNotToUse": "NÃO usar para tarefas sem interface HTML/JSX ou Shadow DOM.",
+        "targetFiles": "extension/src/popup/**, studio/src/components/UnslopModal.tsx, extension/src/content-script/index.ts",
+        "verification": "npx tsx tests/test_r1_accessibility.ts (20/20)"
+      },
+      {
+        "id": "SK-06",
+        "command": "/web-animation-design + /crewdeck-design",
+        "triad": "2. Motion, UI & Ícones",
+        "priority": "Core",
+        "whenToUse": "Ao implementar ou revisar animações GPU-Only Zero-Reflow (translate3d, scale3d, opacity), curvas cubic-bezier(0.165, 0.84, 0.44, 1), grid 8px e estética Sartorial Matte (zero pontos neon).",
+        "whenNotToUse": "NÃO animar propriedades que causam Layout Reflow contínuo (top, left, width, height, margin) nem ações vistas >100x/dia com duração >220ms.",
+        "targetFiles": "extension/src/content-script/index.ts, extension/src/popup/Popup.tsx",
+        "verification": "Tabela obrigatória Before / After / Raciocínio"
+      },
+      {
+        "id": "SK-07",
+        "command": "/rare-ui + /paper-shaders",
+        "triad": "2. Motion, UI & Ícones",
+        "priority": "Core",
+        "whenToUse": "Ao integrar micro-componentes com física de mola em motion/react (AnimatedTabs, Dynamic Island Coupon Toast, LiquidTooltip) ou fundos/bordas WebGL2 (@paper-design/shaders-react).",
+        "whenNotToUse": "NÃO instanciar múltiplos canvas WebGL simultâneos em listas de produtos; respeitar prefers-reduced-motion.",
+        "targetFiles": "extension/src/popup/components/ShaderBackground.tsx, extension/src/popup/Popup.tsx",
+        "verification": "npm --prefix extension run build"
+      },
+      {
+        "id": "SK-08",
+        "command": "/modular-icon-copilot",
+        "triad": "2. Motion, UI & Ícones",
+        "priority": "Sob Demanda",
+        "whenToUse": "Ao criar, refinar ou auditar ícones SVG, favicons (16px, 32px, 48px, 128px) e símbolos da marca (FortunatoMark) com Superelipse G3 (case Itaú), massa óptica e pixel snapping.",
+        "whenNotToUse": "NÃO usar geração de imagem rasterizada por IA para ícones de UI.",
+        "targetFiles": "extension/src/popup/components/icons/CustomIcons.tsx, extension/public/icons/**",
+        "verification": "npx tsx tests/static_integrity.test.ts"
+      },
+      {
+        "id": "SK-09",
+        "command": "/understand-anything",
+        "triad": "3. Arquitetura & Supabase",
+        "priority": "Core",
+        "whenToUse": "Ao mapear dependências entre módulos, atualizar o grafo .ua/knowledge-graph.json, inspecionar o Blast Radius antes de refatorações ou evoluir o simulador em extension/architecture-lab.html.",
+        "whenNotToUse": "NÃO embutir o visualizador de grafo dentro do bundle de produção da extensão (manter 0 bytes em dist/popup-*.js).",
+        "targetFiles": ".ua/knowledge-graph.json, extension/architecture-lab.html, extension/src/editor/architectureLab.tsx",
+        "verification": "npm --prefix extension run arch-lab"
+      },
+      {
+        "id": "SK-10",
+        "command": "/cloudflare-security-audit + /lgpd-skills",
+        "triad": "3. Arquitetura & Supabase",
+        "priority": "Core",
+        "whenToUse": "Ao auditar permissões do manifest.json, políticas RLS do schema fortunato no Supabase, sanitização anti-XSS (escapeHtml), consentimento LGPD e descadastro em 1 clique (/r?action=unsubscribe).",
+        "whenNotToUse": "NÃO expor service_role key no cliente nem usar DDL destrutivo (DROP) sem necessidade em migrações.",
+        "targetFiles": "extension/manifest.json, supabase/migrations/**, supabase/functions/**, docs/privacy.html",
+        "verification": "npx tsx tests/e2e_harness.ts (64/64)"
+      },
+      {
+        "id": "SK-11",
+        "command": "/visual-motion-lab-test",
+        "triad": "2. Motion, UI & Ícones (Local)",
+        "priority": "Sob Demanda",
+        "whenToUse": "Apenas para rodar o runbook de verificação econômica (verify-lab.ps1) quando alterar o landing-lab.html, ShaderButton.tsx ou editor Puck externo.",
+        "whenNotToUse": "NÃO usar para criar features novas nem reintroduzir o editor Puck dentro da extensão Chrome.",
+        "targetFiles": "extension/landing-lab.html, extension/src/editor/landingLab.tsx, studio/**",
+        "verification": "powershell -File .agents/skills/visual-motion-lab-test/scripts/verify-lab.ps1"
+      }
+    ],
+    "architectureContracts": [
+      {
+        "layer": "1. Content Script & Shadow DOM",
+        "module": "extension/src/content-script/index.ts",
+        "contract": "SYNC_ACTIVE_TAB_DOM / #ham-upgrade-host (:host { all: initial; })",
+        "primarySkill": "/fortunato-ux-motion",
+        "auditSkill": "/a11y-debugging",
+        "testSuite": "tests/stress_content_script_r2.ts",
+        "testCount": 21
+      },
+      {
+        "layer": "1. Content Script & Shadow DOM",
+        "module": "extension/src/content-script/index.ts (Salva-Compras)",
+        "contract": "analyzeSalvaCompras (Auditoria Tecido & Reputação Vendedor)",
+        "primarySkill": "/fortunato-ux-motion",
+        "auditSkill": "/nielsen-heuristics-audit",
+        "testSuite": "tests/adversarial_m3_2_shadow_dom_a11y.ts",
+        "testCount": 23
+      },
+      {
+        "layer": "1. Content Script & Shadow DOM",
+        "module": "extension/src/services/couponTester.ts",
+        "contract": "START_AUTO_COUPON_TEST (CouponTesterEngine)",
+        "primarySkill": "/fortunato-system-architecture",
+        "auditSkill": "/cloudflare-security-audit",
+        "testSuite": "tests/tier4_real_world.test.ts",
+        "testCount": 8
+      },
+      {
+        "layer": "2. Barramento & Storage MV3",
+        "module": "extension/src/services/messaging.ts",
+        "contract": "CHECK_PRODUCT / TRACK_ITEM / LOG_AFFILIATE_CLICK",
+        "primarySkill": "/fortunato-system-architecture",
+        "auditSkill": "/understand-anything",
+        "testSuite": "tests/tier1_feature_coverage.test.ts",
+        "testCount": 12
+      },
+      {
+        "layer": "2. Barramento & Storage MV3",
+        "module": "extension/src/services/storage.ts",
+        "contract": "chrome.storage.local (saved_products, verifierEnabled, profile)",
+        "primarySkill": "/fortunato-system-architecture",
+        "auditSkill": "/lgpd-skills",
+        "testSuite": "tests/tier3_cross_feature.test.ts",
+        "testCount": 14
+      },
+      {
+        "layer": "2. Barramento & Storage MV3",
+        "module": "extension/src/services/productUrl.ts",
+        "contract": "extractProductFromTabUrl (Tab-First Sync sem cache fantasma)",
+        "primarySkill": "/fortunato-system-architecture",
+        "auditSkill": "/cloudflare-security-audit",
+        "testSuite": "tests/tier2_boundary_corner.test.ts",
+        "testCount": 14
+      },
+      {
+        "layer": "3. Background Service Worker",
+        "module": "extension/src/background/index.ts",
+        "contract": "OPEN_SIDE_PANEL / OPEN_EXPANDED_VIEW / chrome.notifications",
+        "primarySkill": "/fortunato-system-architecture",
+        "auditSkill": "/cloudflare-security-audit",
+        "testSuite": "tests/tier4_real_world.test.ts",
+        "testCount": 8
+      },
+      {
+        "layer": "4. SidePanel & Painel Expandido",
+        "module": "extension/src/popup/Popup.tsx + Header.tsx",
+        "contract": "Barra Única Unificada (Início | Produto | Salvos + Sync/ON-OFF/↗)",
+        "primarySkill": "/fortunato-ux-motion",
+        "auditSkill": "/nielsen-heuristics-audit",
+        "testSuite": "tests/test_r1_accessibility.ts",
+        "testCount": 12
+      },
+      {
+        "layer": "4. SidePanel & Painel Expandido",
+        "module": "extension/src/popup/components/PriceAlertForm.tsx",
+        "contract": "Metas 1-Clique (-10%, -20%, Menor 90d) + Modal Exclusão A11y",
+        "primarySkill": "/fortunato-ux-motion",
+        "auditSkill": "/a11y-debugging",
+        "testSuite": "tests/test_r1_accessibility.ts",
+        "testCount": 8
+      },
+      {
+        "layer": "5. Supabase Cloud (sa-east-1)",
+        "module": "supabase/functions/send-newsletter/index.ts + r/index.ts",
+        "contract": "pg_cron (0 12 * * 4) + Resend Batch API + /r?action=unsubscribe",
+        "primarySkill": "/fortunato-system-architecture",
+        "auditSkill": "/lgpd-skills",
+        "testSuite": "tests/static_integrity.test.ts",
+        "testCount": 8
+      }
+    ],
+    "kpisGovernance": [
+      {
+        "metric": "Total de Skills Catalogadas na Matriz",
+        "formula": "=COUNTA('Matriz de Skills'!A2:A12)",
+        "cachedValue": 11,
+        "target": "11 (8 Core + 3 Sob Demanda)",
+        "status": "OK"
+      },
+      {
+        "metric": "Skills Core Ativas no Fluxo Diário",
+        "formula": "=COUNTIF('Matriz de Skills'!D2:D12, \"Core\")",
+        "cachedValue": 9,
+        "target": ">= 8 Core Skills",
+        "status": "OK"
+      },
+      {
+        "metric": "Skills Locais Orquestradoras em .agents/skills/",
+        "formula": "=COUNTIF('Matriz de Skills'!C2:C12, \"*(Local)*\")",
+        "cachedValue": 3,
+        "target": "3 (fortunato-ux-motion, fortunato-system-architecture, visual-motion-lab-test)",
+        "status": "OK"
+      },
+      {
+        "metric": "Total de Asserções Automatizadas (4 Suítes)",
+        "formula": "=SUM('Módulos & Contratos'!G2:G11)",
+        "cachedValue": 128,
+        "target": "128/128 (100% Green Exit Code 0)",
+        "status": "100% PASS"
+      },
+      {
+        "metric": "Impacto do Puck Editor & Architecture Lab no Bundle da Extensão",
+        "formula": "=0",
+        "cachedValue": 0,
+        "target": "0 Bytes em extension/dist/assets/popup-*.js",
+        "status": "ISOLADO"
+      },
+      {
+        "metric": "Checklist 'Remove One Accessory' (Anthropic frontend-design)",
+        "formula": "=\"Header Unificado + Sem Blog no Menu + Sem Rodapé Estático + Sem Cupom Duplo\"",
+        "cachedValue": "4/4 Redundâncias Eliminadas",
+        "target": "Zero Concorrência Visual (Padrão Méliuz)",
+        "status": "APROVADO"
+      }
+    ]
+  }
+}

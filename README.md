@@ -1,183 +1,135 @@
-# Elite Bot — Guia do Homem Barato
+# Pano Limpo
 
-**Assistente inteligente em extensão Chrome (Manifest V3) focado no monitoramento de preços, captura de cupons e newsletters de estilo masculino para o Mercado Livre.**
-
----
-
-## 📸 Demonstração Visual & Prints de Funcionamento
-
-Os prints abaixo foram capturados diretamente em execução via `chrome-devtools-mcp`:
-
-### 1. Pílula Flutuante Discreta na Página do Anúncio
-O widget na página do Mercado Livre não obstrui botões de compra nem dados de estoque. Ele inicia como uma pílula arredondada elegante no canto inferior direito que só expande quando clicada:
-
-![Pílula Flutuante Discreta](docs/screenshots/print1_anuncio_pilula_discreta.png)
+**Extensão Chrome (Manifest V3) para comprar moda masculina no Mercado Livre pelo que a peça realmente vale: auditoria de etiqueta e tecido na página, reputação do vendedor, cupom testado e menor preço real dos últimos 90 dias.**
 
 ---
 
-### 2. Barra Lateral Minimalista & Preço-Alvo em 1 Clique
-Interface limpa focada 100% no anúncio ativo: foto, título, preço atual, cupom rastreado e botões inteligentes de preço-alvo (`-10%`, `-20%` e `Menor 90d`), com campo de e-mail para receber newsletter e alertas:
+## O problema que ninguém vê na foto do anúncio
 
-![Barra Lateral Limpa](docs/screenshots/print2_barra_lateral_limpa.png)
+Você abre um anúncio de *"Camisa de Linho Masculina — 35% OFF"* no Mercado Livre. A foto está bem iluminada, o preço riscado parece vantajoso e o botão **Comprar agora** fica logo abaixo. Só três rolagens para baixo, escondido na tabela técnica, aparece o dado que muda a compra: **Composição: 100% Poliéster**. E o desconto de 35% veio de um preço inflado na véspera.
 
----
+Extensões comuns de cupom e cashback ignoram isso. Elas jogam modais pesados em cima da galeria de fotos, mostram preços velhos de outras lojas ou empurram códigos expirados.
 
-### 3. Card de Monitoramento Ativo (Feedback Visual Imediato)
-Ao monitorar um produto, a barra lateral substitui o formulário por um card de status ativo destacando o preço-alvo, a economia projetada, o e-mail cadastrado e os canais de alerta:
-
-![Card de Status Ativo](docs/screenshots/print3_card_ativo_com_email.png)
+O **Pano Limpo** nasce para entregar **mais do que um rastreador de preço comum**. Você instala esperando um alerta silencioso para quando a peça baixar de valor. Na primeira página aberta, recebe um raio-X objetivo da etiqueta, bloqueio contra falso linho e couro sintético, verificação da medalha do vendedor, teste automático de cupons e notificações que só disparam quando o anúncio tem estoque confirmado na API oficial do Mercado Livre.
 
 ---
 
-### 4. Modal de Confirmação para Cancelar Monitoramento
-Exclusão segura de monitoramento com modal de confirmação para evitar cancelamentos acidentais:
+## Por que manter o Pano Limpo instalado
 
-![Modal de Confirmação](docs/screenshots/print4_modal_cancelar_alerta.png)
-
----
-
-### 5. Mini-Questionário de 3 Perguntas (Diagnóstico & Filtragem de Dores)
-Ao clicar no ícone da extensão ou no botão do widget na página, abre a **Página Completa de Acompanhamento & Diagnóstico** em tela cheia com o questionário consultivo de estilo (combinação de cores, caimento e calçados/perfumes):
-
-![Mini-Questionário de Estilo](docs/screenshots/05_widescreen_diagnostic_quiz.png)
+| Problema comum no Mercado Livre | O que o Pano Limpo entrega na prática |
+| :--- | :--- |
+| **Poliéster vendido como linho ou algodão** | O motor `Salva-Compras` lê as especificações reais do DOM antes do checkout e sinaliza fibras sintéticas ou couro PU. |
+| **Popups cobrindo o botão de compra** | Começa como uma pílula discreta isolada em Shadow DOM (`#ham-upgrade-host`) no canto inferior direito e recolhe 100% ao fechar. |
+| **Desconto artificial ("metade do dobro")** | Compara o valor atual com a mínima de 90 dias e define metas em 1 clique (`-10%`, `-20%`, `Menor 90d`) sem exigir criação de conta. |
+| **Dados trocados ao alternar entre abas** | Sincronização **Tab-First**: extrai título, preço, cupom e ID `MLB` direto da aba ativa, sem misturar cache de produtos anteriores. |
+| **E-mail de alerta com anúncio pausado** | Dupla validação na API do Mercado Livre (antes do envio no backend e no redirecionador `/r` com *auto-healing* e descadastro LGPD em 1 clique). |
 
 ---
 
-### 6. Painel Widescreen de Diagnóstico, Histórico do Mercado Livre & SaaS
-Página completa exibindo o arquétipo do cliente (ex: *Executivo Contemporâneo & Polido*), paleta de cores recomendada, produtos navegados automaticamente no Mercado Livre com botão de 1 clique para monitorar preço e captura de e-mail para a newsletter de estética:
+## Tour visual das funcionalidades em execução
 
-![Painel Completo de Acompanhamento & Diagnóstico](docs/screenshots/06_widescreen_tracking_and_filtration_dashboard.png)
+Todas as capturas abaixo foram geradas diretamente a partir dos bundles compilados da extensão (`extension/dist/`), do painel operacional (`studio/pano-limpo-ops-mcp/`) e dos templates de e-mail em produção no Supabase.
 
----
+### 1. Auditoria de etiqueta e widget hermético na página do anúncio
+Quando um anúncio anuncia *"Linho"* no título mas declara `100% Poliéster` na ficha técnica, o widget in-page aciona o alerta de compra e exibe o menor preço de 90 dias e o cupom detectado sem obstruir o botão **Comprar agora**:
 
-### 7. Seção HAM • GUIA DE ESTILO no Rodapé da Página Principal
-Após a resposta do diagnóstico e histórico de produtos, o trecho **HAM • GUIA DE ESTILO** é exibido de forma limpa e estruturada diretamente no corpo da página principal, eliminando cards flutuantes incômodos que bloqueavam a visualização da tela de compra:
+![Auditoria de etiqueta e pílula expansível na página do Mercado Livre](docs/screenshots/01_inpage_pill_and_fabric_audit.png)
 
-![HAM GUIA no Rodapé da Página Principal](docs/screenshots/07_ham_guia_body_section.png)
+### 2. Barra lateral (SidePanel) sincronizada ao vivo com metas em 1 clique
+Ao abrir o painel lateral, a extensão lê o anúncio ativo em tempo real, testa o cupom detectado (`MELI10`) e oferece atalhos de preço-alvo (`-10%`, `-20%`, `Menor 90d`). O e-mail é opcional: alertas nativos no navegador funcionam sem cadastro, e quem informa o e-mail recebe quedas validadas e a edição semanal sem spam:
 
----
+![SidePanel sincronizado com produto, cupom e metas em 1 clique](docs/screenshots/02_sidepanel_smart_targets.png)
 
-## ⚡ Principais Funcionalidades
+### 3. Sistema visual Pano Limpo anti-slop (Claro e Escuro)
+A evolução visual da interface adota superfície sólida (`#111214` no escuro e `#F8F8F7` no claro), divisórias retas de `1px`, zero gradientes decorativos, tipografia `Geist` + `Geist Mono` (`tabular-nums` em preços e gramaturas) e cores reservadas exclusivamente para sinal semântico:
 
-- **Página Completa de Acompanhamento & Diagnóstico**:
-  - Ao clicar no ícone da extensão ou no botão do widget, abre a página widescreen em nova aba.
-  - Elimina a restrição do popup apertado e oferece uma experiência imersiva de consultoria.
-- **Mini-Questionário de Filtragem & Estilo (3 Perguntas)**:
-  - Mapeia as dores reais do cliente (combinação de cores, caimento/tamanho, perfume marcante ou versatilidade de looks) antes de ofertar o SaaS.
-  - Gera arquétipo de estilo automático (ex: *Executivo Contemporâneo*, *Smart-Casual Prático*, *Assinatura Noturna*) com paleta de cores recomendada e sugestões de peças essenciais.
-- **Histórico Automático de Navegação no Mercado Livre**:
-  - Rastreamento dos últimos 15 produtos acessados pelo usuário com título, preço atual, cupom ativo e imagem.
-  - Botão de 1 clique para monitorar o preço diretamente a partir do histórico.
-- **Oferta Consultiva de Economia & Newsletter**:
-  - Captura de e-mail focada em valor consultivo: entrega do guia de estilo, esquemas de cores e alertas inteligentes de queda de preço das peças navegadas.
-- **Widget Não-Invasivo na Página**:
-  - Pílula discreta `👔 HAM • GUIA` no canto inferior direito que se recolhe 100% ao fechar.
-  - Acesso direto com 1 clique para abrir o painel de diagnóstico e histórico de produtos.
+![Sistema visual anti-slop Pano Limpo em tema escuro e claro](docs/screenshots/03_anti_slop_ui_dark_light.png)
+
+### 4. E-mails transacionais e edição semanal sem ruído visual
+Os disparos de `send-price-alert`, `send-newsletter` e as confirmações de opt-out/pausa em `/r` abandonaram os cards aninhados e passaram a entregar leitura direta em Claro/Escuro automático (`prefers-color-scheme`), grade `1px` comparando **Preço agora**, **Sua meta** e **Antes**, e descadastro LGPD em 1 clique:
+
+![Comparativo antes e depois dos templates de e-mail do Pano Limpo](docs/screenshots/04_emails_and_newsletter_pano_limpo.png)
+
+### 5. Painel operacional Pano Limpo Ops (MCP App conectado ao Supabase)
+Para operar o catálogo sem vazar dados pessoais, o repositório inclui um servidor MCP App isolado (`studio/pano-limpo-ops-mcp/`) autenticado por hash SHA-256 no schema `fortunato`. Ele exibe KPIs reais (`products`, `coupons`, `price_alerts`, `newsletter_subscribers` e cliques), mascara e-mails por padrão conforme a LGPD e permite pausar itens, validar cupons e ajustar status de alertas direto no painel lateral do IDE:
+
+![Painel operacional Pano Limpo Ops conectado ao Supabase](docs/screenshots/05_pano_limpo_ops_dashboard.png)
 
 ---
 
-## 🛠️ Stack Tecnológica
+## Arquitetura em 5 camadas
 
 ```text
-Extensão:      TypeScript + React 18 + Tailwind CSS + Lucide Icons + Vite (Manifest V3)
-Isolamento:    Shadow DOM aberto (#ham-upgrade-host) com reset :host { all: initial; }
-Acessibilidade:Conformidade WCAG 2.2 AAA (7:1+ contraste, :focus-visible, WAI-ARIA)
-Automação:     Model Context Protocol (chrome-devtools-mcp) para inspeção e testes de DOM
-Backend Local: Supabase CLI (PostgreSQL 15 + PostgREST + RPCs + notification_queue)
-Testes:        112 testes automatizados 100% aprovados (56 E2E + 20 A11y + 21 Stress + 15 Keywords)
-Documentação:  Relatório Executivo para PO em docs/STATUS_CONSULTORIA_PO.md
+1. Content Script & Shadow DOM    extension/src/content-script/index.ts, couponTester.ts
+2. Barramento Tab-First & Storage extension/src/services/messaging.ts, storage.ts, productUrl.ts, tracking.ts
+3. Background Service Worker MV3  extension/src/background/index.ts
+4. SidePanel, Labs & MCP App      extension/src/popup/, studio/pano-limpo-ops-mcp/ (0 bytes no bundle dist/)
+5. Supabase Cloud (sa-east-1)     supabase/migrations/, supabase/functions/{check-price-alerts,send-price-alert,send-newsletter,r}
 ```
+
+- **Extensão:** TypeScript + React 18 + Tailwind CSS + Vite (Manifest V3) com isolamento `#ham-upgrade-host` (`:host { all: initial; }`).
+- **Backend & Automação:** PostgreSQL 17 no Supabase (schema `fortunato` com RLS), `pg_cron` para monitoramento e envio semanal, e Edge Functions em Deno integradas à API oficial do Mercado Livre e Resend.
+- **Privacidade:** telemetria de funil (`tracking.ts`) sem PII usando UUID local e SHA-256; mascaramento automático no painel operacional e descadastro LGPD em 1 clique.
 
 ---
 
-## 🚀 Como Testar a Extensão no Chrome
+## Como testar no Chrome (60 segundos)
 
-### 1. Compilar o bundle da extensão
+### 1. Compilar a extensão
 ```bash
-cd extension
-npm install
-npm run build
+npm --prefix extension install
+npm --prefix extension run build
 ```
-O build de produção será gerado na pasta `extension/dist/`.
+O bundle final será gerado em `extension/dist/`.
 
-### 2. Carregar no Google Chrome
-1. Abra o navegador e acesse: `chrome://extensions/`
-2. Ative a chave **"Modo do desenvolvedor"** no canto superior direito.
-3. Clique no botão **"Carregar sem compactação"** (Load unpacked).
-4. Selecione a pasta `extension/dist/` deste repositório.
-
-### 3. Navegar e Testar no Mercado Livre
-1. Abra qualquer anúncio no **Mercado Livre** (ex: tênis, camisa, perfume, relógio).
-2. Veja a **pílula discreta** `👔 HAM • GUIA` no canto inferior direito.
-3. Abra a barra lateral/popup da extensão:
-   - Os dados do produto e cupom carregam na hora.
-   - Clique em `-10%`, `-20%` ou `Menor 90d` para preencher o preço-alvo.
-   - Digite seu e-mail e clique em **Monitorar Este Produto**.
-   - O card verde de monitoramento ativo aparecerá com as métricas de economia esperada.
+### 2. Carregar no navegador
+1. Acesse `chrome://extensions/` e ative o **Modo do desenvolvedor**.
+2. Clique em **Carregar sem compactação** e selecione a pasta `extension/dist/`.
+3. Abra qualquer página de produto de moda masculina ou perfumaria no **Mercado Livre** para ver a pílula no canto inferior direito e sincronizar o SidePanel.
 
 ---
 
-## 🧪 Testes Automatizados (53/53 Passando)
+## Testes automatizados
 
-O repositório inclui uma suíte E2E dividida em 4 níveis (Tiers) cobrindo schemas, RPCs, contratos de mensageria MV3 e cenários de jornada real:
+A suíte E2E cobre contratos de banco, RPCs, mensageria MV3, limites de preço, concorrência, integridade estática de HTML/UTF-8 e ícones do manifesto:
 
 ```bash
 npx tsx tests/e2e_harness.ts
 ```
 
+Resultado validado no estado atual do repositório:
+
 ```text
-======================================================================
-  ELITE-BOT / HOMEM ACIMA DA MÉDIA — E2E TEST RUNNER
-======================================================================
-► Suite: Tier 1 — Features F1-F7: Database Schema & Migration Objects (Pass: 7/7)
-► Suite: Tier 1 — Features F8-F11: Triggers, RPCs & QA Seed Fixtures (Pass: 4/4)
-► Suite: Tier 1 — Features F12-F15: Chrome Extension DOM & Widget UI (Pass: 4/4)
-► Suite: Tier 1 — Features F16-F20: Extension Messaging & MV3 Service Worker (Pass: 5/5)
-► Suite: Tier 1 — Features F21-F24: Automation Pipeline, OpenClaw & n8n (Pass: 4/4)
-► Suite: Tier 2 — BVA 1-5: Boundary Value Analysis & Concurrency (Pass: 9/9)
-► Suite: Tier 3 — Contract 1-4: Integration & Service Contracts (Pass: 4/4)
-► Suite: Tier 4 — Scenarios 1-4: Real-World Journeys & Hybrid Delivery (Pass: 16/16)
-----------------------------------------------------------------------
-SUMMARY: Total: 53 | Passed: 53 | Failed: 0 | Duration: 28ms
+SUMMARY: Total: 64 | Passed: 64 | Failed: 0
 STATUS: ALL TESTS PASSED (EXIT CODE 0)
 ```
 
----
+Para validar também o servidor MCP App operacional (`Pano Limpo Ops`) em modo integrado:
 
-## 📁 Estrutura do Projeto
-
-```text
-Elite-Bot/
-├── extension/                   # Código-fonte da Extensão Chrome MV3
-│   ├── dist/                    # Bundle pronto para carregamento no Chrome
-│   ├── src/
-│   │   ├── background/          # Service Worker, alarmes e notificações nativas
-│   │   ├── content-script/      # Extração de preço/cupom e pílula discreta Shadow DOM
-│   │   ├── popup/               # Interface minimalista da barra lateral (React + Tailwind)
-│   │   │   ├── components/      # ProductHero, PriceAlertForm, SavedProductsList, Header
-│   │   │   └── Popup.tsx        # Gerenciamento de sincronização de aba e visualizações
-│   │   └── services/            # Storage local (cache), API wrappers e Messaging Bus
-│   ├── manifest.json            # Manifesto V3 oficial
-│   └── vite.config.ts           # Configuração de build Vite multi-entry
-│
-├── docs/
-│   └── screenshots/             # Prints de tela de alta resolução capturados via MCP
-│       ├── print1_anuncio_pilula_discreta.png
-│       ├── print2_barra_lateral_limpa.png
-│       ├── print3_card_ativo_com_email.png
-│       └── print4_modal_cancelar_alerta.png
-│
-├── supabase/                    # Migrações e esquemas locais do Supabase CLI
-│   └── migrations/              # Tabelas (products, leads, user_tracked_items, notification_queue)
-│
-├── tests/                       # Testes de integração, contratos e regras de negócio
-│   └── e2e_harness.ts           # Runner executável via npx tsx tests/e2e_harness.ts
-│
-├── AGENTS.md                    # Diretrizes e arquitetura para agentes autônomos
-└── README.md                    # Este arquivo
+```bash
+npm --prefix studio/pano-limpo-ops-mcp run build
+npm --prefix studio/pano-limpo-ops-mcp test
 ```
 
 ---
 
-## 📄 Licença
-Proprietário: Projeto **Elite Bot — Guia do Homem Barato**. Todos os direitos reservados.
+## Estrutura do projeto
+
+```text
+Elite-Bot/
+├── extension/                   # Extensão Chrome MV3 (content-script, background, popup/sidepanel)
+├── studio/pano-limpo-ops-mcp/   # MCP App operacional anti-slop (isolado do bundle da extensão)
+├── supabase/
+│   ├── functions/               # Edge Functions: check-price-alerts, send-price-alert, send-newsletter, r
+│   └── migrations/              # Migrações SQL do schema fortunato, RLS, pg_cron e RPCs
+├── docs/
+│   └── screenshots/             # Capturas reais em alta resolução usadas neste README
+├── tests/                       # Suíte E2E (e2e_harness.ts), stress e testes unitários
+└── README.md
+```
+
+---
+
+## Licença
+
+Projeto proprietário **Pano Limpo (Elite-Bot)**. Todos os direitos reservados.

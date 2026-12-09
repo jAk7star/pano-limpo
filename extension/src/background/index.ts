@@ -16,11 +16,51 @@ import {
   apiLogAffiliateClick,
   syncCuratedCatalogWithSupabase,
   getProductBySlugOrName,
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
 } from '../services/api.ts';
 import { getCuratedCatalogCache } from '../services/storage.ts';
+import { flushEvents, FLUSH_EVENTS_ALARM } from '../services/tracking.ts';
+
+// Trava em memória contra flush concorrente (alarm + mensagem). Estado persistente fica no storage.
+let flushInFlight: Promise<number> | null = null;
+function flushFunnelEvents(): Promise<number> {
+  if (!flushInFlight) {
+    flushInFlight = flushEvents(SUPABASE_URL, SUPABASE_ANON_KEY)
+      .catch((err) => {
+        console.warn('[Background] flushEvents error:', err);
+        return 0;
+      })
+      .finally(() => {
+        flushInFlight = null;
+      });
+  }
+  return flushInFlight;
+}
 
 // Mapeamento de notificationId para URL de destino (Mercado Livre)
 export const notificationUrlMap = new Map<string, string>();
+
+const DEFAULT_FALLBACK_URL = 'https://www.mercadolivre.com.br';
+
+/**
+ * Garante que apenas URLs HTTPS válidas sejam abertas por notificações ou redirecionamentos.
+ */
+export function sanitizeHttpsUrl(
+  rawUrl?: string | null,
+  fallback: string = DEFAULT_FALLBACK_URL
+): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return fallback;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    // URL inválida — retorna fallback seguro
+  }
+  return fallback;
+}
 
 // Garante que o clique no ícone da extensão abra o Side Panel lateral no Chrome MV3
 if (typeof chrome !== 'undefined' && chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
@@ -46,7 +86,7 @@ export function dispatchChromeNotification(params: {
   const couponText = params.coupon ? ` • Cupom: ${params.coupon}` : '';
   const promoNum = Number(params.promoPrice || 0);
   const priceFormatted = `R$ ${promoNum.toFixed(2).replace('.', ',')}`;
-  const finalTargetUrl = params.url || 'https://www.mercadolivre.com.br';
+  const finalTargetUrl = sanitizeHttpsUrl(params.url);
 
   notificationUrlMap.set(notificationId, finalTargetUrl);
 
@@ -110,7 +150,7 @@ export async function handleNotificationClick(notificationId: string): Promise<s
   }
   notificationUrlMap.delete(notificationId);
 
-  const finalUrl = targetUrl || 'https://www.mercadolivre.com.br';
+  const finalUrl = sanitizeHttpsUrl(targetUrl);
   if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
     chrome.tabs.create({ url: finalUrl });
   }
@@ -148,7 +188,13 @@ if (typeof chrome !== 'undefined' && chrome.alarms) {
       syncCuratedCatalogWithSupabase().catch((err) => {
         console.warn('[Background] sync_curated_catalog_6h alarm error:', err);
       });
+    } else if (alarm.name === FLUSH_EVENTS_ALARM) {
+      void flushFunnelEvents();
     }
+  });
+  // Garante o alarm de flush mesmo após update/restart do Service Worker
+  chrome.alarms.get?.(FLUSH_EVENTS_ALARM, (existing) => {
+    if (!existing) chrome.alarms.create(FLUSH_EVENTS_ALARM, { periodInMinutes: 1 });
   });
 }
 
@@ -196,7 +242,21 @@ if (typeof chrome !== 'undefined' && chrome.runtime) {
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // Segurança MV3: aceita apenas mensagens originadas da própria extensão
+    if (chrome.runtime?.id && sender?.id !== chrome.runtime.id) {
+      return;
+    }
+
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+
     const action = message.action || message.type;
+
+    if (action === 'FLUSH_EVENTS') {
+      flushFunnelEvents().then((sent) => sendResponse({ success: true, sent }));
+      return true;
+    }
 
     // ------------------------------------------------------------------------
     // Contrato 1: CHECK_PRODUCT

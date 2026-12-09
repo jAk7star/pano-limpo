@@ -45,6 +45,66 @@ interface MlItemValidation {
   availableQuantity?: number;
 }
 
+// Cache em memória do token OAuth do Mercado Livre (válido durante a vida do isolate)
+let cachedMeliToken: { token: string; expiresAt: number } | null = null;
+
+async function getMercadoLivreToken(forceRefresh = false): Promise<string | null> {
+  if (!forceRefresh && cachedMeliToken && Date.now() < cachedMeliToken.expiresAt) {
+    return cachedMeliToken.token;
+  }
+
+  const clientId = Deno.env.get("MELI_CLIENT_ID")?.trim();
+  const clientSecret = Deno.env.get("MELI_CLIENT_SECRET")?.trim();
+  const refreshToken = Deno.env.get("MELI_REFRESH_TOKEN")?.trim();
+  const staticToken = Deno.env.get("MELI_ACCESS_TOKEN")?.trim();
+
+  if (clientId && clientSecret) {
+    try {
+      const form = new URLSearchParams();
+      form.set("client_id", clientId);
+      form.set("client_secret", clientSecret);
+      if (refreshToken) {
+        form.set("grant_type", "refresh_token");
+        form.set("refresh_token", refreshToken);
+      } else {
+        form.set("grant_type", "client_credentials");
+      }
+
+      const tokenRes = await fetch("https://api.mercadolibre.com/oauth/token", {
+        method: "POST",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+      });
+
+      if (tokenRes.ok) {
+        const data = await tokenRes.json();
+        if (data?.access_token) {
+          const ttlMs = Math.max((Number(data.expires_in) || 21600) - 120, 60) * 1000;
+          cachedMeliToken = {
+            token: String(data.access_token),
+            expiresAt: Date.now() + ttlMs,
+          };
+          return cachedMeliToken.token;
+        }
+      } else {
+        console.warn(`[ML OAuth] Falha ao renovar token (HTTP ${tokenRes.status})`);
+      }
+    } catch (err) {
+      console.warn("[ML OAuth] Erro de rede ao obter token:", err);
+    }
+  }
+
+  if (staticToken) {
+    cachedMeliToken = { token: staticToken, expiresAt: Date.now() + 5 * 60 * 1000 };
+    return staticToken;
+  }
+
+  return null;
+}
+
 /**
  * Validação ultrarrápida e determinística via API Pública Oficial do Mercado Livre (~50ms)
  * Sem tokens de LLM e sem raspagem frágil de HTML.
@@ -54,12 +114,27 @@ async function validateMercadoLivreItem(
   targetPrice?: number
 ): Promise<MlItemValidation> {
   try {
-    const res = await fetch(`https://api.mercadolibre.com/items/${mlbId}`, {
+    const token = await getMercadoLivreToken(false);
+    let res = await fetch(`https://api.mercadolibre.com/items/${mlbId}`, {
       headers: {
         "Accept": "application/json",
         "User-Agent": "EliteBot-Validator/1.0",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
+
+    if (res.status === 401 && (Deno.env.get("MELI_CLIENT_ID") || Deno.env.get("MELI_REFRESH_TOKEN"))) {
+      const freshToken = await getMercadoLivreToken(true);
+      if (freshToken) {
+        res = await fetch(`https://api.mercadolibre.com/items/${mlbId}`, {
+          headers: {
+            "Accept": "application/json",
+            "User-Agent": "EliteBot-Validator/1.0",
+            Authorization: `Bearer ${freshToken}`,
+          },
+        });
+      }
+    }
 
     if (res.status === 404) {
       return { isValid: false, reason: "item_not_found" };
@@ -131,11 +206,13 @@ function generateEmailTemplate(payload: {
   targetPrice: number;
   oldPrice?: number;
   storeName: string;
+  mlbId?: string | null;
   offerUrl: string;
   logoUrl: string;
   pauseUrl: string;
 }): { subject: string; html: string } {
   const currentPriceFormatted = payload.currentPrice.toFixed(2).replace(".", ",");
+  const targetPriceFormatted = payload.targetPrice.toFixed(2).replace(".", ",");
   const oldPrice = payload.oldPrice && payload.oldPrice > payload.currentPrice
     ? payload.oldPrice
     : payload.targetPrice > payload.currentPrice
@@ -146,204 +223,102 @@ function generateEmailTemplate(payload: {
   const discountPct = oldPrice ? Math.round(((oldPrice - payload.currentPrice) / oldPrice) * 100) : null;
   const shortTitle = cleanShortTitle(payload.productName);
 
-  // Assunto natural em minúsculas (zero cara de robô de afiliados)
-  const subject = `aquela ${shortTitle.toLowerCase()} no ML baixou pra R$ ${currentPriceFormatted}`;
+  const subject = `${shortTitle.toLowerCase()} baixou para R$ ${currentPriceFormatted}${discountPct && discountPct > 0 ? ` (-${discountPct}%)` : ""} no ML`;
+  const sansFont = "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  const monoFont = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title>${subject}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      background-color: #0E1015;
-      color: #E2E8F0;
-      margin: 0;
-      padding: 24px 12px;
-      line-height: 1.6;
-    }
-    .wrapper {
-      max-width: 560px;
-      margin: 0 auto;
-      background: #14171F;
-      border: 1px solid #222634;
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 12px 36px rgba(0,0,0,0.45);
-    }
-    .header {
-      padding: 20px 24px;
-      background: #181C26;
-      border-bottom: 1px solid #222736;
-    }
-    .brand {
-      font-size: 13px;
-      font-weight: 800;
-      color: #F1F5F9;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-    }
-    .brand span {
-      color: #C85A32;
-      font-weight: 700;
-    }
-    .content {
-      padding: 26px 24px;
-    }
-    .greeting {
-      font-size: 15px;
-      color: #E2E8F0;
-      margin-bottom: 14px;
-    }
-    .message {
-      font-size: 14px;
-      color: #94A3B8;
-      margin-bottom: 22px;
-      line-height: 1.6;
-    }
-    .product-card {
-      background: #181C26;
-      border: 1px solid #252B3A;
-      border-radius: 10px;
-      padding: 18px 20px;
-      margin-bottom: 24px;
-    }
-    .product-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: #FFFFFF;
-      margin: 0 0 12px 0;
-      line-height: 1.4;
-    }
-    .price-current {
-      font-size: 26px;
-      font-weight: 800;
-      color: #10B981;
-      letter-spacing: -0.5px;
-      vertical-align: middle;
-    }
-    .price-old {
-      font-size: 13px;
-      color: #64748B;
-      text-decoration: line-through;
-      margin-right: 8px;
-      vertical-align: middle;
-    }
-    .discount-pill {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      color: #10B981;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      padding: 2px 8px;
-      border-radius: 12px;
-      margin-left: 10px;
-      vertical-align: middle;
-    }
-    .store-label {
-      font-size: 12px;
-      color: #94A3B8;
-      margin-top: 8px;
-    }
-    .cta-button {
-      display: inline-block;
-      width: 100%;
-      text-align: center;
-      background: #C85A32;
-      color: #FFFFFF !important;
-      font-weight: 700;
-      font-size: 14px;
-      padding: 14px 20px;
-      border-radius: 8px;
-      text-decoration: none;
-      box-sizing: border-box;
-      letter-spacing: 0.2px;
-    }
-    .style-tip {
-      margin-top: 24px;
-      padding: 14px 16px;
-      background: #171A24;
-      border-left: 3px solid #C85A32;
-      border-radius: 6px;
-      font-size: 12.5px;
-      color: #94A3B8;
-      line-height: 1.55;
-    }
-    .style-tip strong {
-      color: #F1F5F9;
-    }
-    .sign-off {
-      margin-top: 26px;
-      font-size: 13.5px;
-      color: #CBD5E1;
-      line-height: 1.55;
-    }
-    .footer {
-      padding: 18px 24px;
-      background: #11131A;
-      border-top: 1px solid #1E222D;
-      text-align: center;
-      font-size: 11px;
-      color: #64748B;
-      line-height: 1.5;
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media (prefers-color-scheme: dark) {
+      .pl-body { background-color: #111214 !important; color: #F4F4F5 !important; }
+      .pl-shell { background-color: #111214 !important; border-color: #24262B !important; color: #F4F4F5 !important; }
+      .pl-b-bottom { border-bottom-color: #24262B !important; }
+      .pl-b-top { border-top-color: #24262B !important; }
+      .pl-b-right { border-right-color: #24262B !important; }
+      .pl-text { color: #F4F4F5 !important; }
+      .pl-muted { color: #9CA3AF !important; }
+      .pl-green { color: #22C55E !important; }
+      .pl-cta { background-color: #F4F4F5 !important; border-color: #F4F4F5 !important; color: #111214 !important; }
     }
   </style>
 </head>
-<body>
-  <div class="wrapper">
-    <div class="header">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr>
-          <td width="34" valign="middle">
-            <img src="${payload.logoUrl}" width="26" height="26" alt="Fortunato" style="display:block;border-radius:6px;" />
-          </td>
-          <td valign="middle" class="brand">
-            FORTUNATO <span>• RADAR DE OPORTUNIDADES</span>
-          </td>
-        </tr>
-      </table>
-    </div>
+<body class="pl-body" style="margin:0;padding:24px 12px;background-color:#F8F8F7;color:#111214;font-family:${sansFont};line-height:1.5;">
+  <div class="pl-shell" style="max-width:600px;margin:0 auto;background-color:#F8F8F7;border:1px solid #E2E4E8;color:#111214;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" class="pl-b-bottom" style="border-bottom:1px solid #E2E4E8;">
+      <tr>
+        <td class="pl-text" style="padding:18px 20px;font-family:${sansFont};font-size:20px;font-weight:600;letter-spacing:-0.02em;color:#111214;">
+          Pano Limpo
+        </td>
+        <td align="right" class="pl-muted" style="padding:18px 20px;font-family:${monoFont};font-size:11px;color:#525866;font-variant-numeric:tabular-nums;">
+          Alerta de Preço · ML
+        </td>
+      </tr>
+    </table>
 
-    <div class="content">
-      <div class="greeting">Fala meu caro, tudo bem?</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td class="pl-b-bottom" style="padding:20px;border-bottom:1px solid #E2E4E8;">
+          <div class="pl-green" style="font-family:${monoFont};font-size:11px;color:#16A34A;margin-bottom:6px;">
+            Meta atingida · Estoque confirmado na API ML
+          </div>
+          <div class="pl-text" style="font-family:${sansFont};font-size:20px;font-weight:600;letter-spacing:-0.02em;color:#111214;line-height:1.3;">
+            ${payload.productName}
+          </div>
+          <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-top:6px;">
+            ${payload.storeName}${payload.mlbId ? ` · ${payload.mlbId}` : ""}
+          </div>
+        </td>
+      </tr>
 
-      <div class="message">
-        Passando rápido só pra te avisar que aquela peça que você deixou no radar acabou de bater o preço que você queria no Mercado Livre:
-      </div>
+      <tr>
+        <td class="pl-b-bottom" style="border-bottom:1px solid #E2E4E8;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td width="34%" class="pl-b-right" style="padding:16px 20px;border-right:1px solid #E2E4E8;">
+                <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-bottom:4px;">Preço agora</div>
+                <div class="pl-green" style="font-family:${monoFont};font-size:20px;font-weight:600;color:#16A34A;font-variant-numeric:tabular-nums;">R$ ${currentPriceFormatted}</div>
+              </td>
+              <td width="33%" class="pl-b-right" style="padding:16px 20px;border-right:1px solid #E2E4E8;">
+                <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-bottom:4px;">Sua meta</div>
+                <div class="pl-text" style="font-family:${monoFont};font-size:14px;font-weight:600;color:#111214;font-variant-numeric:tabular-nums;">R$ ${targetPriceFormatted}</div>
+              </td>
+              <td width="33%" style="padding:16px 20px;">
+                <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-bottom:4px;">Antes</div>
+                <div class="pl-muted" style="font-family:${monoFont};font-size:14px;color:#525866;font-variant-numeric:tabular-nums;">${oldPriceFormatted ? `R$ ${oldPriceFormatted}${discountPct && discountPct > 0 ? ` (-${discountPct}%)` : ""}` : "—"}</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
 
-      <div class="product-card">
-        <h3 class="product-title">${payload.productName}</h3>
-        <div style="margin-bottom: 6px;">
-          ${oldPriceFormatted ? `<span class="price-old">R$ ${oldPriceFormatted}</span>` : ""}
-          <span class="price-current">R$ ${currentPriceFormatted}</span>
-          ${discountPct && discountPct > 0 ? `<span class="discount-pill">-${discountPct}%</span>` : ""}
-        </div>
-        <div class="store-label">Anúncio verificado no ${payload.storeName}</div>
-      </div>
+      <tr>
+        <td style="padding:20px;">
+          <a href="${payload.offerUrl}" target="_blank" rel="noopener noreferrer" class="pl-cta" style="display:block;text-align:center;background:#111214;color:#F8F8F7;border:1px solid #111214;text-decoration:none;font-family:${sansFont};font-size:14px;font-weight:600;padding:12px 16px;">
+            Comprar por R$ ${currentPriceFormatted} no Mercado Livre ->
+          </a>
+        </td>
+      </tr>
+    </table>
 
-      <a href="${payload.offerUrl}" class="cta-button" target="_blank" rel="noopener noreferrer">
-        Conferir o anúncio no Mercado Livre →
-      </a>
-
-      <div class="style-tip">
-        <strong>Dica rápida de caimento (Jaques):</strong> Se for fechar, confira a tabela de medidas do vendedor. Peças versáteis assim combinam muito bem tanto com calça chino de sarja (bege ou marinho) quanto com jeans escuro sem puídos.
-      </div>
-
-      <div class="sign-off">
-        Qualquer dúvida sobre combinação ou tecido, é só me responder aqui.<br><br>
-        Abraço,<br>
-        <strong>Jaques</strong> • Guia do Guarda-Roupa Essencial
-      </div>
-    </div>
-
-    <div class="footer">
-      Link oficial com proteção anti-anúncio expirado.<br>
-      Você recebeu esta notificação porque ativou o monitoramento no Fortunato • Radar de Oportunidades.<br><br>
-      <a href="${payload.pauseUrl}" style="color:#94A3B8;text-decoration:underline;">Pausar este alerta</a>
-    </div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" class="pl-b-top" style="border-top:1px solid #E2E4E8;">
+      <tr>
+        <td class="pl-muted" style="padding:16px 20px;font-family:${monoFont};font-size:11px;color:#525866;line-height:1.5;">
+          Auditoria automática na API do Mercado Livre · LGPD<br>
+          <a href="${payload.pauseUrl}" class="pl-text" style="color:#111214;text-decoration:underline;">Pausar este alerta em 1 clique</a>
+        </td>
+      </tr>
+    </table>
   </div>
 </body>
 </html>`;
@@ -398,10 +373,11 @@ Deno.serve(async (req: Request) => {
         console.warn(`[send-price-alert] Abortando envio para ${recipient}. Motivo: ${validation.reason}`);
 
         // Atualiza status no banco fortunato.price_alerts para refletir o estado real
+        let dbUpdateError: string | null = null;
         if (body.alert_id) {
           if (validation.reason === "price_above_target" && validation.livePrice) {
             // O preço subiu acima da meta: atualiza preço ao vivo e mantém status ativo
-            await supabase
+            const { error: updateErr } = await supabase
               .from("price_alerts")
               .update({
                 current_price: validation.livePrice,
@@ -409,9 +385,13 @@ Deno.serve(async (req: Request) => {
                 updated_at: new Date().toISOString(),
               })
               .eq("id", body.alert_id);
+            if (updateErr) {
+              dbUpdateError = updateErr.message;
+              console.error("[send-price-alert] Falha ao atualizar alerta para 'active':", updateErr);
+            }
           } else {
             // Anúncio pausado, fechado, 404 ou sem estoque: marca como expirado
-            await supabase
+            const { error: updateErr } = await supabase
               .from("price_alerts")
               .update({
                 status: "expired",
@@ -419,6 +399,10 @@ Deno.serve(async (req: Request) => {
                 updated_at: new Date().toISOString(),
               })
               .eq("id", body.alert_id);
+            if (updateErr) {
+              dbUpdateError = updateErr.message;
+              console.error("[send-price-alert] Falha ao atualizar alerta para 'expired':", updateErr);
+            }
           }
         }
 
@@ -432,6 +416,8 @@ Deno.serve(async (req: Request) => {
                 ? `Disparo cancelado: o preço subiu para R$ ${validation.livePrice?.toFixed(2)} (acima da meta de R$ ${targetPrice.toFixed(2)}).`
                 : `Disparo cancelado: anúncio ${mlbId} está inativo, fechado ou esgotado (${validation.reason}). Status atualizado para 'expired'.`,
             live_price: validation.livePrice,
+            status_updated: body.alert_id ? !dbUpdateError : null,
+            ...(dbUpdateError ? { db_update_error: dbUpdateError } : {}),
           }),
           { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
@@ -459,8 +445,7 @@ Deno.serve(async (req: Request) => {
     const targetPriceFormatted = targetPrice.toFixed(2).replace(".", ",");
     const shortTitle = cleanShortTitle(productName);
 
-    // Formato de bolso para WhatsApp (1-2 linhas, conversão máxima)
-    const whatsappText = `Fala meu caro! Aquela peça que você salvou no radar acabou de bater o preço que você queria no Mercado Livre:\n\n👉 *${shortTitle}*\n💰 *R$ ${currentPriceFormatted}* (meta era R$ ${targetPriceFormatted})\n\nLink direto verificado com cupom e estoque:\n${offerUrl}\n\n— Jaques • Guia do Guarda-Roupa Essencial`;
+    const whatsappText = `Pano Limpo · Alerta de Preço\n\n*${shortTitle}*\nAgora: *R$ ${currentPriceFormatted}* (sua meta: R$ ${targetPriceFormatted})\n\nAnúncio com estoque confirmado no Mercado Livre:\n${offerUrl}`;
 
     let whatsappSent = false;
     const whatsappGateway = Deno.env.get("WHATSAPP_GATEWAY_URL");
@@ -490,8 +475,9 @@ Deno.serve(async (req: Request) => {
 
     // Se o canal for estritamente WhatsApp e não informou e-mail
     if (body.channel === "whatsapp" && !body.to_email) {
+      let dbUpdateError: string | null = null;
       if (body.alert_id) {
-        await supabase
+        const { error: updateErr } = await supabase
           .from("price_alerts")
           .update({
             status: "notified",
@@ -499,6 +485,10 @@ Deno.serve(async (req: Request) => {
             updated_at: new Date().toISOString(),
           })
           .eq("id", body.alert_id);
+        if (updateErr) {
+          dbUpdateError = updateErr.message;
+          console.error("[send-price-alert] Falha ao atualizar alerta (WhatsApp) para 'notified':", updateErr);
+        }
       }
       return new Response(
         JSON.stringify({
@@ -507,6 +497,8 @@ Deno.serve(async (req: Request) => {
           whatsapp_sent: whatsappSent,
           message_text: whatsappText,
           offer_url: offerUrl,
+          status_updated: body.alert_id ? !dbUpdateError : null,
+          ...(dbUpdateError ? { db_update_error: dbUpdateError } : {}),
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
@@ -542,6 +534,7 @@ Deno.serve(async (req: Request) => {
       targetPrice,
       oldPrice: body.old_price,
       storeName,
+      mlbId,
       offerUrl,
       logoUrl,
       pauseUrl,
@@ -565,7 +558,7 @@ Deno.serve(async (req: Request) => {
         Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: Deno.env.get("RESEND_FROM_EMAIL") || "Fortunato <alertas@fortunatodrip.com.br>",
+        from: Deno.env.get("RESEND_FROM_EMAIL") || "Pano Limpo <alertas@fortunatodrip.com.br>",
         to: [recipient],
         subject,
         html,
@@ -583,8 +576,9 @@ Deno.serve(async (req: Request) => {
     const resendData = await resendRes.json();
 
     // Se passou alert_id, atualiza status para 'notified'
+    let dbUpdateError: string | null = null;
     if (body.alert_id) {
-      await supabase
+      const { error: updateErr } = await supabase
         .from("price_alerts")
         .update({
           status: "notified",
@@ -592,6 +586,10 @@ Deno.serve(async (req: Request) => {
           updated_at: new Date().toISOString(),
         })
         .eq("id", body.alert_id);
+      if (updateErr) {
+        dbUpdateError = updateErr.message;
+        console.error("[send-price-alert] Falha ao atualizar alerta para 'notified':", updateErr);
+      }
     }
 
     return new Response(
@@ -604,6 +602,8 @@ Deno.serve(async (req: Request) => {
         offer_url: offerUrl,
         whatsapp_sent: whatsappSent,
         whatsapp_text: whatsappText,
+        status_updated: body.alert_id ? !dbUpdateError : null,
+        ...(dbUpdateError ? { db_update_error: dbUpdateError } : {}),
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

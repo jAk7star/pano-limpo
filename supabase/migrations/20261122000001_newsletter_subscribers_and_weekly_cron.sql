@@ -199,6 +199,9 @@ CREATE OR REPLACE TRIGGER trg_sync_price_alert_subscriber
   FOR EACH ROW
   EXECUTE FUNCTION fortunato.fn_sync_price_alert_subscriber();
 
+-- Segurança: Função de trigger interna não deve ser invocável via RPC REST por anon/authenticated
+REVOKE EXECUTE ON FUNCTION fortunato.fn_sync_price_alert_subscriber() FROM PUBLIC, anon, authenticated;
+
 -- 6. Backfill dos e-mails reais já existentes em fortunato.price_alerts
 INSERT INTO fortunato.newsletter_subscribers (email, status, preferred_pillar, source)
 SELECT DISTINCT

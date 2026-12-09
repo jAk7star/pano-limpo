@@ -15,6 +15,58 @@ function cleanShortTitle(rawTitle: string): string {
     .join(" ");
 }
 
+function renderStatusPageHtml(params: {
+  pageTitle: string;
+  headerLabel: string;
+  badge: string;
+  title: string;
+  description: string;
+}): string {
+  const sansFont = "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  const monoFont = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>${params.pageTitle}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    body { margin: 0; padding: 24px 16px; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #F8F8F7; color: #111214; font-family: ${sansFont}; box-sizing: border-box; }
+    .box { width: 100%; max-width: 440px; background: #F8F8F7; border: 1px solid #E2E4E8; }
+    .head { padding: 18px 20px; border-bottom: 1px solid #E2E4E8; font-weight: 600; letter-spacing: -0.02em; font-size: 14px; }
+    .body { padding: 22px 20px; }
+    .badge { font-family: ${monoFont}; font-size: 11px; color: #16A34A; margin-bottom: 8px; }
+    h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 8px; color: #111214; }
+    p { font-size: 14px; color: #525866; line-height: 1.5; margin: 0; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111214; color: #F4F4F5; }
+      .box { background: #111214; border-color: #24262B; }
+      .head { border-bottom-color: #24262B; color: #F4F4F5; }
+      .badge { color: #22C55E; }
+      h1 { color: #F4F4F5; }
+      p { color: #9CA3AF; }
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="head">${params.headerLabel}</div>
+    <div class="body">
+      <div class="badge">${params.badge}</div>
+      <h1>${params.title}</h1>
+      <p>${params.description}</p>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const alertId = url.searchParams.get("id");
@@ -58,30 +110,14 @@ Deno.serve(async (req: Request) => {
       console.warn("[redirect/r] Erro ao processar unsubscribe:", unsubErr);
     }
 
-    const html = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inscrição Cancelada — Fortunato</title>
-  <style>
-    body { background: #0E1015; color: #E2E8F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
-    .box { max-width: 420px; background: #14171F; border: 1px solid #222634; border-radius: 14px; padding: 32px 28px; text-align: center; box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
-    .icon { width: 40px; height: 40px; border-radius: 10px; margin-bottom: 16px; }
-    h1 { font-size: 18px; color: #FFFFFF; margin: 0 0 10px; }
-    p { font-size: 14px; color: #94A3B8; line-height: 1.55; margin: 0 0 20px; }
-    .sig { font-size: 12px; color: #64748B; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <img class="icon" src="${supabaseUrl}/storage/v1/object/public/brand-assets/icon-128.png" alt="Fortunato" />
-    <h1>Inscrição no Dossiê Semanal cancelada</h1>
-    <p>Seu e-mail foi removido da lista do Dossiê Semanal conforme a LGPD. Seus alertas individuais de queda de preço no navegador permanecem sob seu controle na extensão.</p>
-    <div class="sig">Jaques • Curadoria Fortunato</div>
-  </div>
-</body>
-</html>`;
+    const html = renderStatusPageHtml({
+      pageTitle: "Inscrição cancelada — Pano Limpo",
+      headerLabel: "Pano Limpo · LGPD",
+      badge: "Status: desinscrito",
+      title: "Inscrição na newsletter cancelada.",
+      description:
+        "Seu e-mail foi removido dos envios semanais conforme a LGPD. Alertas individuais criados na extensão permanecem sob seu controle local.",
+    });
     return new Response(html, {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -107,30 +143,14 @@ Deno.serve(async (req: Request) => {
       console.warn("[redirect/r] Erro ao pausar alerta:", pauseErr);
     }
 
-    const html = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Alerta Pausado — Fortunato</title>
-  <style>
-    body { background: #0E1015; color: #E2E8F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
-    .box { max-width: 420px; background: #14171F; border: 1px solid #222634; border-radius: 14px; padding: 32px 28px; text-align: center; box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
-    .icon { width: 40px; height: 40px; border-radius: 10px; margin-bottom: 16px; }
-    h1 { font-size: 18px; color: #FFFFFF; margin: 0 0 10px; }
-    p { font-size: 14px; color: #94A3B8; line-height: 1.55; margin: 0 0 20px; }
-    .sig { font-size: 12px; color: #64748B; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <img class="icon" src="${supabaseUrl}/storage/v1/object/public/brand-assets/icon-128.png" alt="Fortunato" />
-    <h1>Alerta pausado com sucesso</h1>
-    <p>Você não receberá mais avisos por e-mail sobre este monitoramento. Caso queira reativar no futuro, basta abrir o anúncio no Mercado Livre pela extensão.</p>
-    <div class="sig">Jaques • Guia do Guarda-Roupa Essencial</div>
-  </div>
-</body>
-</html>`;
+    const html = renderStatusPageHtml({
+      pageTitle: "Alerta pausado — Pano Limpo",
+      headerLabel: "Pano Limpo · Monitoria",
+      badge: "Status: alerta pausado",
+      title: "Alerta pausado com sucesso.",
+      description:
+        "Você não receberá novos avisos por e-mail para este item. Para monitorar novamente, basta criar um novo alerta pela extensão no Mercado Livre.",
+    });
     return new Response(html, {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -162,7 +182,7 @@ Deno.serve(async (req: Request) => {
         productId = alert.product_id || productId;
 
         // Se o alerta já está marcado como ativo no banco
-        if (alert.status === "active" || alert.status === "notified") {
+        if (alert.status === "active" || alert.status === "notified" || alert.status === "reached") {
           isItemActive = true;
         } else {
           isItemActive = false;

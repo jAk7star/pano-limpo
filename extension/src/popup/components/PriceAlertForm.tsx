@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { PriceRadar } from './icons/CustomIcons.tsx';
+import { LiquidTactileButton } from './LiquidTactileButton.tsx';
 import { createPriceAlert } from '../../services/api.ts';
 import {
   saveProductToCache,
@@ -323,27 +324,33 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           </div>
         </div>
 
-        {/* Ações: Editar Meta e Parar de Monitorar */}
+        {/* Ações: Editar Meta e Parar de Monitorar com RareUI Tactile Engine */}
         <div className="grid grid-cols-2 gap-2">
-          <button
+          <LiquidTactileButton
             type="button"
             id="btn-edit-target"
+            variant="matte"
+            size="sm"
+            squircle="subtle"
+            icon={<Edit3 className="w-3.5 h-3.5 text-[#CBD5E1]" aria-hidden="true" />}
             onClick={() => setIsEditing(true)}
-            className="w-full h-9 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
+            className="w-full btn-authority-secondary js-animate-btn whitespace-nowrap"
           >
-            <Edit3 className="w-3.5 h-3.5 text-[#CBD5E1]" aria-hidden="true" />
-            <span>Editar Meta</span>
-          </button>
+            Editar Meta
+          </LiquidTactileButton>
 
-          <button
+          <LiquidTactileButton
             type="button"
             id="btn-stop-tracking"
+            variant="ghost"
+            size="sm"
+            squircle="subtle"
+            icon={<Trash2 className="w-3.5 h-3.5 text-red-400" aria-hidden="true" />}
             onClick={() => setShowDeleteModal(true)}
-            className="w-full h-9 px-3 rounded-lg bg-white/5 hover:bg-red-500/10 border border-white/10 hover:border-red-500/40 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:outline-none text-[#CBD5E1] hover:text-red-400 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer btn-authority-secondary js-animate-btn whitespace-nowrap"
+            className="w-full text-[#CBD5E1] hover:text-red-400 hover:border-red-500/40 btn-authority-secondary js-animate-btn whitespace-nowrap"
           >
-            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Parar Alerta</span>
-          </button>
+            Parar Alerta
+          </LiquidTactileButton>
         </div>
 
         {/* Modal de Confirmação de Exclusão */}
@@ -439,7 +446,7 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         )}
       </div>
 
-      {/* Botões de Preço-Alvo Inteligente */}
+      {/* Botões de Preço-Alvo Inteligente (Superelipse G3 Tátil) */}
       <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
@@ -448,10 +455,14 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           aria-pressed={isMinus10Active}
           aria-label="Preço alvo com 10% de desconto"
           onClick={() => handleApplyPrecalculated(minus10Val)}
-          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none ${
+          style={{
+            borderRadius: isMinus10Active ? '13px 16px 12px 15px' : '11px 14px 10px 13px',
+            transition: 'border-radius 0.25s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease',
+          }}
+          className={`px-2 py-2 border text-center cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none active:scale-[0.965] active:translate-y-[0.8px] ${
             isMinus10Active
-              ? 'bg-[#3B82F6]/15 border-[#3B82F6]'
-              : 'bg-white/[0.02] hover:bg-white/5 border-white/10 hover:border-white/20'
+              ? 'bg-[#3B82F6]/15 border-[#3B82F6] shadow-[0_0_14px_rgba(59,130,246,0.22),inset_0_1px_1px_rgba(255,255,255,0.25),inset_0_-1px_2px_rgba(0,0,0,0.5)]'
+              : 'bg-white/[0.02] hover:bg-white/5 border-white/10 hover:border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]'
           }`}
         >
           <span
@@ -473,10 +484,14 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           aria-pressed={isMinus20Active}
           aria-label="Preço alvo com 20% de desconto"
           onClick={() => handleApplyPrecalculated(minus20Val)}
-          className={`px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none ${
+          style={{
+            borderRadius: isMinus20Active ? '13px 16px 12px 15px' : '11px 14px 10px 13px',
+            transition: 'border-radius 0.25s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease',
+          }}
+          className={`px-2 py-2 border text-center cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none active:scale-[0.965] active:translate-y-[0.8px] ${
             isMinus20Active
-              ? 'bg-[#3B82F6]/15 border-[#3B82F6]'
-              : 'bg-white/[0.02] hover:bg-white/5 border-white/10 hover:border-white/20'
+              ? 'bg-[#3B82F6]/15 border-[#3B82F6] shadow-[0_0_14px_rgba(59,130,246,0.22),inset_0_1px_1px_rgba(255,255,255,0.25),inset_0_-1px_2px_rgba(0,0,0,0.5)]'
+              : 'bg-white/[0.02] hover:bg-white/5 border-white/10 hover:border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]'
           }`}
         >
           <span
@@ -498,10 +513,14 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
           aria-pressed={isLowest90Active}
           aria-label="Preço alvo menor dos últimos 90 dias (Recomendado)"
           onClick={() => handleApplyPrecalculated(lowest90Val)}
-          className={`relative px-2 py-2 rounded-lg border text-center transition-colors cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:outline-none ${
+          style={{
+            borderRadius: isLowest90Active ? '13px 16px 12px 15px' : '11px 14px 10px 13px',
+            transition: 'border-radius 0.25s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease',
+          }}
+          className={`relative px-2 py-2 border text-center cursor-pointer btn-authority-target js-animate-btn focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:outline-none active:scale-[0.965] active:translate-y-[0.8px] ${
             isLowest90Active
-              ? 'bg-[#D4AF37]/15 border-[#D4AF37]'
-              : 'bg-white/[0.02] hover:bg-white/5 border-white/10 hover:border-white/20'
+              ? 'bg-[#D4AF37]/15 border-[#D4AF37] shadow-[0_0_14px_rgba(212,175,55,0.25),inset_0_1px_1px_rgba(255,255,255,0.3),inset_0_-1px_2px_rgba(0,0,0,0.5)]'
+              : 'bg-white/[0.02] hover:bg-white/5 border-white/10 hover:border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)]'
           }`}
         >
           <span
@@ -569,23 +588,25 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
         </p>
       )}
 
-      {/* CTA Primário Único — Brand Blue (#3B82F6) */}
-      <button
+      {/* CTA Primário Único — Brand Blue (#3B82F6) com RareUI Tactile Engine */}
+      <LiquidTactileButton
         type="submit"
         id="btn-save-and-track"
         disabled={loading || success}
         aria-busy={loading}
-        className="w-full h-10 rounded-lg bg-[#3B82F6] hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer btn-authority-primary js-animate-btn shadow-lg"
+        variant="blue"
+        size="md"
+        squircle="pronounced"
+        isLoading={loading}
+        className="w-full btn-authority-primary js-animate-btn"
       >
-        {loading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-        ) : success ? (
-          <>
+        {success ? (
+          <span className="inline-flex items-center gap-1.5">
             <Check className="w-3.5 h-3.5 text-white" aria-hidden="true" />
             <span>Monitoramento Ativado</span>
-          </>
+          </span>
         ) : (
-          <>
+          <span className="inline-flex items-center gap-2">
             <Bell className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
               {isEditing
@@ -596,9 +617,9 @@ export const PriceAlertForm: React.FC<PriceAlertFormProps> = ({
                     : `Ativar Alerta • Economizar R$ ${(safePrice - currentTargetNum).toFixed(2).replace('.', ',')}`
                   : 'Monitorar Este Preço'}
             </span>
-          </>
+          </span>
         )}
-      </button>
+      </LiquidTactileButton>
     </form>
   );
 };

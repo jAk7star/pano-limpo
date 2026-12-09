@@ -175,112 +175,262 @@ function renderNewsletterHtml(params: {
   } = params;
 
   const redirectBase = `${supabaseUrl}/functions/v1/r`;
-  const logoUrl = `${supabaseUrl}/storage/v1/object/public/brand-assets/icon-128.png`;
   const unsubscribeUrl = `${redirectBase}?action=unsubscribe&token=${encodeURIComponent(
     subscriber.unsubscribe_token
   )}&email=${encodeURIComponent(subscriber.email)}`;
 
-  const archetypeLabel =
-    subscriber.archetype || "Guarda-Roupa Cápsula & Essenciais";
-
   const topPick = picks[0];
-  const topShort = topPick ? cleanShortTitle(topPick.name || topPick.title) : "curadoria da semana";
+  const topShort = topPick ? cleanShortTitle(topPick.name || topPick.title) : "seleção da semana";
   const topPriceStr = topPick
     ? Number(topPick.current_price).toFixed(2).replace(".", ",")
     : "199,90";
+  const topDiscountPct =
+    topPick && topPick.original_price && topPick.original_price > topPick.current_price
+      ? Math.round(((topPick.original_price - topPick.current_price) / topPick.original_price) * 100)
+      : null;
 
   const subject = isWelcome
-    ? `seu dossiê sartorial + radar mercado livre está ativo (${archetypeLabel.toLowerCase()})`
-    : `dossiê da semana: ${topShort.toLowerCase()} por R$ ${topPriceStr} + cupom testado no ML`;
+    ? "radar pano limpo ativo: como filtramos etiqueta e preço no ML"
+    : `pano limpo: ${topShort.toLowerCase()} por R$ ${topPriceStr}${topDiscountPct ? ` (-${topDiscountPct}%)` : ""} no ML`;
 
-  const picksHtml = picks
-    .map((p) => {
-      const mlbId = extractMlbId(`${p.id} ${p.affiliate_url}`) || p.id;
-      const safeQ = encodeURIComponent(cleanShortTitle(p.name || p.title));
-      const trackUrl = `${redirectBase}?mlb=${encodeURIComponent(mlbId)}&q=${safeQ}`;
+  const sansFont = "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  const monoFont = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
-      const curPrice = Number(p.current_price).toFixed(2).replace(".", ",");
-      const low90 = Number(p.lowest_price_90d).toFixed(2).replace(".", ",");
-      const origPrice =
-        p.original_price && p.original_price > p.current_price
-          ? Number(p.original_price).toFixed(2).replace(".", ",")
-          : null;
-
-      return `
-        <div style="background:#181C26;border:1px solid #252B3A;border-radius:12px;padding:16px 18px;margin-bottom:14px;">
-          <div style="font-size:10px;font-family:monospace;color:#C85A32;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;margin-bottom:4px;">
-            ${p.seller_name} • ${Number(p.rating_average || 4.8).toFixed(1)}★ ${p.is_full ? "• ENVIO FULL" : ""}
-          </div>
-          <div style="font-size:14.5px;font-weight:700;color:#F8FAFC;margin-bottom:6px;line-height:1.35;">
-            ${p.name || p.title}
-          </div>
-          <div style="font-size:12px;color:#94A3B8;font-style:italic;margin-bottom:10px;line-height:1.45;">
-            "${p.stylist_verdict}"
-          </div>
-          <div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <div>
-              ${origPrice ? `<span style="font-size:12px;color:#64748B;text-decoration:line-through;margin-right:6px;">R$ ${origPrice}</span>` : ""}
-              <span style="font-size:20px;font-weight:800;color:#10B981;">R$ ${curPrice}</span>
-            </div>
-            <span style="font-size:11px;font-family:monospace;color:#D97706;background:#12151E;border:1px solid rgba(217,119,6,0.35);padding:3px 8px;border-radius:6px;">
-              Menor 90d: R$ ${low90}
-            </span>
-          </div>
-          <a href="${trackUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#C85A32;color:#FFFFFF;text-decoration:none;font-size:12.5px;font-weight:700;padding:10px 14px;border-radius:8px;">
-            Ver anúncio verificado no Mercado Livre →
-          </a>
-        </div>
-      `;
-    })
-    .join("");
+  const darkModeStyles = `
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+      :root { color-scheme: light dark; supported-color-schemes: light dark; }
+      @media (prefers-color-scheme: dark) {
+        .pl-body { background-color: #111214 !important; color: #F4F4F5 !important; }
+        .pl-shell { background-color: #111214 !important; border-color: #24262B !important; color: #F4F4F5 !important; }
+        .pl-b-bottom { border-bottom-color: #24262B !important; }
+        .pl-b-top { border-top-color: #24262B !important; }
+        .pl-text { color: #F4F4F5 !important; }
+        .pl-muted { color: #9CA3AF !important; }
+        .pl-green { color: #22C55E !important; }
+        .pl-cta { background-color: #F4F4F5 !important; border-color: #F4F4F5 !important; color: #111214 !important; }
+      }
+    </style>
+  `;
 
   const monitoredHtml =
     monitoredAlerts.length > 0
       ? `
-      <div style="margin-top:22px;margin-bottom:22px;padding:16px 18px;background:#12151E;border:1px solid #222634;border-radius:12px;">
-        <div style="font-size:11px;font-family:monospace;color:#D4AF37;text-transform:uppercase;letter-spacing:0.08em;font-weight:700;margin-bottom:10px;">
-          🎯 Seu Radar Pessoal (${monitoredAlerts.length} ${monitoredAlerts.length === 1 ? "item monitorado" : "itens monitorados"})
-        </div>
-        ${monitoredAlerts
-          .slice(0, 4)
-          .map((a) => {
-            const cur = Number(a.current_price).toFixed(2).replace(".", ",");
-            const tgt = Number(a.target_price).toFixed(2).replace(".", ",");
-            const reached = Number(a.current_price) > 0 && Number(a.current_price) <= Number(a.target_price);
-            const itemUrl = `${redirectBase}?id=${encodeURIComponent(a.id)}&q=${encodeURIComponent(
-              cleanShortTitle(a.product_name)
-            )}`;
-            return `
-              <div style="padding:8px 0;border-top:1px solid #1E222D;font-size:12.5px;color:#CBD5E1;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <a href="${itemUrl}" style="color:#F8FAFC;text-decoration:none;font-weight:600;">${cleanShortTitle(
-              a.product_name
-            )}</a>
-                <span style="font-family:monospace;font-size:11.5px;color:${reached ? "#10B981" : "#94A3B8"};">
-                  Atual: R$ ${cur} (Meta: R$ ${tgt}) ${reached ? "✓" : ""}
-                </span>
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
+      <tr>
+        <td class="pl-b-top" style="padding:16px 20px;border-top:1px solid #E2E4E8;">
+          <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-bottom:8px;">
+            Seus alertas ativos (${monitoredAlerts.length})
+          </div>
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" class="pl-b-top" style="border-top:1px solid #E2E4E8;">
+            ${monitoredAlerts
+              .slice(0, 4)
+              .map((a, idx, arr) => {
+                const cur = Number(a.current_price).toFixed(2).replace(".", ",");
+                const tgt = Number(a.target_price).toFixed(2).replace(".", ",");
+                const reached = Number(a.current_price) > 0 && Number(a.current_price) <= Number(a.target_price);
+                const itemUrl = `${redirectBase}?id=${encodeURIComponent(a.id)}&q=${encodeURIComponent(
+                  cleanShortTitle(a.product_name)
+                )}`;
+                const rowBorder = idx < arr.length - 1 ? "border-bottom:1px solid #E2E4E8;" : "";
+                return `
+                  <tr>
+                    <td class="pl-b-bottom" style="padding:8px 0;${rowBorder}font-family:${sansFont};font-size:13px;">
+                      <a href="${itemUrl}" class="pl-text" style="color:#111214;text-decoration:none;font-weight:500;">${cleanShortTitle(a.product_name)}</a>
+                    </td>
+                    <td align="right" class="pl-b-bottom ${reached ? "pl-green" : "pl-muted"}" style="padding:8px 0;${rowBorder}font-family:${monoFont};font-size:11px;color:${reached ? "#16A34A" : "#525866"};font-variant-numeric:tabular-nums;">
+                      R$ ${cur} / alvo R$ ${tgt}
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("")}
+          </table>
+        </td>
+      </tr>
     `
       : "";
 
-  const couponHtml = featuredCoupon
-    ? `
-      <div style="margin-bottom:20px;padding:14px 16px;background:rgba(212,175,55,0.08);border:1px dashed rgba(212,175,55,0.45);border-radius:10px;text-align:center;">
-        <div style="font-size:10px;font-family:monospace;color:#D4AF37;text-transform:uppercase;letter-spacing:0.1em;font-weight:700;">
-          🎟️ Cupom Mercado Livre Auditado na Semana
-        </div>
-        <div style="font-size:18px;font-family:monospace;font-weight:800;color:#FFFFFF;margin:6px 0 2px;">
-          ${featuredCoupon.code}
-        </div>
-        <div style="font-size:12px;color:#CBD5E1;">
-          ${featuredCoupon.discount_label || "Desconto extra verificado pelo testador automático Fortunato"}
-        </div>
-      </div>
-    `
-    : "";
+  const headerHtml = `
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" class="pl-b-bottom" style="border-bottom:1px solid #E2E4E8;">
+      <tr>
+        <td class="pl-text" style="padding:18px 20px;font-family:${sansFont};font-size:20px;font-weight:600;letter-spacing:-0.02em;color:#111214;">
+          Pano Limpo
+        </td>
+        <td align="right" class="pl-muted" style="padding:18px 20px;font-family:${monoFont};font-size:11px;color:#525866;font-variant-numeric:tabular-nums;">
+          ${isWelcome ? "Radar Ativo · ML" : "Edição semanal · Mercado Livre"}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const footerHtml = `
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" class="pl-b-top" style="border-top:1px solid #E2E4E8;">
+      <tr>
+        <td class="pl-muted" style="padding:16px 20px;font-family:${monoFont};font-size:11px;color:#525866;line-height:1.5;">
+          Auditoria automática na API do Mercado Livre · LGPD<br>
+          <a href="${unsubscribeUrl}" class="pl-text" style="color:#111214;text-decoration:underline;">Cancelar newsletter em 1 clique</a>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  let bodyContentHtml = "";
+
+  if (isWelcome) {
+    const highlightPick = picks[0];
+    const highlightMlb = highlightPick
+      ? extractMlbId(`${highlightPick.id} ${highlightPick.affiliate_url}`) || highlightPick.id
+      : null;
+    const highlightTrackUrl = highlightPick
+      ? `${redirectBase}?mlb=${encodeURIComponent(highlightMlb || "")}&q=${encodeURIComponent(
+          cleanShortTitle(highlightPick.name || highlightPick.title)
+        )}`
+      : "";
+    const highlightCur = highlightPick ? Number(highlightPick.current_price).toFixed(2).replace(".", ",") : "";
+    const highlightLow90 = highlightPick ? Number(highlightPick.lowest_price_90d).toFixed(2).replace(".", ",") : "";
+    const highlightDisc =
+      highlightPick && highlightPick.original_price && highlightPick.original_price > highlightPick.current_price
+        ? Math.round(((highlightPick.original_price - highlightPick.current_price) / highlightPick.original_price) * 100)
+        : null;
+
+    const highlightHtml = highlightPick
+      ? `
+        <tr>
+          <td style="padding:20px;">
+            <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-bottom:6px;font-variant-numeric:tabular-nums;">
+              Exemplo auditado hoje · ${highlightMlb}
+            </div>
+            <div class="pl-text" style="font-family:${sansFont};font-size:14px;font-weight:600;color:#111214;margin-bottom:4px;line-height:1.4;">
+              ${highlightPick.name || highlightPick.title}
+            </div>
+            <div class="pl-green" style="font-family:${monoFont};font-size:20px;font-weight:600;color:#16A34A;margin-bottom:14px;font-variant-numeric:tabular-nums;">
+              R$ ${highlightCur} <span class="pl-muted" style="font-size:12px;color:#525866;font-weight:400;">${highlightDisc ? `(-${highlightDisc}% · ` : "("}Menor 90d R$ ${highlightLow90})</span>
+            </div>
+            <a href="${highlightTrackUrl}" target="_blank" rel="noopener noreferrer" class="pl-cta" style="display:block;text-align:center;background:#111214;color:#F8F8F7;border:1px solid #111214;text-decoration:none;font-family:${sansFont};font-size:14px;font-weight:600;padding:12px 16px;">
+              Ver peça verificada no Mercado Livre ->
+            </a>
+          </td>
+        </tr>
+      `
+      : "";
+
+    bodyContentHtml = `
+      <tr>
+        <td class="pl-b-bottom" style="padding:20px;border-bottom:1px solid #E2E4E8;">
+          <div class="pl-text" style="font-family:${sansFont};font-size:20px;font-weight:600;letter-spacing:-0.02em;color:#111214;margin-bottom:8px;">
+            Radar e edição semanal ativos.
+          </div>
+          <div class="pl-muted" style="font-family:${sansFont};font-size:14px;color:#525866;line-height:1.5;">
+            Sem propaganda de loja nem comparação falsa. Você recebe apenas preço real e leitura objetiva de etiqueta no Mercado Livre.
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="pl-b-bottom" style="padding:0 20px;border-bottom:1px solid #E2E4E8;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td class="pl-b-bottom pl-muted" style="padding:12px 0;border-bottom:1px solid #E2E4E8;font-family:${monoFont};font-size:11px;color:#525866;width:36px;">01</td>
+              <td class="pl-b-bottom pl-text" style="padding:12px 0;border-bottom:1px solid #E2E4E8;font-family:${sansFont};font-size:14px;color:#111214;">Composição auditada (sem poliéster oculto)</td>
+            </tr>
+            <tr>
+              <td class="pl-b-bottom pl-muted" style="padding:12px 0;border-bottom:1px solid #E2E4E8;font-family:${monoFont};font-size:11px;color:#525866;">02</td>
+              <td class="pl-b-bottom pl-text" style="padding:12px 0;border-bottom:1px solid #E2E4E8;font-family:${sansFont};font-size:14px;color:#111214;">Preço comparado contra a mínima real de 90 dias</td>
+            </tr>
+            <tr>
+              <td class="pl-muted" style="padding:12px 0;font-family:${monoFont};font-size:11px;color:#525866;">03</td>
+              <td class="pl-text" style="padding:12px 0;font-family:${sansFont};font-size:14px;color:#111214;">Zero spam: alerta só dispara quando bate a sua meta</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      ${highlightHtml}
+      ${monitoredHtml}
+    `;
+  } else {
+    const couponHtml = featuredCoupon
+      ? `
+        <tr>
+          <td class="pl-b-bottom" style="padding:12px 20px;border-bottom:1px solid #E2E4E8;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;">Cupom testado</td>
+                <td align="center" class="pl-text" style="font-family:${monoFont};font-size:14px;font-weight:600;color:#111214;font-variant-numeric:tabular-nums;">${featuredCoupon.code}</td>
+                <td align="right" class="pl-green" style="font-family:${monoFont};font-size:11px;color:#16A34A;">${featuredCoupon.discount_label || "Desconto verificado"} · ${featuredCoupon.store}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      `
+      : "";
+
+    const picksHtml = picks
+      .map((p, idx) => {
+        const mlbId = extractMlbId(`${p.id} ${p.affiliate_url}`) || p.id;
+        const safeQ = encodeURIComponent(cleanShortTitle(p.name || p.title));
+        const trackUrl = `${redirectBase}?mlb=${encodeURIComponent(mlbId)}&q=${safeQ}`;
+
+        const curPrice = Number(p.current_price).toFixed(2).replace(".", ",");
+        const low90 = Number(p.lowest_price_90d).toFixed(2).replace(".", ",");
+        const hasOrig = Boolean(p.original_price && p.original_price > p.current_price);
+        const origPrice = hasOrig ? Number(p.original_price).toFixed(2).replace(".", ",") : null;
+        const discPct = hasOrig && p.original_price
+          ? Math.round(((p.original_price - p.current_price) / p.original_price) * 100)
+          : null;
+        const rowBorder = idx < picks.length - 1 ? "border-bottom:1px solid #E2E4E8;" : "";
+
+        return `
+          <tr>
+            <td class="pl-b-bottom" style="padding:18px 20px;${rowBorder}">
+              <div class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;margin-bottom:6px;font-variant-numeric:tabular-nums;">
+                ${p.seller_name} · ${Number(p.rating_average || 4.8).toFixed(1)}${p.is_full ? " · Envio Full" : ""} · ${mlbId}
+              </div>
+              <div class="pl-text" style="font-family:${sansFont};font-size:14px;font-weight:600;letter-spacing:-0.02em;color:#111214;margin-bottom:4px;line-height:1.4;">
+                ${p.name || p.title}
+              </div>
+              <div class="pl-muted" style="font-family:${sansFont};font-size:14px;color:#525866;margin-bottom:12px;line-height:1.45;">
+                ${p.stylist_verdict}
+              </div>
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
+                <tr>
+                  <td style="font-family:${monoFont};font-variant-numeric:tabular-nums;">
+                    <span class="pl-green" style="font-size:20px;font-weight:600;color:#16A34A;margin-right:8px;">R$ ${curPrice}</span>
+                    ${origPrice ? `<span class="pl-muted" style="font-size:12px;color:#525866;text-decoration:line-through;margin-right:8px;">R$ ${origPrice}</span>` : ""}
+                    ${discPct && discPct > 0 ? `<span class="pl-green" style="font-size:12px;color:#16A34A;">-${discPct}%</span>` : ""}
+                  </td>
+                  <td align="right" class="pl-muted" style="font-family:${monoFont};font-size:11px;color:#525866;font-variant-numeric:tabular-nums;">
+                    Menor 90d: R$ ${low90}
+                  </td>
+                </tr>
+              </table>
+              <a href="${trackUrl}" target="_blank" rel="noopener noreferrer" class="pl-cta" style="display:inline-block;background:#111214;color:#F8F8F7;border:1px solid #111214;text-decoration:none;font-family:${sansFont};font-size:13px;font-weight:600;padding:10px 14px;">
+                Abrir anúncio no Mercado Livre ->
+              </a>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    bodyContentHtml = `
+      <tr>
+        <td class="pl-b-bottom pl-text" style="padding:18px 20px;border-bottom:1px solid #E2E4E8;font-family:${sansFont};font-size:14px;color:#111214;line-height:1.5;">
+          ${picks.length} peças com composição limpa e queda real de preço frente aos últimos 90 dias. Estoque validado na API do Mercado Livre.
+        </td>
+      </tr>
+      ${couponHtml}
+      ${picksHtml}
+      ${monitoredHtml}
+      <tr>
+        <td class="pl-b-top pl-muted" style="padding:14px 20px;border-top:1px solid #E2E4E8;font-family:${sansFont};font-size:12px;color:#525866;line-height:1.5;">
+          <strong class="pl-text" style="color:#111214;font-weight:600;">Critério de etiqueta:</strong> rejeitamos peças vendidas como algodão ou linho com mistura oculta de poliéster acima de 20% e exigimos vendedor com nota &gt;= 4.6.
+        </td>
+      </tr>
+    `;
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -288,57 +438,15 @@ function renderNewsletterHtml(params: {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${subject}</title>
+  ${darkModeStyles}
 </head>
-<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#0E1015;color:#E2E8F0;margin:0;padding:24px 12px;line-height:1.6;">
-  <div style="max-width:560px;margin:0 auto;background:#14171F;border:1px solid #222634;border-radius:16px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,0.45);">
-    <div style="padding:18px 24px;background:#181C26;border-bottom:1px solid #222736;display:flex;align-items:center;justify-content:space-between;">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr>
-          <td width="34" valign="middle">
-            <img src="${logoUrl}" width="26" height="26" alt="Fortunato" style="display:block;border-radius:6px;" />
-          </td>
-          <td valign="middle" style="font-size:12.5px;font-weight:800;color:#F1F5F9;letter-spacing:0.08em;text-transform:uppercase;">
-            FORTUNATO <span style="color:#C85A32;">• DOSSIÊ SARTORIAL</span>
-          </td>
-        </tr>
-      </table>
-    </div>
-
-    <div style="padding:24px;">
-      <div style="font-size:15px;color:#F8FAFC;font-weight:600;margin-bottom:10px;">
-        ${
-          isWelcome
-            ? "Fala meu caro! Seu radar e o Dossiê Semanal Fortunato estão ativos."
-            : "Fala meu caro! Aqui está o seu Dossiê Semanal de Preço Real & Estilo."
-        }
-      </div>
-
-      <div style="font-size:13.5px;color:#94A3B8;margin-bottom:18px;line-height:1.55;">
-        ${
-          isWelcome
-            ? `Configuramos sua curadoria priorizando o perfil <strong style="color:#F8FAFC;">${archetypeLabel}</strong>. Toda quinta-feira às 09h você recebe apenas as 3 peças de fibra nobre que realmente caíram de preço nos últimos 90 dias no Mercado Livre — sem spam e sem links quebrados.`
-            : `Selecionamos as 3 peças do acervo <strong style="color:#F8FAFC;">${archetypeLabel}</strong> com melhor relação matéria-prima × menor preço de 90 dias, validadas agora na API do Mercado Livre:`
-        }
-      </div>
-
-      ${couponHtml}
-      ${picksHtml}
-      ${monitoredHtml}
-
-      <div style="margin-top:20px;padding:13px 15px;background:#171A24;border-left:3px solid #C85A32;border-radius:6px;font-size:12.5px;color:#CBD5E1;line-height:1.5;">
-        <strong style="color:#F8FAFC;">Regra de Ouro (Triplo Filtro):</strong> Antes de fechar qualquer peça de verão ou alfaiataria no Mercado Livre, fuja de 100% poliéster disfarçado de linho e priorize vendedores MercadoLíder ou Loja Oficial com nota ≥ 4.6★.
-      </div>
-
-      <div style="margin-top:22px;font-size:13px;color:#CBD5E1;">
-        Abraço,<br>
-        <strong style="color:#F8FAFC;">Jaques</strong> • Curadoria Fortunato
-      </div>
-    </div>
-
-    <div style="padding:16px 24px;background:#11131A;border-top:1px solid #1E222D;text-align:center;font-size:11px;color:#64748B;line-height:1.5;">
-      Enviado em conformidade com a LGPD com proteção anti-anúncio expirado.<br>
-      <a href="${unsubscribeUrl}" style="color:#94A3B8;text-decoration:underline;">Cancelar inscrição da newsletter em 1 clique</a>
-    </div>
+<body class="pl-body" style="margin:0;padding:24px 12px;background-color:#F8F8F7;color:#111214;font-family:${sansFont};line-height:1.5;">
+  <div class="pl-shell" style="max-width:600px;margin:0 auto;background-color:#F8F8F7;border:1px solid #E2E4E8;color:#111214;">
+    ${headerHtml}
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      ${bodyContentHtml}
+    </table>
+    ${footerHtml}
   </div>
 </body>
 </html>`;
@@ -357,7 +465,7 @@ Deno.serve(async (req: Request) => {
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const fromEmail =
       Deno.env.get("RESEND_FROM_EMAIL") ||
-      "Fortunato <alertas@fortunatodrip.com.br>";
+      "Pano Limpo <alertas@fortunatodrip.com.br>";
 
     if (!supabaseUrl || !supabaseServiceKey) {
       throw new Error("Variáveis SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY ausentes.");

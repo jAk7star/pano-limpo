@@ -6,6 +6,7 @@ import {
 } from '../../data/curatedCapsuleProducts.ts';
 import { resolveAdImage } from '../../data/productImageOverrides.ts';
 import { ExternalLink, Bell, Check, Star } from 'lucide-react';
+import { LiquidTactileButton } from './LiquidTactileButton.tsx';
 
 interface SeedProductShowcaseProps {
   onMonitorProduct: (product: FishedCapsuleProduct) => Promise<void>;
@@ -130,10 +131,14 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
               type="button"
               aria-pressed={isActive}
               onClick={() => setSelectedPillar(pill.key as PillarFilter)}
-              className={`h-7 px-2.5 rounded-lg text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 border js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
+              style={{
+                borderRadius: isActive ? '11px 14px 10px 13px' : '9px 12px 8px 11px',
+                transition: 'border-radius 0.25s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease',
+              }}
+              className={`h-7 px-2.5 text-xs font-sans font-medium whitespace-nowrap cursor-pointer shrink-0 border js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none active:scale-[0.965] active:translate-y-[0.8px] ${
                 isActive
-                  ? 'bg-[#C85A32] border-[#C85A32] text-[#F1F2F5] font-semibold'
-                  : 'bg-[#16181D] hover:bg-[#1E2028] border-[#262830] text-[#94A3B8] hover:text-[#F1F2F5]'
+                  ? 'bg-gradient-to-b from-[#C85A32] via-[#BC522B] to-[#A4431F] border-white/20 text-white font-bold shadow-[0_4px_12px_rgba(200,90,50,0.28),inset_0_1px_1px_rgba(255,255,255,0.3)]'
+                  : 'bg-white/[0.03] hover:bg-white/10 border-white/10 text-[#CBD5E1] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
               }`}
             >
               {pill.label}
@@ -168,11 +173,15 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
             return (
               <div
                 key={item.id}
-                className="p-3.5 bg-[#16181D] border border-[#262830] hover:border-[#C85A32]/60 rounded-lg transition-colors flex flex-col gap-3 group js-animate-card shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+                style={{ borderRadius: '14px 18px 13px 17px' }}
+                className="p-3.5 bg-white/[0.03] border border-white/10 hover:border-[#D4AF37]/40 transition-colors flex flex-col gap-3 group js-animate-card shadow-[0_4px_20px_rgba(0,0,0,0.12)]"
               >
                 {/* Linha Superior: Foto + Badges + Metadados */}
                 <div className="flex gap-3 items-start min-w-0">
-                  <div className="relative w-16 h-16 rounded-lg bg-[#121316] border border-[#262830] overflow-hidden shrink-0 flex items-center justify-center">
+                  <div
+                    style={{ borderRadius: '11px 14px 10px 13px' }}
+                    className="relative w-16 h-16 bg-[#121316] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center"
+                  >
                     {(() => {
                       const fallbackSvg = item.imageUrl || resolveProductFallbackSvg(item.name);
                       const overrideImg = resolveAdImage(item.id);
@@ -248,37 +257,32 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
+                    <LiquidTactileButton
                       type="button"
                       onClick={() => onMonitorProduct(item)}
                       disabled={isSaving}
+                      variant={monitored ? 'matte' : 'ghost'}
+                      active={monitored}
+                      size="xs"
+                      squircle="subtle"
                       aria-label={monitored ? `Monitorando ${item.name}` : `Monitorar menor preço de 90 dias de ${item.name}`}
-                      className={`h-7 px-2 rounded-[6px] border text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none ${
-                        monitored
-                          ? 'bg-[#242731] border-[#3A3E4B] text-[#D1D5DB]'
-                          : 'bg-[#1E2028] hover:bg-[#262934] border-[#2E323D] hover:border-[#C85A32]/60 text-[#F1F2F5]'
-                      }`}
                       title={monitored ? 'Produto já monitorado' : 'Monitorar menor preço de 90d'}
+                      icon={monitored ? <Check className="w-3 h-3 text-[#D4AF37]" aria-hidden="true" /> : <Bell className="w-3 h-3 text-[#CBD5E1]" aria-hidden="true" />}
+                      className="h-7 px-2.5 text-[11px] shrink-0 font-semibold"
                     >
-                      {monitored ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
-                          <span>Monitorando</span>
-                        </>
-                      ) : (
-                        <>
-                          <Bell className="w-3 h-3" aria-hidden="true" />
-                          <span>{isSaving ? '...' : 'Monitorar'}</span>
-                        </>
-                      )}
-                    </button>
+                      {monitored ? 'Monitorando' : isSaving ? '...' : 'Monitorar'}
+                    </LiquidTactileButton>
 
                     <a
                       href={item.affiliateUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Ver anúncio de ${item.name} no Mercado Livre (abre em nova aba)`}
-                      className="h-7 px-2.5 rounded-[6px] bg-[#C85A32] hover:bg-[#B54E28] text-[#F1F2F5] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer btn-authority-primary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+                      style={{
+                        borderRadius: '10px 13px 9px 12px',
+                        transition: 'border-radius 0.25s ease, transform 0.16s ease, box-shadow 0.2s ease',
+                      }}
+                      className="h-7 px-2.5 bg-gradient-to-b from-[#C85A32] via-[#BC522B] to-[#A4431F] hover:from-[#D4663E] hover:to-[#B54E28] border border-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer btn-authority-primary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none shadow-[0_4px_12px_rgba(200,90,50,0.25),inset_0_1px_1px_rgba(255,255,255,0.32),inset_0_-1px_1px_rgba(0,0,0,0.35)] active:scale-[0.965] active:translate-y-[0.8px]"
                       title="Abrir anúncio oficial no Mercado Livre"
                     >
                       <span>Ver no ML</span>

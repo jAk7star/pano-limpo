@@ -31,8 +31,18 @@ import {
 } from './productUrl.ts';
 import { setCuratedCatalogCache } from './storage.ts';
 import type { FishedCapsuleProduct } from '../data/curatedCapsuleProducts.ts';
+import { trackEvent, hashEmail } from './tracking.ts';
 
 export type { LogAffiliateClickPayload };
+
+/**
+ * Fallbacks simulados (IDs mock / success sem persistência) só são permitidos em teste.
+ * Em produção eles inflariam métricas de lead, então retornamos o erro real.
+ */
+export const IS_TEST_MODE: boolean =
+  ((import.meta as any)?.env?.MODE === 'test') ||
+  (typeof process !== 'undefined' && (process as any)?.env?.NODE_ENV === 'test') ||
+  (typeof process !== 'undefined' && (process as any)?.env?.ELITE_TEST_MODE === '1');
 
 // Supabase Cloud Endpoints & Anon Key (Schema Fortunato)
 export const SUPABASE_URL = 'https://vkqzbedbobqaregtdcbz.supabase.co';
@@ -376,10 +386,19 @@ export async function apiRegisterLeadAndAlert(
     };
   }
 
-  // Se for vazio (opcional no popup), usa telefone demo do lead para registrar no Supabase;
-  // Se tiver dígitos válidos, usa os dígitos normalizados; se for inválido, preserva para disparar erro da RPC.
-  const whatsapp = rawWhatsapp === '' ? '11999998888' : (digitsOnly.length >= 10 ? digitsOnly : rawWhatsapp);
+  // WhatsApp é opcional: vazio vira null (nunca um telefone fictício que inflaria a base de leads).
+  const whatsapp = rawWhatsapp === '' ? null : (digitsOnly.length >= 10 ? digitsOnly : rawWhatsapp);
   const email = payload.email || payload.p_email || null;
+  const emailHash = email && email.includes('@') ? await hashEmail(email).catch(() => undefined) : undefined;
+  const trackAlertSubmit = () =>
+    trackEvent('alert_submit', {
+      productExternalId:
+        (payload.affiliate_url && extractMarketplaceAndExternalId(payload.affiliate_url, null).externalId) ||
+        undefined,
+      emailHash,
+      utm: { source: 'extension', medium: 'popup' },
+      props: { has_email: Boolean(emailHash), has_whatsapp: Boolean(whatsapp) },
+    });
 
   const rpcBody = {
     p_product_id: productId,
@@ -405,6 +424,7 @@ export async function apiRegisterLeadAndAlert(
 
       if (res.ok) {
         const data = await res.json();
+        if (data.success !== false) void trackAlertSubmit();
         return {
           success: data.success ?? true,
           lead_id: data.lead_id,
@@ -424,8 +444,9 @@ export async function apiRegisterLeadAndAlert(
   }
 
   // Sincroniza registro com o schema fortunato.price_alerts no Supabase Cloud
+  let persisted = false;
   try {
-    await createPriceAlert(productId, targetPrice, {
+    persisted = await createPriceAlert(productId, targetPrice, {
       product_name: payload.product_name || `Produto ${productId}`,
       current_price: payload.current_price ?? targetPrice,
       category_name: payload.category_name,
@@ -443,7 +464,19 @@ export async function apiRegisterLeadAndAlert(
     console.warn('[API] Aviso ao sincronizar alerta com fortunato.price_alerts:', err);
   }
 
-  // Fallback offline simulado para permitir validação de front-end / testes
+  if (persisted) {
+    void trackAlertSubmit();
+    return { success: true };
+  }
+
+  if (!IS_TEST_MODE) {
+    return {
+      success: false,
+      error: 'Não foi possível salvar o alerta agora. Verifique sua conexão e tente novamente.',
+    };
+  }
+
+  // Fallback offline simulado — SOMENTE em modo de teste
   const mockLeadId = `lead-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
   const mockTrackId = `track-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
   const mockEventId = `event-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
@@ -561,7 +594,7 @@ export async function apiLogAffiliateClick(
     console.warn(`[API] Endpoint ${endpoint} indisponível para LOG_AFFILIATE_CLICK:`, err);
   }
 
-  return { success: true };
+  return { success: IS_TEST_MODE };
 }
 
 /**
@@ -728,8 +761,10 @@ export async function searchProducts(query: string): Promise<ProductDetails[]> {
   const normalized = query.trim().toLowerCase();
 
   try {
-    const encoded = encodeURIComponent(query.trim());
-    const fortunatoQueryParam = normalized
+    // Higieniza metacaracteres de filtro do PostgREST (evita injeção na cláusula or=())
+    const sanitizedQuery = query.trim().replace(/[(),*]/g, ' ').replace(/\s+/g, ' ').trim();
+    const encoded = encodeURIComponent(sanitizedQuery);
+    const fortunatoQueryParam = sanitizedQuery
       ? `&or=(slug.ilike.*${encoded}*,title.ilike.*${encoded}*)`
       : '&is_essential_checklist=eq.true';
 
@@ -1078,6 +1113,7 @@ export async function apiSubscribeNewsletter(
 
     if (res.ok) {
       const json = await res.json().catch(() => ({}));
+      void trackNewsletterOptin(cleanEmail, payload.source);
       return {
         success: true,
         subscriber_id: json?.subscriber_id,
@@ -1101,6 +1137,7 @@ export async function apiSubscribeNewsletter(
 
     if (rpcRes && rpcRes.ok) {
       const data = await rpcRes.json().catch(() => ({}));
+      if (data?.success !== false) void trackNewsletterOptin(cleanEmail, payload.source);
       return {
         success: data?.success ?? true,
         subscriber_id: data?.subscriber_id,
@@ -1110,7 +1147,17 @@ export async function apiSubscribeNewsletter(
     // Ignora falha de rede offline
   }
 
-  return { success: true };
+  return IS_TEST_MODE
+    ? { success: true }
+    : { success: false, error: 'Não foi possível concluir a inscrição agora. Tente novamente.' };
+}
+
+async function trackNewsletterOptin(cleanEmail: string, source?: string): Promise<void> {
+  const emailHash = await hashEmail(cleanEmail).catch(() => undefined);
+  await trackEvent('email_optin', {
+    emailHash,
+    utm: { source: 'extension', medium: 'popup', content: source || 'extension_popup' },
+  });
 }
 
 export async function createPriceAlert(
@@ -1215,8 +1262,13 @@ export function getMonetizedRedirectUrl(
   return 'https://www.mercadolivre.com.br';
 }
 
-export function openExternalLink(targetUrl: string): void {
+export function openExternalLink(targetUrl: string, sourceMedium: 'popup' | 'sidepanel' = 'popup'): void {
   const finalUrl = decorateAffiliateUrl(targetUrl);
+  const { externalId } = extractMarketplaceAndExternalId(finalUrl, null);
+  void trackEvent('ml_click', {
+    productExternalId: externalId || undefined,
+    utm: { source: 'extension', medium: sourceMedium },
+  });
 
   if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
     chrome.tabs.create({ url: finalUrl });

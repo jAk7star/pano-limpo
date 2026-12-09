@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Header } from './components/Header.tsx';
 import { ProductHero } from './components/ProductHero.tsx';
 import { PriceAlertForm } from './components/PriceAlertForm.tsx';
+import { LiquidTactileButton } from './components/LiquidTactileButton.tsx';
 import { SavedProductsList } from './components/SavedProductsList.tsx';
 import { ExpandedDashboard } from './components/ExpandedDashboard.tsx';
 import { ShaderBackground } from './components/ShaderBackground.tsx';
@@ -1061,12 +1062,15 @@ export const Popup: React.FC = () => {
                 className="bg-transparent border-none p-0 text-xs text-white placeholder-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] w-full font-sans"
               />
             </div>
-            <button
+            <LiquidTactileButton
               type="submit"
-              className="h-9 px-4 rounded-lg bg-[#3B82F6] hover:bg-blue-600 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none text-white text-xs font-bold transition-all btn-authority-primary js-animate-btn cursor-pointer shadow-md"
+              variant="blue"
+              size="sm"
+              squircle="organic"
+              className="h-9 px-4 shrink-0 font-bold btn-authority-primary js-animate-btn shadow-md"
             >
               Pesquisar
-            </button>
+            </LiquidTactileButton>
           </form>
         </div>
       )}
@@ -1179,10 +1183,14 @@ export const Popup: React.FC = () => {
                 </div>
               </div>
 
-              <button
+              <LiquidTactileButton
                 type="button"
                 id="btn-auto-apply-coupons"
+                variant="matte"
+                size="xs"
+                squircle="subtle"
                 disabled={testingCoupons}
+                isLoading={testingCoupons}
                 onClick={async () => {
                   if (!activeTab?.id) return;
                   setTestingCoupons(true);
@@ -1211,17 +1219,10 @@ export const Popup: React.FC = () => {
                     setTestingCoupons(false);
                   }
                 }}
-                className="h-8 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#D4AF37]/50 focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none disabled:opacity-60 text-white text-xs font-semibold font-sans transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 btn-authority-secondary js-animate-btn"
+                className="shrink-0 btn-authority-secondary js-animate-btn whitespace-nowrap"
               >
-                {testingCoupons ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" aria-hidden="true" />
-                    <span>Testando...</span>
-                  </>
-                ) : (
-                  <span>Testar</span>
-                )}
-              </button>
+                Testar
+              </LiquidTactileButton>
             </div>
 
             <AnimatePresence initial={false}>
@@ -1417,7 +1418,11 @@ export const Popup: React.FC = () => {
                           reason: curatorialAnalysis.reason,
                         });
                       }}
-                      className="w-full h-8 rounded-lg bg-[#D4AF37] hover:bg-[#E5C358] text-[#0A0C14] text-xs font-bold font-sans flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none shadow-md"
+                      style={{
+                        borderRadius: '13px 17px 12px 16px',
+                        transition: 'border-radius 0.25s ease, transform 0.16s ease, box-shadow 0.2s ease',
+                      }}
+                      className="w-full h-9 bg-gradient-to-b from-[#E5C358] via-[#D4AF37] to-[#B38E22] hover:from-[#EDD06E] hover:to-[#C49B28] text-[#0A0C14] text-xs font-bold font-sans flex items-center justify-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none shadow-[0_6px_20px_rgba(212,175,55,0.25),inset_0_1px_1.5px_rgba(255,255,255,0.5),inset_0_-2px_2px_rgba(0,0,0,0.35)] active:scale-[0.966] active:translate-y-[1px]"
                     >
                       <span>Ver Alternativa Recomendada</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

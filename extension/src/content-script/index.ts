@@ -53,6 +53,11 @@ import {
   isOutOfCuratorialScope,
 } from '../services/productUrl.ts';
 
+import { trackEvent } from '../services/tracking.ts';
+
+const currentExternalId = (): string | undefined =>
+  extractMarketplaceAndExternalId(window.location.href).externalId || undefined;
+
 export {
   normalizeUrl,
   parseBrazilianPrice,
@@ -1590,12 +1595,12 @@ function renderShadowWidget(
 
     .ham-btn-coupon-test {
       width: 100%;
-      height: 40px;
-      background: #C85A32;
-      color: #F1F2F5;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      padding: 0 14px;
+      height: 42px;
+      background: linear-gradient(180deg, #C85A32 0%, #BC522B 50%, #A4431F 100%);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 13px 17px 12px 16px;
+      padding: 0 16px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -1604,19 +1609,23 @@ function renderShadowWidget(
       justify-content: center;
       gap: 8px;
       margin-top: 2px;
-      box-shadow: 0 6px 18px rgba(200, 90, 50, 0.25);
-      will-change: transform, opacity;
-      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.16s ease, border-color 0.16s ease, opacity 0.15s ease;
+      box-shadow: 0 8px 20px rgba(200, 90, 50, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.32), inset 0 -2px 2px rgba(0, 0, 0, 0.35);
+      position: relative;
+      overflow: hidden;
+      will-change: transform, border-radius;
+      transition: border-radius 0.28s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.16s ease;
     }
 
     .ham-btn-coupon-test:hover:not(:disabled) {
-      background: #B54E28;
-      border-color: rgba(255, 255, 255, 0.28);
+      border-radius: 16px 13px 17px 14px;
+      border-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 10px 24px rgba(200, 90, 50, 0.38), inset 0 1px 1.5px rgba(255, 255, 255, 0.42), inset 0 -2px 2px rgba(0, 0, 0, 0.35);
       transform: translate3d(0, -1px, 0);
     }
 
     .ham-btn-coupon-test:active:not(:disabled) {
-      transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
+      transform: translate3d(0, 1.2px, 0) scale3d(0.966, 0.966, 1);
+      box-shadow: 0 2px 8px rgba(200, 90, 50, 0.2), inset 0 2px 3px rgba(0, 0, 0, 0.4);
     }
 
     .ham-btn-coupon-test:disabled {
@@ -1706,16 +1715,16 @@ function renderShadowWidget(
       color: #F8FAFC;
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-right: none;
-      border-radius: 12px 0 0 12px;
+      border-radius: 16px 0 0 14px;
       padding: 5px 0 5px 6px;
-      box-shadow: -6px 10px 28px rgba(0, 0, 0, 0.55);
+      box-shadow: -8px 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.16);
       cursor: pointer;
       font-size: 11px;
       font-weight: 600;
       transform-origin: center right;
-      will-change: transform, opacity;
+      will-change: transform, opacity, border-radius;
       animation: hamPillMorphIn 0.2s cubic-bezier(0.165, 0.84, 0.44, 1);
-      transition: max-width 0.22s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
+      transition: max-width 0.22s cubic-bezier(0.165, 0.84, 0.44, 1), border-radius 0.24s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
       user-select: none;
       min-width: 54px;
       min-height: 44px;
@@ -1728,8 +1737,9 @@ function renderShadowWidget(
     .ham-pill:focus-visible {
       background: rgba(18, 22, 34, 0.98);
       border-color: rgba(212, 175, 55, 0.65);
+      border-radius: 18px 0 0 16px;
       max-width: 248px;
-      box-shadow: -8px 12px 34px rgba(0, 0, 0, 0.7);
+      box-shadow: -10px 14px 38px rgba(0, 0, 0, 0.72), inset 0 1px 1.5px rgba(255, 255, 255, 0.22);
       transform: translate3d(-2px, 0, 0);
     }
 
@@ -1742,7 +1752,7 @@ function renderShadowWidget(
     .ham-pill-icon {
       width: 32px;
       height: 32px;
-      border-radius: 8px;
+      border-radius: 11px 9px 11px 10px;
       background: rgba(0, 0, 0, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.1);
       display: flex;
@@ -2253,6 +2263,11 @@ function renderShadowWidget(
     // Event listener seguro para registro de clique em afiliado (Zero Inline Scripts)
     const ctaLink = cardEl.querySelector<HTMLAnchorElement>('.ham-combo-cta');
     ctaLink?.addEventListener('click', () => {
+      void trackEvent('ml_click', {
+        productExternalId:
+          extractMarketplaceAndExternalId(combo.complement.affiliate_url, null).externalId || undefined,
+        utm: { source: 'extension', medium: 'pill', content: 'cross_sell' },
+      });
       sendLogAffiliateClick({
         product_id: combo.complement.id,
         clicked_url: combo.complement.affiliate_url,
@@ -2372,6 +2387,11 @@ function renderShadowWidget(
     // Telemetry Click Handler (Zero Inline Scripts)
     const curatedCtaLink = alertDiv.querySelector<HTMLAnchorElement>('.ham-btn-curated-cta');
     curatedCtaLink?.addEventListener('click', () => {
+      void trackEvent('ml_click', {
+        productExternalId:
+          extractMarketplaceAndExternalId(alt.affiliateUrl, null).externalId || undefined,
+        utm: { source: 'extension', medium: 'pill', content: 'salva_compras' },
+      });
       let telemetryReason = 'substituicao_poliester';
       if (salvaAlert.reason === 'alerta_vendedor') {
         telemetryReason = 'reputacao_vendedor';
@@ -2532,6 +2552,23 @@ function renderShadowWidget(
   // 5. Anexa estilo, aba lateral retrátil e card minimalista ao Shadow DOM
   shadow.appendChild(styleEl);
   shadow.appendChild(pillDiv);
+
+  // Funil: pill_view no máximo 1x por produto por sessão
+  try {
+    const viewKey = `ham_pv_${currentExternalId() || window.location.pathname}`;
+    if (!sessionStorage.getItem(viewKey)) {
+      sessionStorage.setItem(viewKey, '1');
+      void trackEvent('pill_view', {
+        productExternalId: currentExternalId(),
+        utm: { source: 'extension', medium: 'pill' },
+      });
+    }
+  } catch {}
+  const trackPillExpand = () =>
+    void trackEvent('pill_expand', {
+      productExternalId: currentExternalId(),
+      utm: { source: 'extension', medium: 'pill' },
+    });
   shadow.appendChild(widgetContainer);
 
   // 6. Configura Interações Imperativas (Zero Inline Scripts)
@@ -2582,6 +2619,7 @@ function renderShadowWidget(
 
   // Ao clicar na aba retrátil discreta, expande apenas o card minimalista no DOM
   pillDiv.addEventListener('click', () => {
+    trackPillExpand();
     widgetContainer.classList.remove('ham-hidden');
     pillDiv.classList.add('ham-hidden');
   });
@@ -2589,6 +2627,7 @@ function renderShadowWidget(
   pillDiv.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
+      trackPillExpand();
       widgetContainer.classList.remove('ham-hidden');
       pillDiv.classList.add('ham-hidden');
 
