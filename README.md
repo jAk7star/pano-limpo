@@ -35,10 +35,15 @@ Quando um anúncio anuncia *"Linho"* no título mas declara `100% Poliéster` na
 
 ![Auditoria de etiqueta e pílula expansível na página do Mercado Livre](docs/screenshots/01_inpage_pill_and_fabric_audit.png)
 
-### 2. Barra lateral (SidePanel) sincronizada ao vivo com metas em 1 clique
-Ao abrir o painel lateral, a extensão lê o anúncio ativo em tempo real, testa o cupom detectado (`MELI10`) e oferece atalhos de preço-alvo (`-10%`, `-20%`, `Menor 90d`). O e-mail é opcional: alertas nativos no navegador funcionam sem cadastro, e quem informa o e-mail recebe quedas validadas e a edição semanal sem spam:
+### 2. Barra lateral (SidePanel) ao vivo no Mercado Livre com metas em 1 clique
+Ao abrir um anúncio real no Mercado Livre, a extensão sincroniza título, preço e cupom (`20% OFF Pix`) em tempo real e oferece atalhos de preço-alvo (`-10%`, `-20%`, `Menor 90d`) sem exigir cadastro:
 
-![SidePanel sincronizado com produto, cupom e metas em 1 clique](docs/screenshots/02_sidepanel_smart_targets.png)
+![SidePanel Pano Limpo em uso real no Mercado Livre](docs/screenshots/02_sidepanel_real_ml.jpg)
+
+#### Monitoramento salvo, Acervo Seed e buscas refinadas (capturas reais)
+| Base Monitorada & Salvos | Acervo Seed & Critério Têxtil | Peças Complementares & Categorias |
+| :---: | :---: | :---: |
+| ![Aba Salvos com monitoramento ativo](docs/screenshots/06_salvos_monitoramento_real.png) | ![Acervo Seed e Critério Têxtil](docs/screenshots/07_acervo_seed_criterio_textil.png) | ![Peças Complementares e Categorias no ML](docs/screenshots/08_termos_e_pecas_complementares.png) |
 
 ### 3. Sistema visual Pano Limpo anti-slop (Landing Claro + SidePanel Escuro e Claro)
 A landing page compilada (`docs/index.html`, padrão Claro `#F8F8F7`) e o SidePanel oficial (`extension/dist/index.html`, Escuro `#111214` e Claro `#F8F8F7`) compartilham o mesmo Selo Geométrico Editorial, superfícies sólidas com divisórias retas de `1px`, alternância sincronizada Claro/Escuro, tipografia `Geist` + `Geist Mono` (`tabular-nums`) e cores reservadas para sinal semântico:
