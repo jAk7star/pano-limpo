@@ -26,36 +26,26 @@ O **Pano Limpo** nasce para entregar **mais do que um rastreador de preço comum
 
 ---
 
-## Tour visual das funcionalidades em execução
+## Tour visual das funcionalidades em uso real
 
-Todas as capturas abaixo foram geradas diretamente a partir dos bundles compilados da extensão (`extension/dist/`), do painel operacional (`studio/pano-limpo-ops-mcp/`) e dos templates de e-mail em produção no Supabase.
+Todas as capturas abaixo mostram a extensão **Pano Limpo** rodando ao vivo no Mercado Livre, os templates de e-mail em produção no Supabase e o painel operacional conectado ao banco:
 
-### 1. Auditoria de etiqueta e widget hermético na página do anúncio
-Quando um anúncio anuncia *"Linho"* no título mas declara `100% Poliéster` na ficha técnica, o widget in-page aciona o alerta de compra e exibe o menor preço de 90 dias e o cupom detectado sem obstruir o botão **Comprar agora**:
-
-![Auditoria de etiqueta e pílula expansível na página do Mercado Livre](docs/screenshots/01_inpage_pill_and_fabric_audit.png)
-
-### 2. Barra lateral (SidePanel) ao vivo no Mercado Livre com metas em 1 clique
+### 1. SidePanel ao vivo no Mercado Livre com cupom e metas em 1 clique
 Ao abrir um anúncio real no Mercado Livre, a extensão sincroniza título, preço e cupom (`20% OFF Pix`) em tempo real e oferece atalhos de preço-alvo (`-10%`, `-20%`, `Menor 90d`) sem exigir cadastro:
 
 ![SidePanel Pano Limpo em uso real no Mercado Livre](docs/screenshots/02_sidepanel_real_ml.jpg)
 
-#### Monitoramento salvo, Acervo Seed e buscas refinadas (capturas reais)
+### 2. Base Monitorada, Acervo Seed e Peças Complementares (capturas reais)
 | Base Monitorada & Salvos | Acervo Seed & Critério Têxtil | Peças Complementares & Categorias |
 | :---: | :---: | :---: |
 | ![Aba Salvos com monitoramento ativo](docs/screenshots/06_salvos_monitoramento_real.png) | ![Acervo Seed e Critério Têxtil](docs/screenshots/07_acervo_seed_criterio_textil.png) | ![Peças Complementares e Categorias no ML](docs/screenshots/08_termos_e_pecas_complementares.png) |
 
-### 3. Sistema visual Pano Limpo anti-slop (Landing Claro + SidePanel Escuro e Claro)
-A landing page compilada (`docs/index.html`, padrão Claro `#F8F8F7`) e o SidePanel oficial (`extension/dist/index.html`, Escuro `#111214` e Claro `#F8F8F7`) compartilham o mesmo Selo Geométrico Editorial, superfícies sólidas com divisórias retas de `1px`, alternância sincronizada Claro/Escuro, tipografia `Geist` + `Geist Mono` (`tabular-nums`) e cores reservadas para sinal semântico:
-
-![Sistema visual anti-slop Pano Limpo unificado na landing page e extensão em tema escuro e claro](docs/screenshots/03_anti_slop_ui_dark_light.png)
-
-### 4. E-mails transacionais e edição semanal sem ruído visual
+### 3. E-mails transacionais e edição semanal sem ruído visual
 Os disparos de `send-price-alert`, `send-newsletter` e as confirmações de opt-out/pausa em `/r` abandonaram os cards aninhados e passaram a entregar leitura direta em Claro/Escuro automático (`prefers-color-scheme`), grade `1px` comparando **Preço agora**, **Sua meta** e **Antes**, e descadastro LGPD em 1 clique:
 
 ![Comparativo antes e depois dos templates de e-mail do Pano Limpo](docs/screenshots/04_emails_and_newsletter_pano_limpo.png)
 
-### 5. Painel operacional Pano Limpo Ops (MCP App conectado ao Supabase)
+### 4. Painel operacional Pano Limpo Ops (MCP App conectado ao Supabase)
 Para operar o catálogo sem vazar dados pessoais, o repositório inclui um servidor MCP App isolado (`studio/pano-limpo-ops-mcp/`) autenticado por hash SHA-256 no schema `fortunato`. Ele exibe KPIs reais (`products`, `coupons`, `price_alerts`, `newsletter_subscribers` e cliques), mascara e-mails por padrão conforme a LGPD e permite pausar itens, validar cupons e ajustar status de alertas direto no painel lateral do IDE:
 
 ![Painel operacional Pano Limpo Ops conectado ao Supabase](docs/screenshots/05_pano_limpo_ops_dashboard.png)
