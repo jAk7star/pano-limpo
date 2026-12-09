@@ -44,9 +44,9 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     lowestPrice90d: 119.9,
     originalPrice: 159.9,
     imageUrl: '/products/camisa-linho.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3418529011-camisa-linho-puro-manga-longa-slim',
+    url: 'https://lista.mercadolivre.com.br/camisa-masculina-linho-puro-manga-longa-slim',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3418529011-camisa-linho-puro-manga-longa-slim'
+      'https://lista.mercadolivre.com.br/camisa-masculina-linho-puro-manga-longa-slim'
     ),
     isFull: true,
     sellerType: 'mercadolider_platinum',
@@ -65,9 +65,9 @@ export const CURATED_FISHED_PRODUCTS: FishedCapsuleProduct[] = [
     lowestPrice90d: 134.9,
     originalPrice: 179.9,
     imageUrl: '/products/camisa-gola-padre.svg',
-    url: 'https://produto.mercadolivre.com.br/MLB-3892716492-camisa-linho-algodao-gola-padre',
+    url: 'https://lista.mercadolivre.com.br/camisa-masculina-linho-gola-padre-slim',
     affiliateUrl: decorateAffiliateUrl(
-      'https://produto.mercadolivre.com.br/MLB-3892716492-camisa-linho-algodao-gola-padre'
+      'https://lista.mercadolivre.com.br/camisa-masculina-linho-gola-padre-slim'
     ),
     isFull: true,
     sellerType: 'official_store',
