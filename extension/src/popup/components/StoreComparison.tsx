@@ -1,6 +1,6 @@
 import React from 'react';
 import { ExternalLink, Check } from 'lucide-react';
-import { ProductOffer, getMonetizedRedirectUrl, openExternalLink } from '../../services/api.ts';
+import { ProductOffer, openExternalLink } from '../../services/api.ts';
 
 interface StoreComparisonProps {
   offers: ProductOffer[];
@@ -8,8 +8,7 @@ interface StoreComparisonProps {
   isLiveSyncing?: boolean;
 }
 
-export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, selectedSize, isLiveSyncing }) => {
-  // Filtra estritamente para ofertas do Mercado Livre
+export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers }) => {
   const mlOffers = (offers || []).filter(
     (o) =>
       (o.store_domain || '').toLowerCase().includes('mercadolivre') ||
@@ -20,7 +19,7 @@ export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, select
 
   if (displayOffers.length === 0) {
     return (
-      <div className="bg-[#1A1C22] p-4 rounded-xl border border-[#282B34] text-center text-xs text-[#94A3B8]">
+      <div className="bg-[var(--pl-surface)] p-4 rounded-none border border-[var(--pl-border)] text-center text-xs text-[var(--pl-muted)]">
         Nenhuma oferta do Mercado Livre encontrada no momento.
       </div>
     );
@@ -37,12 +36,12 @@ export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, select
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
-          OFERTA VERIFICADA NO MERCADO LIVRE
+      <div className="flex items-center justify-between px-0.5">
+        <h2 className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--pl-muted)]">
+          Oferta Verificada • Mercado Livre
         </h2>
-        <span className="text-[10px] text-[#10B981] font-semibold flex items-center gap-1">
-          <Check className="w-3 h-3" /> Anúncio Oficial
+        <span className="text-[10px] text-[var(--pl-green)] font-mono font-semibold flex items-center gap-1">
+          <Check className="w-3 h-3" aria-hidden="true" /> Anúncio Direto
         </span>
       </div>
 
@@ -53,37 +52,34 @@ export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, select
           return (
             <div
               key={offer.offer_id || index}
-              className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+              className={`p-3 rounded-none border transition-colors flex items-center justify-between gap-3 ${
                 isBest
-                  ? 'bg-[#1A1C22] border-[#C85A32]/50 shadow-md'
-                  : 'bg-[#1A1C22]/60 border-[#282B34] opacity-90 hover:opacity-100'
+                  ? 'bg-[var(--pl-surface)] border-[var(--pl-border-strong)]'
+                  : 'bg-[var(--pl-surface)] border-[var(--pl-border)]'
               }`}
             >
               <div className="space-y-0.5 flex-1 truncate">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-bold text-[#F3F4F6] truncate">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-[var(--pl-text)] truncate">
                     Mercado Livre
                   </span>
-                  <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-[#C85A32] text-white uppercase tracking-wider">
-                    MENOR PREÇO
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[9px] font-medium px-1.5 py-0.5 rounded bg-[#22242B] text-[#10B981] border border-[#10B981]/30">
-                    <Check className="w-2.5 h-2.5" /> Link Direto
+                  <span className="text-[9.5px] font-mono font-semibold text-[var(--pl-green)] uppercase tracking-wider">
+                    Menor Preço
                   </span>
                 </div>
-                <p className="text-[10px] text-[#94A3B8] flex items-center gap-1 mt-0.5">
-                  <span>Vendido no Mercado Livre • Vai direto para o anúncio</span>
+                <p className="text-[10.5px] text-[var(--pl-muted)] truncate">
+                  Link direto sem redirecionamento externo
                 </p>
               </div>
 
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-right">
-                  <div className="text-sm font-extrabold text-[#F3F4F6]">
-                    R$ {offer.current_price.toFixed(2)}
+                  <div className="text-sm font-semibold text-[var(--pl-text)] font-mono tabular-nums">
+                    R$&nbsp;{offer.current_price.toFixed(2).replace('.', ',')}
                   </div>
                   {offer.original_price && offer.original_price > offer.current_price && (
-                    <div className="text-[10px] text-[#94A3B8] line-through">
-                      R$ {offer.original_price.toFixed(2)}
+                    <div className="text-[10px] text-[var(--pl-muted)] line-through font-mono tabular-nums">
+                      R$&nbsp;{offer.original_price.toFixed(2).replace('.', ',')}
                     </div>
                   )}
                 </div>
@@ -92,11 +88,11 @@ export const StoreComparison: React.FC<StoreComparisonProps> = ({ offers, select
                   type="button"
                   onClick={(e) => handleOpenStore(e, offer)}
                   aria-label="Abrir anúncio no Mercado Livre em nova aba"
-                  className="px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-white text-[#090A0F] hover:bg-[#F3F4F6] shadow-md active:scale-95 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+                  className="px-3 py-1.5 rounded-none text-xs font-semibold transition-opacity flex items-center gap-1.5 cursor-pointer bg-[var(--pl-cta-bg)] text-[var(--pl-cta-fg)] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
                   title="Abrir anúncio no Mercado Livre em nova aba"
                 >
-                  <span>Ir ao Produto</span>
-                  <ExternalLink className="w-3 h-3 text-[#C85A32]" aria-hidden="true" />
+                  <span>Abrir</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -261,9 +261,9 @@ async function runAdversarialStressSuite() {
     assert.ok(hostRegex.test(sourceCode), ':host must contain "all: initial;" to reset inherited document styles');
   });
 
-  await probe('Suite 1: Shadow DOM', '1.4 :host font-family stack begins with "Inter" and falls back to sans-serif', () => {
-    const fontStackRegex = /font-family:\s*"Inter",\s*-apple-system,\s*BlinkMacSystemFont,\s*"Segoe UI",\s*Roboto,\s*"Space Grotesk",\s*sans-serif;/;
-    assert.ok(fontStackRegex.test(sourceCode), 'font-family must match standard Inter stack ending with sans-serif');
+  await probe('Suite 1: Shadow DOM', '1.4 :host font-family stack begins with "Geist" and falls back to sans-serif', () => {
+    const fontStackRegex = /font-family:\s*"Geist",\s*"Inter",\s*-apple-system,\s*BlinkMacSystemFont,\s*"Segoe UI",\s*Roboto,\s*sans-serif;/;
+    assert.ok(fontStackRegex.test(sourceCode), 'font-family must match standard Geist stack ending with sans-serif');
   });
 
   await probe('Suite 1: Shadow DOM', '1.5 :host layout properties enforce fixed bottom-right docking without page reflow', () => {
@@ -282,7 +282,7 @@ async function runAdversarialStressSuite() {
   await probe('Suite 2: Keyboard', '2.1 #hamFloatingPill has role="button", tabindex="0", and accessible aria-label', () => {
     assert.ok(sourceCode.includes("pillDiv.setAttribute('role', 'button');"), 'Pill must have role="button"');
     assert.ok(sourceCode.includes("pillDiv.setAttribute('tabindex', '0');"), 'Pill must have tabindex="0"');
-    assert.ok(sourceCode.includes("pillDiv.setAttribute('aria-label', 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico');"), 'Pill must have descriptive aria-label');
+    assert.ok(sourceCode.includes("pillDiv.setAttribute('aria-label', 'PANO LIMPO — Clique para ver Raio-X, Cupons e Preço 90d');"), 'Pill must have descriptive aria-label');
   });
 
   await probe('Suite 2: Keyboard', '2.2 Pill activates card on Enter key with preventDefault()', () => {
@@ -453,13 +453,13 @@ async function runAdversarialStressSuite() {
 
   await probe('Suite 3: A11y', '3.2 <label for="userWhatsapp" class="sr-only"> matches WhatsApp input ID and attributes', () => {
     assert.ok(
-      sourceCode.includes('<label for="userWhatsapp" class="sr-only">Número de WhatsApp para alerta</label>'),
+      sourceCode.includes('<label for="userWhatsapp" class="sr-only">E-mail ou WhatsApp para alerta</label>'),
       'Must contain exact <label for="userWhatsapp" class="sr-only">'
     );
     assert.ok(sourceCode.includes('id="userWhatsapp"'), 'Must contain input with id="userWhatsapp"');
     assert.ok(sourceCode.includes('type="tel"'), 'Input must have type="tel"');
     assert.ok(sourceCode.includes('autocomplete="tel"'), 'Input must have autocomplete="tel"');
-    assert.ok(sourceCode.includes('aria-label="Número de WhatsApp com DDD"'), 'Input must have aria-label');
+    assert.ok(sourceCode.includes('aria-label="E-mail ou WhatsApp para alerta"'), 'Input must have aria-label');
   });
 
   await probe('Suite 3: A11y', '3.3 Phone input validation (validateBrazilPhone) accepts valid 10 and 11 digit Brazilian phones', () => {

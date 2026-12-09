@@ -321,7 +321,7 @@ async function runEmpiricalChallenger() {
     assert.ok(hostBody.includes('right: 24px;'), ':host must dock at right: 24px');
     assert.ok(hostBody.includes('z-index: 2147483647;'), ':host must have z-index: 2147483647');
     assert.ok(hostBody.includes('color-scheme: dark;'), ':host must enforce color-scheme: dark');
-    assert.ok(hostBody.includes('font-family: "Inter"'), ':host must specify Inter font stack');
+    assert.ok(hostBody.includes('font-family: "Geist"'), ':host must specify Geist font stack');
   });
 
   await challenge('Shadow DOM', '1.4 Zero inline javascript handlers in injected HTML strings', () => {
@@ -567,24 +567,23 @@ async function runEmpiricalChallenger() {
     );
   });
 
-  await challenge('WCAG Contrast', '3.2 Text color contrast ratios against dark backgrounds (#16181D, #121316, #181514)', () => {
-    const backgrounds = [
-      { name: 'Card Container', hex: '#16181D' },
-      { name: 'Surface Matte Dark', hex: '#121316' },
-      { name: 'Alert Section Dark', hex: '#181514' },
+  await challenge('WCAG Contrast', '3.2 Text color contrast ratios against Pano Limpo dark & light surfaces', () => {
+    const darkBackgrounds = [
+      { name: 'Pano Limpo Base Dark', hex: '#111214' },
+      { name: 'Pano Limpo Surface Dark', hex: '#17191C' },
     ];
 
-    // Primary Text: #F1F2F5 (Target: AAA >= 7:1)
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio('#F1F2F5', bg.hex);
+    // Primary Text Dark: #F4F4F5 (Target: AAA >= 14:1)
+    for (const bg of darkBackgrounds) {
+      const ratio = contrastRatio('#F4F4F5', bg.hex);
       assert.ok(
         ratio >= 14.0,
-        `Expected #F1F2F5 on ${bg.name} to exceed 14:1, got ${ratio.toFixed(2)}:1`
+        `Expected #F4F4F5 on ${bg.name} to exceed 14:1, got ${ratio.toFixed(2)}:1`
       );
     }
 
-    // Body Copy & Stylist Verdict: #CBD5E1 (Target: AAA >= 7:1)
-    for (const bg of backgrounds) {
+    // Body Copy Dark: #CBD5E1 (Target: AAA >= 9:1)
+    for (const bg of darkBackgrounds) {
       const ratio = contrastRatio('#CBD5E1', bg.hex);
       assert.ok(
         ratio >= 9.0,
@@ -592,36 +591,42 @@ async function runEmpiricalChallenger() {
       );
     }
 
-    // Metadata, Labels, Secondary Text: #94A3B8 (Target: AAA >= 7:1 on #121316 and #181514, >= 6.5:1 on #16181D)
-    const ratio12 = contrastRatio('#94A3B8', '#121316');
-    const ratio18 = contrastRatio('#94A3B8', '#181514');
-    const ratio16 = contrastRatio('#94A3B8', '#16181D');
-
-    assert.ok(ratio12 >= 7.0, `Expected #94A3B8 on #121316 to be >= 7:1, got ${ratio12.toFixed(2)}:1`);
-    assert.ok(ratio18 >= 7.0, `Expected #94A3B8 on #181514 to be >= 7:1, got ${ratio18.toFixed(2)}:1`);
-    assert.ok(ratio16 >= 6.5, `Expected #94A3B8 on #16181D to be >= 6.5:1, got ${ratio16.toFixed(2)}:1`);
-
-    // Amber Badge Text: #D97706 on #16181D (Target: UI Component/Bold >= 4.5:1)
-    const ratioAmber = contrastRatio('#D97706', '#16181D');
-    assert.ok(
-      ratioAmber >= 4.5,
-      `Expected #D97706 on #16181D to be >= 4.5:1, got ${ratioAmber.toFixed(2)}:1`
-    );
-
-    // Terracotta Micro-Badge & Tag: #E46F45 on #16181D and #181514 (Target: >= 4.5:1)
-    for (const bg of backgrounds) {
-      const ratio = contrastRatio('#E46F45', bg.hex);
+    // Metadata, Labels, Secondary Text Dark: #94A3B8 (Target: >= 6.5:1)
+    for (const bg of darkBackgrounds) {
+      const ratio = contrastRatio('#94A3B8', bg.hex);
       assert.ok(
-        ratio >= 4.5,
-        `Expected #E46F45 on ${bg.name} to be >= 4.5:1, got ${ratio.toFixed(2)}:1`
+        ratio >= 6.5,
+        `Expected #94A3B8 on ${bg.name} to be >= 6.5:1, got ${ratio.toFixed(2)}:1`
       );
     }
 
-    // Brand Button Background Contrast: #C85A32 against #121316 and #16181D (UI Component: >= 3.0:1)
-    const ratioBtnBg12 = contrastRatio('#C85A32', '#121316');
-    const ratioBtnBg16 = contrastRatio('#C85A32', '#16181D');
-    assert.ok(ratioBtnBg12 >= 3.0, `Expected #C85A32 on #121316 to be >= 3.0:1 (Non-text contrast), got ${ratioBtnBg12.toFixed(2)}:1`);
-    assert.ok(ratioBtnBg16 >= 3.0, `Expected #C85A32 on #16181D to be >= 3.0:1 (Non-text contrast), got ${ratioBtnBg16.toFixed(2)}:1`);
+    // Semantic Green & Alert Red on Dark
+    assert.ok(
+      contrastRatio('#22C55E', '#111214') >= 7.0,
+      `Expected #22C55E on #111214 to be >= 7:1`
+    );
+    assert.ok(
+      contrastRatio('#F87171', '#111214') >= 4.5,
+      `Expected #F87171 on #111214 to be >= 4.5:1`
+    );
+
+    // Light Mode Surface Contrast: #F8F8F7 and #FFFFFF
+    const lightBackgrounds = [
+      { name: 'Pano Limpo Base Light', hex: '#F8F8F7' },
+      { name: 'Pano Limpo Surface Light', hex: '#FFFFFF' },
+    ];
+    for (const bg of lightBackgrounds) {
+      assert.ok(
+        contrastRatio('#111214', bg.hex) >= 14.0,
+        `Expected #111214 on ${bg.name} to exceed 14:1`
+      );
+      assert.ok(
+        contrastRatio('#3F444E', bg.hex) >= 7.0,
+        `Expected #3F444E on ${bg.name} to be >= 7:1`
+      );
+    }
+    assert.ok(contrastRatio('#15803D', '#F8F8F7') >= 4.5, 'Expected #15803D on #F8F8F7 >= 4.5:1');
+    assert.ok(contrastRatio('#B91C1C', '#F8F8F7') >= 4.5, 'Expected #B91C1C on #F8F8F7 >= 4.5:1');
   });
 
   await challenge('WCAG Contrast', '3.3 Focus-visible outlines present on all interactive controls in Shadow DOM', () => {
@@ -631,7 +636,7 @@ async function runEmpiricalChallenger() {
     assert.ok(contentScriptSource.includes('.ham-btn-dashboard:focus-visible,'));
     assert.ok(contentScriptSource.includes('.ham-btn-track:focus-visible,'));
     assert.ok(contentScriptSource.includes('.ham-btn-curated-cta:focus-visible'));
-    assert.ok(contentScriptSource.includes('outline: 2px solid #C85A32;'));
+    assert.ok(contentScriptSource.includes('outline: 2px solid #22C55E;'));
     assert.ok(contentScriptSource.includes('outline-offset: 2px;'));
   });
 

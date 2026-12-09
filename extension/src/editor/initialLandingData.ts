@@ -1,8 +1,7 @@
 import type { Data } from '@measured/puck';
 
 /**
- * Payload JSON inicial no formato Puck (`Data`) da Vitrine & Landing Page Fortunato.
- * Copy humanizada com foco em conversão, Fogg Behavior Model e aversão à perda.
+ * Payload JSON inicial no formato Puck (`Data`) da Vitrine & Landing Page Pano Limpo.
  * Sem lock-in: pode ser persistido diretamente no Supabase (JSONB) e renderizado via `<Render />`.
  */
 export const initialLandingData: Data = {
@@ -10,13 +9,13 @@ export const initialLandingData: Data = {
     {
       type: 'HeroBlock',
       props: {
-        id: 'hero-fortunato-1',
-        badgeText: 'RADAR VERIFICADO • MERCADO LIVRE',
-        title: 'Nunca mais compre no Mercado Livre pelo preço que eles querem te cobrar',
+        id: 'hero-pano-limpo-1',
+        badgeText: 'RAIO-X TÊXTIL — MERCADO LIVRE',
+        title: 'Compre roupa de fibra natural no Mercado Livre pelo menor preço real de 90 dias',
         subtitle:
-          'Uma extensão ultradiscreta que vigia o histórico real de 90 dias, testa cupons válidos em 1 clique e te avisa quando o preço despenca de verdade — sem popups bloqueando sua tela e sem pedir seu cadastro.',
-        ctaText: 'Adicionar ao Chrome — É Grátis',
-        ctaSubtext: 'Instalação em 8 segundos • Zero cadastro obrigatório • Não altera seu carrinho',
+          'O Pano Limpo lê a etiqueta do anúncio para barrar poliéster oculto, confere a mínima de 90 dias e testa cupons no carrinho — sem popups cobrindo fotos ou cadastro obrigatório.',
+        ctaText: 'Adicionar ao Chrome',
+        ctaSubtext: 'Extensão gratuita MV3 — Sem conta obrigatória',
         ctaLink: '#instalar',
         align: 'center',
       },
@@ -25,9 +24,9 @@ export const initialLandingData: Data = {
       type: 'DemoShowcase',
       props: {
         id: 'demo-pill-1',
-        heading: 'A Pílula que respeita o seu espaço',
+        heading: 'Aba lateral recolhida no canto da tela',
         description:
-          'Nada de banners pulando na sua frente quando você só quer ver as fotos do produto. O assistente vive como uma discreta pílula no rodapé (👔 HAM • GUIA). Se você não clicar, ele não atrapalha seu checkout.',
+          'Nenhum banner interrompe sua navegação. O Pano Limpo permanece recolhido na borda direita com o preço atual e expande apenas quando você clica.',
         pillPrice: 'R$ 132,49',
         showAlertBadge: true,
       },
@@ -44,18 +43,18 @@ export const initialLandingData: Data = {
         affiliateUrl: 'https://www.mercadolivre.com.br/?matt_tool=elitebot&matt_word=homem_barato',
         couponCode: '10% OFF',
         showPrice: true,
-        badgeText: 'Curadoria Verificada 4.8',
+        badgeText: 'Linho Puro Auditado 4.8',
       },
     },
     {
       type: 'NewsletterBlock',
       props: {
         id: 'newsletter-dossie-1',
-        headline: 'O Dossiê Semanal do Homem Barato',
+        headline: 'Resumo Semanal Pano Limpo',
         subheadline:
-          'Toda terça às 08h: 3 peças de alta qualidade com queda real de preço no Mercado Livre, 1 conselho prático de caimento e cupons que ainda não vazaram para a massa.',
-        sponsorTag: 'Edição Semanal Verificada',
-        ctaLabel: 'Receber Achados Verificados',
+          'Toda terça às 08h: 3 peças em mínima de 90 dias no Mercado Livre com matéria-prima conferida, 1 critério técnico de etiqueta e cupons ativos.',
+        sponsorTag: 'Edição Semanal Auditada',
+        ctaLabel: 'Receber Alertas Grátis',
       },
     },
   ],

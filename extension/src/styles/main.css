@@ -2,29 +2,73 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --pl-bg: #111214;
+  --pl-surface: #17191C;
+  --pl-surface-alt: #1C1E22;
+  --pl-border: #24262B;
+  --pl-border-strong: #3B3F47;
+  --pl-text: #F4F4F5;
+  --pl-text-secondary: #CBD5E1;
+  --pl-muted: #94A3B8;
+  --pl-green: #22C55E;
+  --pl-green-soft: rgba(34, 197, 94, 0.10);
+  --pl-red: #F87171;
+  --pl-red-strong: #EF4444;
+  --pl-red-soft: rgba(239, 68, 68, 0.10);
+  --pl-cta-bg: #F4F4F5;
+  --pl-cta-fg: #111214;
+  --pl-cta-hover: #E4E4E7;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --pl-bg: #F8F8F7;
+  --pl-surface: #FFFFFF;
+  --pl-surface-alt: #EFEFEF;
+  --pl-border: #D4D7DD;
+  --pl-border-strong: #9CA3AF;
+  --pl-text: #111214;
+  --pl-text-secondary: #27272A;
+  --pl-muted: #3F444E;
+  --pl-green: #15803D;
+  --pl-green-soft: rgba(21, 128, 61, 0.08);
+  --pl-red: #B91C1C;
+  --pl-red-strong: #DC2626;
+  --pl-red-soft: rgba(185, 28, 28, 0.08);
+  --pl-cta-bg: #111214;
+  --pl-cta-fg: #F8F8F7;
+  --pl-cta-hover: #24262B;
+}
+
 @layer base {
   html, body {
     margin: 0;
     padding: 0;
     width: 100%;
     min-height: 100vh;
-    background-color: #0A0C14;
-    color: #F8FAFC;
-    font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: var(--pl-bg);
+    color: var(--pl-text);
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4, .font-heading {
-    font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+    font-family: 'Geist', sans-serif;
+    letter-spacing: -0.02em;
   }
 }
 
+[data-theme="light"] input::placeholder {
+  color: var(--pl-muted);
+  opacity: 1;
+}
+
 .shader-bg {
-  background-color: #0A0C14;
-  background-image: radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.15) 0%, rgba(10, 12, 20, 0) 70%);
-  background-repeat: no-repeat;
+  background-color: var(--pl-bg);
 }
 
 /* ===== TABULAR & MONOSPACE FIGURES ===== */
@@ -35,8 +79,8 @@
 
 /* ===== SLIM ARCHITECTURAL SCROLLBAR ===== */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 
 ::-webkit-scrollbar-track {
@@ -44,100 +88,32 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(142, 146, 159, 0.24);
-  border-radius: 4px;
+  background: var(--pl-border-strong);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(200, 90, 50, 0.65);
+  background: var(--pl-muted);
 }
 
-/* Tema Sand Scrollbar */
-.theme-sand ::-webkit-scrollbar-thumb {
-  background: rgba(184, 74, 40, 0.3);
-}
-
-.theme-sand ::-webkit-scrollbar-thumb:hover {
-  background: rgba(184, 74, 40, 0.7);
-}
-
-/* Tema Obsidian / Sartorial Matte Scrollbar */
-.theme-obsidian ::-webkit-scrollbar-thumb {
-  background: rgba(142, 146, 159, 0.24);
-}
-
-.theme-obsidian ::-webkit-scrollbar-thumb:hover {
-  background: rgba(200, 90, 50, 0.65);
-}
-
-/* ===== HIGH-PERFORMANCE GPU BUTTON ANIMATIONS (Zero Layout Reflow, Zero Gradient Sheen) ===== */
-
-/* Botão Primário Sartorial Matte (Terracota Sólido #C85A32) */
-.btn-authority-primary {
+/* ===== HIGH-PERFORMANCE GPU INTERACTIONS (Zero Layout Reflow) ===== */
+.btn-authority-primary,
+.btn-authority-secondary,
+.btn-authority-target,
+.js-animate-btn {
   position: relative;
   will-change: transform, opacity;
-  transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.18s ease, background-color 0.18s ease;
+  transition: transform 0.14s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.btn-authority-primary:hover:not(:disabled) {
-  transform: translate3d(0, -1px, 0);
+.btn-authority-primary:active:not(:disabled),
+.btn-authority-secondary:active:not(:disabled),
+.btn-authority-target:active:not(:disabled),
+.js-animate-btn:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0);
 }
 
-.btn-authority-primary:active:not(:disabled) {
-  transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
-}
-
-/* Botão Secundário de Superfície com Micro-Lift */
-.btn-authority-secondary {
-  will-change: transform, opacity;
-  transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.btn-authority-secondary:hover:not(:disabled) {
-  transform: translate3d(0, -1px, 0);
-}
-
-.btn-authority-secondary:active:not(:disabled) {
-  transform: translate3d(0, 0.5px, 0) scale3d(0.98, 0.98, 1);
-}
-
-/* Botão de Preço-Alvo em 1 Clique (-10%, -20%, Menor 90d) */
-.btn-authority-target {
-  will-change: transform, opacity;
-  transition: transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.btn-authority-target:hover {
-  transform: translate3d(0, -1px, 0);
-}
-
-.btn-authority-target:active {
-  transform: translate3d(0, 0.5px, 0) scale3d(0.97, 0.97, 1);
-}
-
-/* Micro-interação Geral para Botões e Ícones Clicáveis */
-.js-animate-btn {
-  will-change: transform, opacity;
-  transition: transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1), opacity 0.15s ease;
-}
-
-.js-animate-btn:hover {
-  transform: translate3d(0, -1px, 0);
-}
-
-.js-animate-btn:active {
-  transform: translate3d(0, 0.5px, 0) scale3d(0.96, 0.96, 1);
-}
-
-/* Card Anti-Vibe Hover Elevation */
 .js-animate-card {
-  will-change: transform, opacity;
-  transition: transform 0.22s cubic-bezier(0.215, 0.61, 0.355, 1), border-color 0.22s ease, box-shadow 0.22s ease;
-}
-
-.js-animate-card:hover {
-  transform: translate3d(0, -2px, 0);
-  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 /* ===== ACESSIBILIDADE WCAG: PREFERS-REDUCED-MOTION ===== */
@@ -148,13 +124,4 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
-  .btn-authority-primary:hover,
-  .btn-authority-secondary:hover,
-  .btn-authority-target:hover,
-  .js-animate-btn:hover,
-  .js-animate-card:hover {
-    transform: none !important;
-  }
 }
-

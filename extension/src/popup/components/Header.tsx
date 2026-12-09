@@ -1,21 +1,24 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Sun, Moon } from 'lucide-react';
 import { getVerifierEnabled, setVerifierEnabled } from '../../services/storage.ts';
+import { type PanoLimpoTheme } from '../../services/theme.ts';
 
 interface HeaderProps {
   isExpandedMode?: boolean;
+  theme?: PanoLimpoTheme;
+  onToggleTheme?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   isExpandedMode = false,
+  theme = 'dark',
+  onToggleTheme,
 }) => {
   const [isVerifierEnabled, setIsVerifierEnabled] = useState<boolean>(true);
 
   useEffect(() => {
-    // 1. Carrega estado inicial do cache
     getVerifierEnabled().then(setIsVerifierEnabled);
 
-    // 2. Sincronização em tempo real entre Página Principal e Painel Lateral via chrome.storage
     const handleStorageChange = (
       changes: { [key: string]: chrome.storage.StorageChange },
       area: string
@@ -25,14 +28,12 @@ export const Header: React.FC<HeaderProps> = ({
       }
     };
 
-    // 3. Sincronização via mensageria interna do runtime
     const handleRuntimeMessage = (msg: any) => {
       if (msg && msg.action === 'VERIFIER_STATE_CHANGED' && typeof msg.enabled === 'boolean') {
         setIsVerifierEnabled(msg.enabled);
       }
     };
 
-    // 4. Sincronização em ambientes sem chrome.storage (ex: dev browser nativo)
     const handleWindowStorage = (e: StorageEvent) => {
       if (e.key === 'verifierEnabled' && e.newValue !== null) {
         try {
@@ -71,7 +72,6 @@ export const Header: React.FC<HeaderProps> = ({
     setIsVerifierEnabled(nextState);
     await setVerifierEnabled(nextState);
 
-    // Notifica em broadcast todas as instâncias abertas (SidePanel, Tabs, ContentScripts)
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
       chrome.runtime
         .sendMessage({ action: 'VERIFIER_STATE_CHANGED', enabled: nextState })
@@ -92,8 +92,29 @@ export const Header: React.FC<HeaderProps> = ({
     (typeof window !== 'undefined' && window.location.search.includes('mode=expanded'));
 
   return (
-    <div className="flex items-center gap-1.5 shrink-0">
-      <h1 className="sr-only">Fortunato — Radar de Preço Real e Estilo no Mercado Livre</h1>
+    <div className="flex items-center gap-1 shrink-0">
+      <h1 className="sr-only">Pano Limpo — Raio-X Têxtil e Monitor de Preços</h1>
+
+      {/* Alternador Claro / Escuro sincronizado */}
+      {onToggleTheme && (
+        <button
+          type="button"
+          id="pano-limpo-theme-toggle"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Alternar para tema claro' : 'Alternar para tema escuro'}
+          title={theme === 'dark' ? 'Tema Claro' : 'Tema Escuro'}
+          className="h-7 px-2 rounded-none bg-[var(--pl-surface)] hover:bg-[var(--pl-surface-alt)] border border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] text-[var(--pl-text-secondary)] hover:text-[var(--pl-text)] flex items-center gap-1 cursor-pointer transition-colors js-animate-btn focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
+        >
+          {theme === 'dark' ? (
+            <Sun className="w-3 h-3" aria-hidden="true" />
+          ) : (
+            <Moon className="w-3 h-3" aria-hidden="true" />
+          )}
+          <span className="text-[10px] font-mono font-medium uppercase">
+            {theme === 'dark' ? 'Claro' : 'Escuro'}
+          </span>
+        </button>
+      )}
 
       {/* Switch Mecânico Sincronizado (SidePanel ↔ Aba Principal) */}
       <button
@@ -107,36 +128,30 @@ export const Header: React.FC<HeaderProps> = ({
             : 'Radar pausado (clique para ativar)'
         }
         onClick={handleToggleVerifier}
-        className="h-7 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 flex items-center gap-1.5 cursor-pointer transition-colors js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none"
+        className="h-7 px-2 rounded-none bg-[var(--pl-surface)] hover:bg-[var(--pl-surface-alt)] border border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] flex items-center gap-1.5 cursor-pointer transition-colors js-animate-btn focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
         title={
           isVerifierEnabled
             ? 'Radar ativo nas páginas (clique para pausar)'
             : 'Radar pausado (clique para ativar)'
         }
       >
-        <span className="text-[10px] font-mono font-semibold tracking-wider text-[#CBD5E1] select-none">
+        <span className="text-[10px] font-mono font-semibold tracking-wider text-[var(--pl-text-secondary)] select-none tabular-nums">
           {isVerifierEnabled ? 'ON' : 'OFF'}
         </span>
         <span
-          className={`w-6 h-3.5 rounded-[4px] p-0.5 flex items-center transition-colors ${
-            isVerifierEnabled ? 'bg-[#3B82F6]' : 'bg-white/10'
+          className={`w-2 h-2 rounded-none ${
+            isVerifierEnabled ? 'bg-[#22C55E]' : 'bg-[var(--pl-muted)]'
           }`}
-        >
-          <span
-            className={`w-2.5 h-2.5 rounded-[2px] bg-white transition-transform duration-150 ${
-              isVerifierEnabled ? 'translate-x-2.5' : 'translate-x-0'
-            }`}
-          />
-        </span>
+        />
       </button>
 
-      {/* Botão de Expandir disponível apenas na aba lateral do SidePanel (evita duplicar abas de si mesmo) */}
+      {/* Botão de Expandir disponível apenas no SidePanel */}
       {!isAlreadyExpanded && (
         <button
           type="button"
           id="fortunato-btn-open-expanded"
           onClick={handleOpenExpanded}
-          className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-[#CBD5E1] hover:text-white flex items-center justify-center transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:outline-none"
+          className="w-7 h-7 rounded-none bg-[var(--pl-surface)] hover:bg-[var(--pl-surface-alt)] border border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] text-[var(--pl-text-secondary)] hover:text-[var(--pl-text)] flex items-center justify-center transition-colors cursor-pointer js-animate-btn focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
           title="Abrir Painel Completo em nova aba"
           aria-label="Abrir Painel Completo em nova aba"
         >
@@ -146,4 +161,3 @@ export const Header: React.FC<HeaderProps> = ({
     </div>
   );
 };
-

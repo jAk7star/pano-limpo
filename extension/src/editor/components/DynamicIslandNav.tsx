@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { PanoLimpoMark } from '../../popup/components/icons/CustomIcons.tsx';
 
 export interface DynamicIslandNavItem {
   id: string;
@@ -18,8 +19,7 @@ export interface DynamicIslandNavProps {
 }
 
 /**
- * DynamicIslandNav — Navegação compacta com morphing ao rolar.
- * Inspirado em RareUI / ShitUI v2.0 (https://shitui.in), adaptado para React 18 + motion/react.
+ * DynamicIslandNav — Navegação editorial reta Pano Limpo.
  */
 export const DynamicIslandNav: React.FC<DynamicIslandNavProps> = ({
   items,
@@ -42,22 +42,23 @@ export const DynamicIslandNav: React.FC<DynamicIslandNavProps> = ({
 
   const springTransition = reducedMotion
     ? { duration: 0 }
-    : { type: 'spring' as const, stiffness: 380, damping: 30 };
+    : { type: 'spring' as const, stiffness: 380, damping: 32 };
 
   return (
     <motion.nav
-      aria-label="Navegação Rápida da Arquitetura"
+      aria-label="Navegação Rápida Pano Limpo"
       layout={!reducedMotion}
       transition={springTransition}
-      className={`relative z-20 mx-auto w-fit max-w-full flex items-center gap-1.5 rounded-full border border-[#262830] bg-[#13151B]/95 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.35)] ${
+      className={`relative z-20 mx-auto w-fit max-w-full flex items-center gap-2 rounded-none border border-[var(--pl-border)] bg-[var(--pl-surface)] ${
         isCompact ? 'px-2.5 py-1' : 'px-3.5 py-1.5'
       } ${className}`}
     >
-      <span className="hidden sm:inline-flex items-center px-2.5 text-[11px] font-sans font-bold uppercase tracking-[0.14em] text-[#F1F2F5]">
-        <span>FORTUNATO</span>
+      <span className="hidden sm:inline-flex items-center gap-2 px-2 text-[11px] font-sans font-semibold uppercase tracking-[0.1em] text-[var(--pl-text)]">
+        <PanoLimpoMark size={16} aria-hidden="true" />
+        <span>PANO LIMPO</span>
       </span>
 
-      <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar border-l border-[var(--pl-border)] pl-2">
         {items.map((item) => {
           const isActive = activeId === item.id;
           const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -72,8 +73,8 @@ export const DynamicIslandNav: React.FC<DynamicIslandNavProps> = ({
                     const input = document.getElementById('newsletter-email-input') as HTMLInputElement | null;
                     if (input) {
                       input.focus();
-                      input.classList.add('ring-2', 'ring-[#C85A32]');
-                      setTimeout(() => input.classList.remove('ring-2', 'ring-[#C85A32]'), 2000);
+                      input.classList.add('ring-2', 'ring-[#22C55E]');
+                      setTimeout(() => input.classList.remove('ring-2', 'ring-[#22C55E]'), 2000);
                     }
                   }, 450);
                 }
@@ -86,17 +87,12 @@ export const DynamicIslandNav: React.FC<DynamicIslandNavProps> = ({
               key={item.id}
               href={item.href || `#${item.id}`}
               onClick={handleClick}
-              className={`relative px-3 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
-                isActive ? 'text-white' : 'text-[#94A3B8] hover:text-[#F1F2F5]'
+              className={`relative px-3 py-1 rounded-none text-[11px] font-mono font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] ${
+                isActive
+                  ? 'bg-[var(--pl-cta-bg)] text-[var(--pl-cta-fg)] font-semibold'
+                  : 'text-[var(--pl-muted)] hover:text-[var(--pl-text)]'
               }`}
             >
-              {isActive && (
-                <motion.span
-                  layoutId="dynamic-island-active-pill"
-                  transition={springTransition}
-                  className="absolute inset-0 rounded-full bg-[#C85A32]/90 border border-[#ED4D02]/40 -z-10"
-                />
-              )}
               <span className="relative z-10">{item.label}</span>
             </a>
           );

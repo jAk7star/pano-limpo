@@ -23,11 +23,9 @@ type ShaderButtonProps = ShaderButtonBaseProps &
   Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'children' | 'className'>;
 
 /**
- * CTA Interativo Anti-Vibe (CrewDeck + Motion Design):
- * - Estado idle limpo e fosco (ou com shader selecionado no Lab).
- * - Resposta tátil GPU-only no hover via springs da motion.dev: atração magnética sutil (±4px),
- *   spotlight direcional que segue o cursor e troca cinética de texto/ícone.
- * - Respeita prefers-reduced-motion e o toggle do ShaderLabContext.
+ * CTA Pano Limpo (Visual & Motion Lab)
+ * - Cantos retos (0px), alto contraste monocromático com suporte a tema Claro/Escuro via CSS vars.
+ * - No Lab, permite alternar presets do Paper Shaders sem poluição visual.
  */
 export const ShaderButton: React.FC<ShaderButtonProps> = ({
   children,
@@ -44,15 +42,15 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
 
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
-  const springX = useSpring(rawX, { stiffness: 220, damping: 18, mass: 0.5 });
-  const springY = useSpring(rawY, { stiffness: 220, damping: 18, mass: 0.5 });
+  const springX = useSpring(rawX, { stiffness: 220, damping: 20, mass: 0.5 });
+  const springY = useSpring(rawY, { stiffness: 220, damping: 20, mass: 0.5 });
 
   const rawSx = useMotionValue(50);
   const rawSy = useMotionValue(50);
   const springSx = useSpring(rawSx, { stiffness: 260, damping: 26 });
   const springSy = useSpring(rawSy, { stiffness: 260, damping: 26 });
 
-  const spotlightBg = useMotionTemplate`radial-gradient(120px circle at ${springSx}% ${springSy}%, rgba(200, 90, 50, 0.22), transparent 70%)`;
+  const spotlightBg = useMotionTemplate`radial-gradient(110px circle at ${springSx}% ${springSy}%, rgba(244, 244, 245, 0.14), transparent 70%)`;
 
   useEffect(() => {
     if (labReducedMotion) {
@@ -71,9 +69,8 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
     const relX = (e.clientX - rect.left) / rect.width;
     const relY = (e.clientY - rect.top) / rect.height;
 
-    // Física magnética suave no cursor (±14px no X e ±10px no Y) mantendo elegância sartorial
-    rawX.set((relX - 0.5) * 28);
-    rawY.set((relY - 0.5) * 20);
+    rawX.set((relX - 0.5) * 12);
+    rawY.set((relY - 0.5) * 8);
     rawSx.set(relX * 100);
     rawSy.set(relY * 100);
   };
@@ -108,7 +105,7 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
     }
   };
 
-  const sharedClassName = `relative z-10 overflow-hidden isolate inline-flex items-center justify-center rounded-[14px] bg-[#16181D] text-[#F1F2F5] text-sm font-semibold px-6 py-2.5 border border-white/[0.12] group-hover:border-[#C85A32]/50 transition-[border-color,background-color] duration-200 ease-[cubic-bezier(0.215,0.61,0.355,1)] cursor-pointer shadow-[0_8px_30px_rgb(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C85A32] ${
+  const sharedClassName = `relative z-10 overflow-hidden isolate inline-flex items-center justify-center rounded-none bg-[var(--pl-cta-bg,#F4F4F5)] text-[var(--pl-cta-fg,#111214)] text-xs font-semibold px-5 py-2.5 border border-[var(--pl-cta-bg,#F4F4F5)] hover:opacity-90 transition-[border-color,background-color,opacity] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] ${
     disabled ? 'opacity-50 pointer-events-none' : ''
   } ${className}`;
 
@@ -124,13 +121,13 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
     !disabled && (buttonShader === 'pulsing-hover' || buttonShader === 'pulsing-cyclic') ? (
       <span
         aria-hidden="true"
-        className={`absolute -inset-[3px] rounded-[17px] overflow-hidden pointer-events-none z-0 transition-opacity duration-300 ease-out ${
+        className={`absolute -inset-[2px] rounded-none overflow-hidden pointer-events-none z-0 transition-opacity duration-300 ease-out ${
           buttonShader === 'pulsing-cyclic' || isHovered ? 'opacity-100' : 'opacity-0'
         }`}
       >
         <PulsingBorder
           colors={pulsingColors}
-          colorBack="#0E0F12"
+          colorBack="#111214"
           roundness={buttonTuning.roundness}
           thickness={buttonTuning.thickness}
           softness={buttonTuning.softness}
@@ -146,7 +143,7 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
             labReducedMotion || (buttonShader === 'pulsing-hover' && !isHovered)
               ? 0
               : isHovered
-              ? Number((buttonTuning.speed * 1.35).toFixed(2))
+              ? Number((buttonTuning.speed * 1.25).toFixed(2))
               : buttonTuning.speed
           }
           scale={1}
@@ -171,49 +168,47 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
         <span
           aria-hidden="true"
           className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ease-out ${
-            isHovered ? 'opacity-35' : 'opacity-0'
+            isHovered ? 'opacity-30' : 'opacity-0'
           }`}
         >
           <LiquidMetal
-            colorBack="#16181D"
-            colorTint="#C85A32"
+            colorBack="#17191C"
+            colorTint="#22C55E"
             shape="none"
-            distortion={0.07}
+            distortion={0.05}
             repetition={2}
             softness={0.2}
             scale={1.4}
-            speed={labReducedMotion || !isHovered ? 0 : 0.9}
+            speed={labReducedMotion || !isHovered ? 0 : 0.8}
             style={SHADER_CANVAS_STYLE}
           />
         </span>
       )}
 
       {!disabled && buttonShader === 'grain' && (
-        <span aria-hidden="true" className="absolute inset-0 pointer-events-none opacity-55">
+        <span aria-hidden="true" className="absolute inset-0 pointer-events-none opacity-45">
           <GrainGradient
-            colorBack="#16181D"
-            colors={['#16181D', '#2A1812', '#C85A3240', '#121316']}
+            colorBack="#17191C"
+            colors={['#17191C', '#24262B', '#22C55E33', '#111214']}
             softness={0.75}
-            intensity={0.3}
-            noise={0.3}
+            intensity={0.25}
+            noise={0.25}
             shape="corners"
-            speed={labReducedMotion ? 0 : isHovered ? 0.9 : 0.35}
+            speed={labReducedMotion ? 0 : isHovered ? 0.8 : 0.3}
             style={SHADER_CANVAS_STYLE}
           />
         </span>
       )}
 
-      {/* Luz direcional sutil que só aparece durante a interação com o ponteiro */}
       <motion.span
         aria-hidden="true"
         style={{ background: spotlightBg }}
         initial={false}
         animate={{ opacity: isHovered && !labReducedMotion ? 1 : 0 }}
-        transition={{ duration: labReducedMotion ? 0 : 0.25 }}
+        transition={{ duration: labReducedMotion ? 0 : 0.2 }}
         className="absolute inset-0 pointer-events-none"
       />
 
-      {/* Troca cinética vertical de rótulo */}
       <span className="relative z-10 overflow-hidden inline-flex flex-col h-5 leading-5 pointer-events-none">
         <motion.span initial={false} animate={labelAnimate} transition={labelTransition}>
           {children}
@@ -223,7 +218,6 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
           initial={false}
           animate={labelAnimate}
           transition={labelTransition}
-          className="text-[#F1F2F5]"
         >
           {children}
         </motion.span>
@@ -257,7 +251,7 @@ export const ShaderButton: React.FC<ShaderButtonProps> = ({
       onMouseEnter={handleEnter}
       onMouseLeave={handleLeave}
       style={{ x: labReducedMotion ? 0 : springX, y: labReducedMotion ? 0 : springY }}
-      whileTap={disabled || labReducedMotion ? undefined : { scale: 0.97 }}
+      whileTap={disabled || labReducedMotion ? undefined : { y: 1 }}
       className="js-animate-element group relative inline-flex isolate will-change-transform"
     >
       {behindPulsingBorder}

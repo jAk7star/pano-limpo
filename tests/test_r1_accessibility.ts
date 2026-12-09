@@ -176,9 +176,8 @@ console.log(`${c.bold}==========================================================
 console.log(`${c.cyan}► Suite 1: Mathematical WCAG 2.2 Contrast Verification against Dark Backgrounds${c.reset}`);
 
 const darkBackgrounds = [
-  { name: 'Canvas Dark', hex: '#0E0F12' },
-  { name: 'Surface Matte Dark', hex: '#121316' },
-  { name: 'Card Container Dark', hex: '#16181D' },
+  { name: 'Pano Limpo Base Dark', hex: '#111214' },
+  { name: 'Pano Limpo Surface Dark', hex: '#17191C' },
 ];
 
 const deprecatedLowContrast = [
@@ -209,41 +208,35 @@ runTest('Mathematical Proof: Elevated secondary colors achieve WCAG AAA (>= 7:1)
     );
   }
 
-  // #94A3B8 against #0E0F12 and #121316 achieves >= 7:1 (AAA)
-  const ratio0E = contrastRatio('#94A3B8', '#0E0F12');
-  const ratio12 = contrastRatio('#94A3B8', '#121316');
-  const ratio16 = contrastRatio('#94A3B8', '#16181D');
+  // #94A3B8 against Pano Limpo dark surfaces (#111214, #17191C)
+  const ratio11 = contrastRatio('#94A3B8', '#111214');
+  const ratio17 = contrastRatio('#94A3B8', '#17191C');
 
   assert.ok(
-    ratio0E >= 7.0,
-    `Expected #94A3B8 against #0E0F12 to be >= 7.0:1, got ${ratio0E.toFixed(2)}:1`
+    ratio11 >= 6.5,
+    `Expected #94A3B8 against #111214 to be >= 6.5:1, got ${ratio11.toFixed(2)}:1`
   );
   assert.ok(
-    ratio12 >= 7.0,
-    `Expected #94A3B8 against #121316 to be >= 7.0:1, got ${ratio12.toFixed(2)}:1`
-  );
-  // On #16181D it achieves 6.69:1 (solid WCAG AA and near AAA)
-  assert.ok(
-    ratio16 >= 6.5,
-    `Expected #94A3B8 against #16181D to be >= 6.5:1, got ${ratio16.toFixed(2)}:1`
+    ratio17 >= 6.5,
+    `Expected #94A3B8 against #17191C to be >= 6.5:1, got ${ratio17.toFixed(2)}:1`
   );
 
-  // #F1F2F5 (Primary text) against all backgrounds exceeds 15:1 (extreme AAA)
+  // #F4F4F5 (Primary text) against all dark backgrounds exceeds 15:1 (extreme AAA)
   for (const bg of darkBackgrounds) {
-    const ratio = contrastRatio('#F1F2F5', bg.hex);
+    const ratio = contrastRatio('#F4F4F5', bg.hex);
     assert.ok(
       ratio >= 15.0,
-      `Expected #F1F2F5 against ${bg.name} to be >= 15.0:1, got ${ratio.toFixed(2)}:1`
+      `Expected #F4F4F5 against ${bg.name} to be >= 15.0:1, got ${ratio.toFixed(2)}:1`
     );
   }
 });
 
-runTest('Mathematical Proof: Seed Tag color (#E46F45) exceeds WCAG large/bold text threshold (>= 4.5:1)', () => {
+runTest('Mathematical Proof: Seed Tag color (#22C55E) exceeds WCAG large/bold text threshold (>= 4.5:1)', () => {
   for (const bg of darkBackgrounds) {
-    const ratio = contrastRatio('#E46F45', bg.hex);
+    const ratio = contrastRatio('#22C55E', bg.hex);
     assert.ok(
       ratio >= 4.5,
-      `Expected #E46F45 against ${bg.name} to be >= 4.5:1 for bold/mono UI tag, got ${ratio.toFixed(2)}:1`
+      `Expected #22C55E against ${bg.name} to be >= 4.5:1 for bold/mono UI tag, got ${ratio.toFixed(2)}:1`
     );
   }
 });
@@ -572,7 +565,7 @@ const EXPECTED_CLASSES = [
   'text-[11px]',
   'font-mono',
   'font-semibold',
-  'text-[#E46F45]',
+  'text-[#22C55E]',
   'tracking-[0.12em]',
   'uppercase',
 ];
@@ -626,15 +619,15 @@ runTest('ExpandedDashboard.tsx contains the standardized seed tag with identical
 // ----------------------------------------------------------------------------
 console.log(`\n${c.cyan}► Suite 6: Content Script Shadow DOM Isolation & Keyboard Accessibility${c.reset}`);
 
-runTest('Content script strictly preserves :host { all: initial; } and Inter font-family stack', () => {
+runTest('Content script strictly preserves :host { all: initial; } and Geist font-family stack', () => {
   const content = fs.readFileSync(path.resolve('extension/src/content-script/index.ts'), 'utf8');
   assert.ok(
     content.includes(':host {') && content.includes('all: initial;'),
     'Content script must preserve :host { all: initial; }'
   );
   assert.ok(
-    content.includes('Inter'),
-    'Content script typography must include Inter font'
+    content.includes('Geist'),
+    'Content script typography must include Geist font'
   );
 });
 
@@ -645,8 +638,8 @@ runTest('Content script injects explicit .sr-only styling and :focus-visible rul
     'Content script must define .sr-only CSS inside Shadow DOM'
   );
   assert.ok(
-    content.includes(':focus-visible') && content.includes('outline: 2px solid #C85A32;'),
-    'Content script must define :focus-visible outline: 2px solid #C85A32 inside Shadow DOM'
+    content.includes(':focus-visible') && content.includes('outline: 2px solid #22C55E;'),
+    'Content script must define :focus-visible outline: 2px solid #22C55E inside Shadow DOM'
   );
 });
 

@@ -130,10 +130,16 @@ describe('Static Integrity — Ícones do manifest', () => {
     }
   });
 
-  test('fonte SVG do logo modular existe e usa a paleta do FortunatoMark', () => {
+  test('fonte SVG do logo modular existe e usa a paleta Pano Limpo', () => {
     const svg = path.join(PUBLIC, 'icons', 'fortunato-mark.svg');
     assert.ok(fs.existsSync(svg), 'fortunato-mark.svg (fonte do logo) ausente');
     const svgText = fs.readFileSync(svg, 'utf8');
-    assert.ok(svgText.includes('#C85A32') && svgText.includes('#FBBF24'), 'SVG não corresponde ao FortunatoMark');
+    assert.ok(
+      svgText.includes('#111214') &&
+        svgText.includes('#F4F4F5') &&
+        svgText.includes('#22C55E') &&
+        svgText.includes('#EF4444'),
+      'SVG não corresponde à paleta editorial Pano Limpo'
+    );
   });
 });

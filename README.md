@@ -40,10 +40,10 @@ Ao abrir o painel lateral, a extensão lê o anúncio ativo em tempo real, testa
 
 ![SidePanel sincronizado com produto, cupom e metas em 1 clique](docs/screenshots/02_sidepanel_smart_targets.png)
 
-### 3. Sistema visual Pano Limpo anti-slop (Claro e Escuro)
-A evolução visual da interface adota superfície sólida (`#111214` no escuro e `#F8F8F7` no claro), divisórias retas de `1px`, zero gradientes decorativos, tipografia `Geist` + `Geist Mono` (`tabular-nums` em preços e gramaturas) e cores reservadas exclusivamente para sinal semântico:
+### 3. Sistema visual Pano Limpo anti-slop (Landing Claro + SidePanel Escuro e Claro)
+A landing page compilada (`docs/index.html`, padrão Claro `#F8F8F7`) e o SidePanel oficial (`extension/dist/index.html`, Escuro `#111214` e Claro `#F8F8F7`) compartilham o mesmo Selo Geométrico Editorial, superfícies sólidas com divisórias retas de `1px`, alternância sincronizada Claro/Escuro, tipografia `Geist` + `Geist Mono` (`tabular-nums`) e cores reservadas para sinal semântico:
 
-![Sistema visual anti-slop Pano Limpo em tema escuro e claro](docs/screenshots/03_anti_slop_ui_dark_light.png)
+![Sistema visual anti-slop Pano Limpo unificado na landing page e extensão em tema escuro e claro](docs/screenshots/03_anti_slop_ui_dark_light.png)
 
 ### 4. E-mails transacionais e edição semanal sem ruído visual
 Os disparos de `send-price-alert`, `send-newsletter` e as confirmações de opt-out/pausa em `/r` abandonaram os cards aninhados e passaram a entregar leitura direta em Claro/Escuro automático (`prefers-color-scheme`), grade `1px` comparando **Preço agora**, **Sua meta** e **Antes**, e descadastro LGPD em 1 clique:

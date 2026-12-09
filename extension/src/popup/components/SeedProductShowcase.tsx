@@ -23,14 +23,11 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
   isMonitored,
   savingProductId,
   searchFilter = '',
-  onSelectProductDetails,
 }) => {
   const [selectedPillar, setSelectedPillar] = useState<PillarFilter>('all');
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [liveThumbnails, setLiveThumbnails] = useState<Record<string, string>>({});
 
-  // Estratégia Híbrida Blindada: busca miniatura real (http2.mlstatic.com) quando online
-  // e mantém o croqui técnico SVG local como fallback instantâneo se offline/bloqueado.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -61,7 +58,6 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
   const filterProducts = () => {
     let list = CURATED_FISHED_PRODUCTS;
 
-    // Filtro por Pilar
     if (selectedPillar === 'tailoring') {
       list = list.filter((p) =>
         /(linho|oxford|blazer|alfaiataria)/i.test(`${p.pieceCategory} ${p.name}`)
@@ -80,7 +76,6 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
       );
     }
 
-    // Filtro de Texto (se o usuário estiver buscando algo específico)
     if (searchFilter.trim()) {
       const q = searchFilter.toLowerCase().trim();
       list = list.filter(
@@ -97,28 +92,28 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
   const filtered = filterProducts();
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       {/* Cabeçalho da Vitrine Seed */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--pl-border)]">
         <div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-mono font-semibold text-[#E46F45] tracking-[0.12em] uppercase">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-mono font-semibold text-[#22C55E] tracking-[0.12em] uppercase">
               ACERVO SEED • PEÇAS ESSENCIAIS
             </span>
-            <span className="text-[9.5px] font-sans text-[#CBD5E1] bg-[#16181D] border border-[#262830] px-1.5 py-0.5 rounded font-semibold">
-              Verificadas
+            <span className="text-[9.5px] font-mono text-[var(--pl-text-secondary)] border border-[var(--pl-border)] px-1.5 py-0.5 rounded-none font-medium">
+              Auditadas
             </span>
           </div>
-          <p className="text-[11px] text-[#94A3B8] font-sans mt-0.5 leading-tight">
-            Base curada com links oficiais, menor preço 90d e Triplo Filtro de Autoridade no Mercado Livre.
+          <p className="text-[11px] text-[var(--pl-muted)] font-sans mt-1 leading-tight">
+            Peças com fibra verificada, menor preço 90d e vendedor confiável no Mercado Livre.
           </p>
         </div>
       </div>
 
-      {/* Chips Rápidos de Filtro por Pilar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Filtrar peças do acervo por categoria">
+      {/* Filtros por Categoria */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Filtrar peças do acervo por categoria">
         {[
-          { key: 'all', label: 'Todos', count: CURATED_FISHED_PRODUCTS.length },
+          { key: 'all', label: 'Todos' },
           { key: 'tailoring', label: 'Alfaiataria' },
           { key: 'footwear', label: 'Calçados' },
           { key: 'basics', label: 'Básicos' },
@@ -131,14 +126,10 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
               type="button"
               aria-pressed={isActive}
               onClick={() => setSelectedPillar(pill.key as PillarFilter)}
-              style={{
-                borderRadius: isActive ? '11px 14px 10px 13px' : '9px 12px 8px 11px',
-                transition: 'border-radius 0.25s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease',
-              }}
-              className={`h-7 px-2.5 text-xs font-sans font-medium whitespace-nowrap cursor-pointer shrink-0 border js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none active:scale-[0.965] active:translate-y-[0.8px] ${
+              className={`h-7 px-2.5 rounded-none text-[11px] font-mono font-medium whitespace-nowrap cursor-pointer shrink-0 border js-animate-btn focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none ${
                 isActive
-                  ? 'bg-gradient-to-b from-[#C85A32] via-[#BC522B] to-[#A4431F] border-white/20 text-white font-bold shadow-[0_4px_12px_rgba(200,90,50,0.28),inset_0_1px_1px_rgba(255,255,255,0.3)]'
-                  : 'bg-white/[0.03] hover:bg-white/10 border-white/10 text-[#CBD5E1] hover:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                  ? 'bg-[var(--pl-cta-bg)] border-[var(--pl-cta-bg)] text-[var(--pl-cta-fg)] font-semibold'
+                  : 'bg-[var(--pl-surface)] hover:bg-[var(--pl-surface-alt)] border-[var(--pl-border)] text-[var(--pl-text-secondary)] hover:text-[var(--pl-text)]'
               }`}
             >
               {pill.label}
@@ -149,23 +140,23 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
 
       {/* Lista de Produtos Seed */}
       {filtered.length === 0 ? (
-        <div className="p-6 bg-[#16181D] rounded-lg border border-[#262830] text-center space-y-2">
-          <p className="text-xs font-semibold text-[#F1F2F5]">
-            Nenhum item do acervo seed para "{searchFilter}"
+        <div className="p-6 bg-[var(--pl-surface)] rounded-none border border-[var(--pl-border)] text-center space-y-2">
+          <p className="text-xs font-semibold text-[var(--pl-text)]">
+            Nenhum item do acervo para "{searchFilter}"
           </p>
-          <p className="text-[11px] text-[#94A3B8]">
-            Tente alternar o filtro de categoria acima ou busque por linho, couro ou chino.
+          <p className="text-[11px] text-[var(--pl-muted)]">
+            Alterne a categoria acima ou busque por linho, couro ou sarja.
           </p>
           <button
             type="button"
             onClick={() => setSelectedPillar('all')}
-            className="text-xs text-[#C85A32] hover:text-[#D97706] font-semibold transition-colors mt-2 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded px-1.5 py-0.5"
+            className="text-xs text-[var(--pl-green)] hover:underline font-semibold transition-colors mt-2 focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none px-1.5 py-0.5 cursor-pointer"
           >
-            Ver todos os itens seed
+            Ver todos os itens
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filtered.map((item) => {
             const monitored = isMonitored(item.id);
             const isSaving = savingProductId === item.id;
@@ -173,15 +164,10 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
             return (
               <div
                 key={item.id}
-                style={{ borderRadius: '14px 18px 13px 17px' }}
-                className="p-3.5 bg-white/[0.03] border border-white/10 hover:border-[#D4AF37]/40 transition-colors flex flex-col gap-3 group js-animate-card shadow-[0_4px_20px_rgba(0,0,0,0.12)]"
+                className="p-3 bg-[var(--pl-surface)] rounded-none border border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] transition-colors flex flex-col gap-2.5 group js-animate-card"
               >
-                {/* Linha Superior: Foto + Badges + Metadados */}
                 <div className="flex gap-3 items-start min-w-0">
-                  <div
-                    style={{ borderRadius: '11px 14px 10px 13px' }}
-                    className="relative w-16 h-16 bg-[#121316] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center"
-                  >
+                  <div className="relative w-14 h-14 rounded-none bg-[var(--pl-bg)] border border-[var(--pl-border)] overflow-hidden shrink-0 flex items-center justify-center">
                     {(() => {
                       const fallbackSvg = item.imageUrl || resolveProductFallbackSvg(item.name);
                       const overrideImg = resolveAdImage(item.id);
@@ -193,8 +179,8 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                         <img
                           src={activeSrc}
                           alt={item.name}
-                          width={64}
-                          height={64}
+                          width={56}
+                          height={56}
                           className="w-full h-full object-cover"
                           loading="lazy"
                           decoding="async"
@@ -211,47 +197,46 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[9.5px] font-sans font-semibold uppercase tracking-wider text-[#94A3B8]">
+                      <span className="text-[9.5px] font-mono font-medium uppercase tracking-wider text-[var(--pl-muted)]">
                         {item.pieceCategory}
                       </span>
                       {item.sellerType === 'official_store' && (
-                        <span className="text-[9px] font-sans text-[#E2E8F0] bg-[#121316] border border-[#262830] px-1.5 py-0.2 rounded font-semibold">
+                        <span className="text-[9px] font-mono text-[var(--pl-text-secondary)] border border-[var(--pl-border)] px-1 py-0.2 rounded-none">
                           OFICIAL
                         </span>
                       )}
                       {item.isFull && (
-                        <span className="text-[9px] font-mono font-bold text-[#38BDF8] bg-[#0284C7]/15 px-1 py-0.2 rounded">
+                        <span className="text-[9px] font-mono font-semibold text-[var(--pl-green)]">
                           FULL
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-0.5 text-[9px] font-mono text-[#94A3B8] ml-auto">
-                        <Star className="w-2.5 h-2.5 text-[#D97706] fill-[#D97706]" />
+                      <span className="inline-flex items-center gap-0.5 text-[9.5px] font-mono text-[var(--pl-muted)] ml-auto tabular-nums">
+                        <Star className="w-2.5 h-2.5 text-[var(--pl-text)]" aria-hidden="true" />
                         {item.ratingAverage}
                       </span>
                     </div>
 
-                    <h4 className="text-xs font-semibold text-[#F1F2F5] leading-snug line-clamp-2 font-sans transition-colors">
+                    <h4 className="text-xs font-semibold text-[var(--pl-text)] leading-snug line-clamp-2 font-sans">
                       {item.name}
                     </h4>
 
-                    <p className="text-[10.5px] text-[#94A3B8] font-sans leading-tight line-clamp-1 italic">
-                      "{item.stylistVerdict}"
+                    <p className="text-[10.5px] text-[var(--pl-muted)] font-sans leading-tight line-clamp-1">
+                      {item.stylistVerdict}
                     </p>
                   </div>
                 </div>
 
-                {/* Linha Inferior: Preço + Botões de Ação */}
-                <div className="pt-2 border-t border-[#22242B] flex items-center justify-between gap-2">
+                <div className="pt-2 border-t border-[var(--pl-border)] flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-xs font-bold text-[#F1F2F5] font-sans tabular-nums">
+                      <span className="text-xs font-semibold text-[var(--pl-text)] font-mono tabular-nums">
                         R$&nbsp;{item.price.toFixed(2).replace('.', ',')}
                       </span>
-                      <span className="text-[10px] text-[#94A3B8] font-mono line-through">
+                      <span className="text-[10px] text-[var(--pl-muted)] font-mono line-through tabular-nums">
                         R$&nbsp;{item.originalPrice ? item.originalPrice.toFixed(2).replace('.', ',') : (item.price * 1.15).toFixed(2).replace('.', ',')}
                       </span>
                     </div>
-                    <span className="text-[9.5px] text-[#D97706] font-mono block">
+                    <span className="text-[9.5px] text-[var(--pl-green)] font-mono block tabular-nums">
                       Menor 90d: R$&nbsp;{item.lowestPrice90d.toFixed(2).replace('.', ',')}
                     </span>
                   </div>
@@ -264,11 +249,10 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                       variant={monitored ? 'matte' : 'ghost'}
                       active={monitored}
                       size="xs"
-                      squircle="subtle"
                       aria-label={monitored ? `Monitorando ${item.name}` : `Monitorar menor preço de 90 dias de ${item.name}`}
                       title={monitored ? 'Produto já monitorado' : 'Monitorar menor preço de 90d'}
-                      icon={monitored ? <Check className="w-3 h-3 text-[#D4AF37]" aria-hidden="true" /> : <Bell className="w-3 h-3 text-[#CBD5E1]" aria-hidden="true" />}
-                      className="h-7 px-2.5 text-[11px] shrink-0 font-semibold"
+                      icon={monitored ? <Check className="w-3 h-3 text-[var(--pl-green)]" aria-hidden="true" /> : <Bell className="w-3 h-3" aria-hidden="true" />}
+                      className="h-7 px-2.5 text-[11px] shrink-0"
                     >
                       {monitored ? 'Monitorando' : isSaving ? '...' : 'Monitorar'}
                     </LiquidTactileButton>
@@ -278,11 +262,7 @@ export const SeedProductShowcase: React.FC<SeedProductShowcaseProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Ver anúncio de ${item.name} no Mercado Livre (abre em nova aba)`}
-                      style={{
-                        borderRadius: '10px 13px 9px 12px',
-                        transition: 'border-radius 0.25s ease, transform 0.16s ease, box-shadow 0.2s ease',
-                      }}
-                      className="h-7 px-2.5 bg-gradient-to-b from-[#C85A32] via-[#BC522B] to-[#A4431F] hover:from-[#D4663E] hover:to-[#B54E28] border border-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer btn-authority-primary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none shadow-[0_4px_12px_rgba(200,90,50,0.25),inset_0_1px_1px_rgba(255,255,255,0.32),inset_0_-1px_1px_rgba(0,0,0,0.35)] active:scale-[0.965] active:translate-y-[0.8px]"
+                      className="h-7 px-2.5 rounded-none bg-[var(--pl-cta-bg)] text-[var(--pl-cta-fg)] hover:opacity-90 border border-[var(--pl-cta-bg)] text-[11px] font-semibold flex items-center gap-1 cursor-pointer btn-authority-primary js-animate-btn focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
                       title="Abrir anúncio oficial no Mercado Livre"
                     >
                       <span>Ver no ML</span>

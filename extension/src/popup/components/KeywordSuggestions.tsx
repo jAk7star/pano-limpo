@@ -48,7 +48,6 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
     if (onSelectKeyword) {
       onSelectKeyword(item);
     }
-    // Navega a aba ativa do Mercado Livre para a busca refinada (sem abrir 10 abas)
     await navigateActiveTabToSearch(item.query);
   };
 
@@ -64,11 +63,11 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
-          <span className="text-[10.5px] font-sans font-semibold uppercase tracking-[0.08em] text-[#E2E8F0] block">
+          <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.08em] text-[var(--pl-text)] block">
             {title}
           </span>
           {subtitle && (
-            <p className="text-[11px] text-[#94A3B8] mt-0.5 font-sans leading-tight">
+            <p className="text-[11px] text-[var(--pl-muted)] mt-0.5 font-sans leading-tight">
               {subtitle}
             </p>
           )}
@@ -87,19 +86,19 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
             return (
               <div
                 key={item.id}
-                className={`inline-flex items-center rounded-lg border transition-colors ${
+                className={`inline-flex items-center rounded-none border transition-colors ${
                   isSelected
-                    ? 'bg-[#C85A32]/15 border-[#C85A32] text-[#F1F2F5]'
-                    : 'bg-[#16181D] hover:bg-[#1E2028] border-[#262830] hover:border-[#3A3E4B] text-[#D1D5DB]'
+                    ? 'bg-[var(--pl-green-soft)] border-[var(--pl-green)] text-[var(--pl-text)]'
+                    : 'bg-[var(--pl-surface)] hover:bg-[var(--pl-surface-alt)] border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] text-[var(--pl-text-secondary)]'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => handleTriggerSearch(item)}
-                  className="px-2.5 py-1 text-xs font-medium font-sans flex items-center gap-1.5 cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded-l-lg"
+                  className="px-2.5 py-1 text-xs font-medium font-sans flex items-center gap-1.5 cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
                   title={`Pesquisar "${item.label}" no Mercado Livre`}
                 >
-                  <Search className="w-3 h-3 text-[#94A3B8] shrink-0" aria-hidden="true" />
+                  <Search className="w-3 h-3 text-[var(--pl-muted)] shrink-0" aria-hidden="true" />
                   <span className="truncate max-w-[180px]">{item.label}</span>
                 </button>
 
@@ -107,12 +106,12 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
                   <button
                     type="button"
                     onClick={(e) => handleCopy(e, item)}
-                    className="p-1 px-1.5 text-[#94A3B8] hover:text-[#C85A32] transition-colors cursor-pointer border-l border-[#262830]/80 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none"
+                    className="p-1 px-1.5 text-[var(--pl-muted)] hover:text-[var(--pl-text)] transition-colors cursor-pointer border-l border-[var(--pl-border)] focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
                     title={isCopied ? 'Termo copiado!' : `Copiar "${item.query}"`}
                     aria-label={`Copiar ${item.label}`}
                   >
                     {isCopied ? (
-                      <Check className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
+                      <Check className="w-3 h-3 text-[var(--pl-green)]" aria-hidden="true" />
                     ) : (
                       <Copy className="w-3 h-3" aria-hidden="true" />
                     )}
@@ -123,7 +122,7 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
                   <button
                     type="button"
                     onClick={(e) => handleOpenInNewTab(e, item.query)}
-                    className="p-1 pr-2 text-[#94A3B8] hover:text-[#C85A32] transition-colors cursor-pointer border-l border-[#262830]/80 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded-r-lg"
+                    className="p-1 pr-2 text-[var(--pl-muted)] hover:text-[var(--pl-text)] transition-colors cursor-pointer border-l border-[var(--pl-border)] focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
                     title={`Abrir "${item.label}" em nova aba no Mercado Livre`}
                     aria-label={`Abrir "${item.label}" em nova aba no Mercado Livre`}
                   >
@@ -135,7 +134,6 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
           })}
         </div>
       ) : (
-        /* Variante em Cards Contextuais (com dica de consultoria sartorial) */
         <div className="grid grid-cols-1 gap-2">
           {suggestions.map((item) => {
             const isCopied = copiedId === item.id;
@@ -143,7 +141,7 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
             return (
               <div
                 key={item.id}
-                className="p-3 bg-[#16181D] hover:bg-[#1A1D24] border border-[#262830] hover:border-[#C85A32]/60 rounded-lg transition-colors flex items-start justify-between gap-3 group js-animate-card"
+                className="p-3 bg-[var(--pl-surface)] hover:bg-[var(--pl-surface-alt)] border border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] rounded-none transition-colors flex items-start justify-between gap-3 group js-animate-card"
               >
                 <div
                   role="button"
@@ -156,18 +154,18 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
                     }
                   }}
                   aria-label={`Buscar ${item.label} no Mercado Livre`}
-                  className="flex-1 min-w-0 cursor-pointer space-y-0.5 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none rounded"
+                  className="flex-1 min-w-0 cursor-pointer space-y-0.5 focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-[9.5px] font-sans font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    <span className="text-[9.5px] font-mono font-medium uppercase tracking-wider text-[var(--pl-muted)]">
                       {item.categoryLabel}
                     </span>
                   </div>
-                  <h4 className="text-xs font-semibold text-[#F1F2F5] transition-colors truncate font-sans">
+                  <h4 className="text-xs font-semibold text-[var(--pl-text)] transition-colors truncate font-sans">
                     {item.label}
                   </h4>
                   {item.hint && (
-                    <p className="text-[11px] text-[#94A3B8] font-sans leading-tight line-clamp-1">
+                    <p className="text-[11px] text-[var(--pl-muted)] font-sans leading-tight line-clamp-1">
                       {item.hint}
                     </p>
                   )}
@@ -177,12 +175,12 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
                   <button
                     type="button"
                     onClick={(e) => handleCopy(e, item)}
-                    className="h-7 w-7 rounded-[6px] bg-[#121316] hover:bg-[#20232B] border border-[#262830] hover:border-[#C85A32]/60 focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[#94A3B8] hover:text-[#C85A32] flex items-center justify-center transition-colors cursor-pointer"
+                    className="h-7 w-7 rounded-none bg-[var(--pl-bg)] hover:bg-[var(--pl-surface-alt)] border border-[var(--pl-border)] hover:border-[var(--pl-border-strong)] focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none text-[var(--pl-muted)] hover:text-[var(--pl-text)] flex items-center justify-center transition-colors cursor-pointer"
                     title={isCopied ? 'Termo copiado!' : `Copiar "${item.query}"`}
                     aria-label={`Copiar "${item.query}"`}
                   >
                     {isCopied ? (
-                      <Check className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                      <Check className="w-3.5 h-3.5 text-[var(--pl-green)]" aria-hidden="true" />
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
@@ -192,11 +190,11 @@ export const KeywordSuggestions: React.FC<KeywordSuggestionsProps> = ({
                     type="button"
                     onClick={() => handleTriggerSearch(item)}
                     aria-label={`Buscar ${item.label} no Mercado Livre nesta aba`}
-                    className="h-7 px-2.5 rounded-[6px] bg-[#C85A32] hover:bg-[#B54E28] focus-visible:ring-2 focus-visible:ring-[#C85A32] focus-visible:outline-none text-[11px] text-[#F1F2F5] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                    title={`Buscar no Mercado Livre nesta aba`}
+                    className="h-7 px-2.5 rounded-none bg-[var(--pl-cta-bg)] text-[var(--pl-cta-fg)] hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:outline-none text-[11px] font-semibold flex items-center gap-1 transition-opacity cursor-pointer"
+                    title="Buscar no Mercado Livre nesta aba"
                   >
                     <span>Buscar</span>
-                    <ArrowRight className="w-3 h-3 text-[#F1F2F5]" aria-hidden="true" />
+                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </div>
               </div>

@@ -28,20 +28,20 @@ export interface PulsingButtonTuning {
 }
 
 export const DEFAULT_PULSING_TUNING: PulsingButtonTuning = {
-  color1: '#807d00',
-  color2: '#ed4d02',
+  color1: '#F4F4F5',
+  color2: '#22C55E',
   useTwoColors: true,
-  roundness: 0.35,
-  thickness: 0.44,
-  softness: 0.75,
-  intensity: 0.2,
-  bloom: 0.25,
-  spots: 4,
-  spotSize: 0.5,
+  roundness: 0.02,
+  thickness: 0.14,
+  softness: 0.65,
+  intensity: 0.18,
+  bloom: 0.15,
+  spots: 2,
+  spotSize: 0.35,
   pulse: 0.25,
-  smoke: 1,
-  smokeSize: 0.6,
-  speed: 1,
+  smoke: 0.4,
+  smokeSize: 0.45,
+  speed: 0.85,
 };
 
 export interface ShaderLabConfig {
@@ -52,7 +52,7 @@ export interface ShaderLabConfig {
 }
 
 const defaultShaderLabConfig: ShaderLabConfig = {
-  buttonShader: 'pulsing-cyclic',
+  buttonShader: 'none',
   surfaceShader: 'none',
   reducedMotion: false,
   buttonTuning: DEFAULT_PULSING_TUNING,
@@ -70,14 +70,14 @@ interface ElementShaderLayerProps {
 }
 
 /**
- * Camada reutilizável de shader para cards e pílulas no Shader Lab.
+ * Camada reutilizável de shader para superfícies no Visual & Motion Lab Pano Limpo.
  * Em produção (surfaceShader='none'), retorna null com custo zero.
  */
 export const ElementShaderLayer: React.FC<ElementShaderLayerProps> = ({
   mode,
   isHovered = false,
-  colorBack = '#16181D',
-  roundness = 0.2,
+  colorBack = '#111214',
+  roundness = 0.02,
 }) => {
   const { reducedMotion } = useShaderLab();
   if (mode === 'none') return null;
@@ -92,15 +92,15 @@ export const ElementShaderLayer: React.FC<ElementShaderLayerProps> = ({
 
   if (mode === 'paper') {
     return (
-      <span aria-hidden="true" className="absolute inset-0 pointer-events-none opacity-45">
+      <span aria-hidden="true" className="absolute inset-0 pointer-events-none opacity-40">
         <PaperTexture
           colorBack={colorBack}
-          colorPaper="#1D2028"
-          colorShadow="#0B0C0F"
-          roughness={0.35}
-          fiber={0.35}
-          folds={0.2}
-          blending={0.65}
+          colorPaper="#17191C"
+          colorShadow="#090A0B"
+          roughness={0.3}
+          fiber={0.3}
+          folds={0.15}
+          blending={0.6}
           fit="cover"
           scale={1}
           speed={0}
@@ -112,15 +112,15 @@ export const ElementShaderLayer: React.FC<ElementShaderLayerProps> = ({
 
   if (mode === 'grain') {
     return (
-      <span aria-hidden="true" className="absolute inset-0 pointer-events-none opacity-55">
+      <span aria-hidden="true" className="absolute inset-0 pointer-events-none opacity-45">
         <GrainGradient
           colorBack={colorBack}
-          colors={['#16181D', '#2A1812', '#C85A3238', '#121316']}
+          colors={['#111214', '#17191C', '#22C55E22', '#111214']}
           softness={0.75}
-          intensity={0.3}
-          noise={0.25}
+          intensity={0.25}
+          noise={0.22}
           shape="corners"
-          speed={reducedMotion ? 0 : 0.45}
+          speed={reducedMotion ? 0 : 0.4}
           style={baseStyle}
         />
       </span>
@@ -133,25 +133,25 @@ export const ElementShaderLayer: React.FC<ElementShaderLayerProps> = ({
         aria-hidden="true"
         initial={false}
         animate={{ opacity: isHovered ? 1 : 0 }}
-        transition={{ duration: reducedMotion ? 0 : 0.25, ease: 'easeOut' }}
+        transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
         className="absolute inset-0 pointer-events-none"
       >
         <PulsingBorder
-          colors={['#C85A32']}
+          colors={['#22C55E', '#F4F4F5']}
           colorBack={colorBack}
           roundness={roundness}
-          thickness={0.06}
-          softness={0.75}
+          thickness={0.04}
+          softness={0.65}
           aspectRatio="auto"
-          intensity={0.2}
-          bloom={0.25}
+          intensity={0.15}
+          bloom={0.15}
           spots={2}
-          spotSize={0.38}
-          pulse={0.4}
-          smoke={0.3}
-          smokeSize={0.6}
-          speed={reducedMotion || !isHovered ? 0 : 1.0}
-          scale={0.97}
+          spotSize={0.35}
+          pulse={0.3}
+          smoke={0.2}
+          smokeSize={0.4}
+          speed={reducedMotion || !isHovered ? 0 : 0.9}
+          scale={0.98}
           style={baseStyle}
         />
       </motion.span>

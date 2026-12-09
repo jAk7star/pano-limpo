@@ -899,17 +899,39 @@ function renderShadowWidget(
     host.remove();
   }
 
-  // 1. Cria o host com ID exato #ham-upgrade-host
+  // 1. Cria o host com ID exato #ham-upgrade-host e sincroniza tema Claro/Escuro
   host = document.createElement('div');
   host.id = 'ham-upgrade-host';
   host.dataset.productId = product.id;
   host.dataset.renderSignature = renderSignature;
+  host.setAttribute('data-theme', 'dark');
   document.body.appendChild(host);
+
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.get('pano_limpo_theme', (res) => {
+        const stored = res?.pano_limpo_theme;
+        if (stored === 'light' || stored === 'dark') {
+          host?.setAttribute('data-theme', stored);
+        }
+      });
+      chrome.storage.onChanged?.addListener((changes, area) => {
+        if (area === 'local' && changes.pano_limpo_theme) {
+          const next = changes.pano_limpo_theme.newValue;
+          if (next === 'light' || next === 'dark') {
+            document.getElementById('ham-upgrade-host')?.setAttribute('data-theme', next);
+          }
+        }
+      });
+    }
+  } catch {
+    // Mantém fallback escuro
+  }
 
   // 2. Anexa Shadow Root Aberto
   const shadow = host.attachShadow({ mode: 'open' });
 
-  // 3. Estilos Herméticos (:host { all: initial; } — Sartorial Matte & Grid 8px)
+  // 3. Estilos Herméticos (:host { all: initial; } — Pano Limpo Anti-Slop + Dark/Light Sync)
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     :host {
@@ -919,10 +941,43 @@ function renderShadowWidget(
       bottom: 24px;
       right: 24px;
       z-index: 2147483647;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Space Grotesk", sans-serif;
-      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      font-family: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color-scheme: dark;
       margin: 0;
+      --pl-bg: #111214;
+      --pl-surface: #17191C;
+      --pl-surface-alt: #1C1E22;
+      --pl-border: #24262B;
+      --pl-border-strong: #3B3F47;
+      --pl-text: #F4F4F5;
+      --pl-text-secondary: #CBD5E1;
+      --pl-muted: #94A3B8;
+      --pl-green: #22C55E;
+      --pl-green-soft: rgba(34, 197, 94, 0.10);
+      --pl-red: #F87171;
+      --pl-red-strong: #EF4444;
+      --pl-red-soft: rgba(239, 68, 68, 0.12);
+      --pl-cta-bg: #F4F4F5;
+      --pl-cta-fg: #111214;
+    }
+
+    :host([data-theme="light"]) {
+      color-scheme: light;
+      --pl-bg: #F8F8F7;
+      --pl-surface: #FFFFFF;
+      --pl-surface-alt: #EFEFEF;
+      --pl-border: #D4D7DD;
+      --pl-border-strong: #9CA3AF;
+      --pl-text: #111214;
+      --pl-text-secondary: #27272A;
+      --pl-muted: #3F444E;
+      --pl-green: #15803D;
+      --pl-green-soft: rgba(21, 128, 61, 0.08);
+      --pl-red: #B91C1C;
+      --pl-red-strong: #DC2626;
+      --pl-red-soft: rgba(185, 28, 28, 0.08);
+      --pl-cta-bg: #111214;
+      --pl-cta-fg: #F8F8F7;
     }
 
     .sr-only {
@@ -951,52 +1006,49 @@ function renderShadowWidget(
       flex-direction: column;
       overflow-x: hidden;
       overflow-y: auto;
-      background: rgba(12, 14, 20, 0.97);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      color: #F8FAFC;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 16px;
-      padding: 16px 18px;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+      background: var(--pl-bg);
+      color: var(--pl-text);
+      border: 1px solid var(--pl-border-strong);
+      border-radius: 0;
+      padding: 16px;
       font-size: 13px;
       line-height: 1.4;
       position: relative;
       transform-origin: bottom right;
       will-change: transform, opacity;
-      animation: hamCardSlideIn 0.22s cubic-bezier(0.165, 0.84, 0.44, 1);
+      animation: hamCardSlideIn 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
     }
 
     @keyframes hamCardSlideIn {
       from {
         opacity: 0;
-        transform: translate3d(16px, 6px, 0) scale3d(0.94, 0.94, 1);
+        transform: translate3d(12px, 0, 0);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+        transform: translate3d(0, 0, 0);
       }
     }
 
     @keyframes hamPillMorphIn {
       from {
         opacity: 0;
-        transform: translate3d(14px, 0, 0) scale3d(0.95, 0.95, 1);
+        transform: translate3d(10px, 0, 0);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+        transform: translate3d(0, 0, 0);
       }
     }
 
     @keyframes hamStatusPop {
       from {
         opacity: 0;
-        transform: translate3d(0, -4px, 0) scale3d(0.98, 0.98, 1);
+        transform: translate3d(0, -4px, 0);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+        transform: translate3d(0, 0, 0);
       }
     }
 
@@ -1005,7 +1057,9 @@ function renderShadowWidget(
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--pl-border);
     }
 
     .ham-store-hero {
@@ -1013,27 +1067,28 @@ function renderShadowWidget(
       flex-direction: column;
       align-items: center;
       text-align: center;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .ham-store-emblem {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: #16181D;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      width: 40px;
+      height: 40px;
+      border-radius: 0;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 4px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      margin-bottom: 6px;
     }
 
     .ham-store-name {
-      font-size: 11px;
+      font-size: 10.5px;
+      font-family: "Geist Mono", ui-monospace, monospace;
       font-weight: 600;
-      color: #94A3B8;
-      letter-spacing: 0.04em;
+      color: var(--pl-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
 
     .ham-flash-pill {
@@ -1042,23 +1097,24 @@ function renderShadowWidget(
       justify-content: center;
       gap: 6px;
       width: 100%;
-      background: rgba(217, 119, 6, 0.14);
-      border: 1px solid rgba(217, 119, 6, 0.35);
-      border-radius: 10px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
       padding: 8px 10px;
       margin-bottom: 10px;
       font-size: 11px;
       font-weight: 600;
-      color: #F8FAFC;
+      color: var(--pl-text);
     }
 
     .ham-flash-tag {
-      background: #16181D;
-      color: #F1F2F5;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 6px;
-      padding: 2px 7px;
-      font-weight: 700;
+      background: var(--pl-bg);
+      color: var(--pl-text);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
+      padding: 2px 6px;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 600;
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
@@ -1067,10 +1123,10 @@ function renderShadowWidget(
       width: 100%;
       height: 32px;
       margin-top: 8px;
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
-      color: #CBD5E1;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
+      color: var(--pl-text-secondary);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -1078,13 +1134,13 @@ function renderShadowWidget(
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .ham-drawer-toggle:hover {
-      background: rgba(255, 255, 255, 0.05);
-      color: #F8FAFC;
-      border-color: rgba(255, 255, 255, 0.16);
+      background: var(--pl-surface-alt);
+      color: var(--pl-text);
+      border-color: var(--pl-border-strong);
     }
 
     .ham-drawer-body {
@@ -1092,7 +1148,7 @@ function renderShadowWidget(
       overflow: hidden;
       will-change: transform, opacity;
       transform: translate3d(0, 0, 0);
-      transition: max-height 0.22s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.18s ease, transform 0.2s cubic-bezier(0.165, 0.84, 0.44, 1);
+      transition: max-height 0.2s cubic-bezier(0.165, 0.84, 0.44, 1), opacity 0.16s ease, transform 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
       max-height: 320px;
       opacity: 1;
     }
@@ -1101,7 +1157,7 @@ function renderShadowWidget(
       max-height: 0;
       opacity: 0;
       margin-top: 0;
-      transform: translate3d(0, -6px, 0);
+      transform: translate3d(0, -4px, 0);
       pointer-events: none;
     }
 
@@ -1110,9 +1166,9 @@ function renderShadowWidget(
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      background: rgba(217, 119, 6, 0.14);
-      border: 1px solid rgba(217, 119, 6, 0.4);
-      border-radius: 10px;
+      background: var(--pl-red-soft);
+      border: 1px solid var(--pl-red-strong);
+      border-radius: 0;
       padding: 8px 10px;
       margin-bottom: 10px;
       flex-shrink: 0;
@@ -1128,13 +1184,16 @@ function renderShadowWidget(
 
     .ham-risk-icon {
       flex-shrink: 0;
-      color: #D97706;
+      color: var(--pl-red);
     }
 
     .ham-risk-title {
-      font-size: 11px;
-      font-weight: 700;
-      color: #F8FAFC;
+      font-size: 10.5px;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--pl-text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1147,28 +1206,28 @@ function renderShadowWidget(
       gap: 4px;
       height: 24px;
       padding: 0 8px;
-      background: #D4AF37;
-      color: #0A0C14;
+      background: var(--pl-cta-bg);
+      color: var(--pl-cta-fg);
       font-size: 10.5px;
-      font-weight: 700;
-      border-radius: 6px;
-      border: none;
+      font-weight: 600;
+      border-radius: 0;
+      border: 1px solid var(--pl-cta-bg);
       cursor: pointer;
       flex-shrink: 0;
-      transition: background-color 0.15s ease, opacity 0.15s ease;
+      transition: opacity 0.15s ease;
     }
 
     .ham-btn-sidepanel-cta:hover {
-      background: #E5C358;
+      opacity: 0.9;
     }
 
     .ham-tabs-header {
       display: flex;
       align-items: center;
       gap: 4px;
-      background: rgba(18, 22, 34, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
       padding: 3px;
       margin-bottom: 10px;
       flex-shrink: 0;
@@ -1183,34 +1242,33 @@ function renderShadowWidget(
       height: 28px;
       background: transparent;
       border: 1px solid transparent;
-      border-radius: 6px;
-      color: #94A3B8;
+      border-radius: 0;
+      color: var(--pl-muted);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       position: relative;
       user-select: none;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .ham-tab-btn:hover {
-      color: #F8FAFC;
-      background: rgba(255, 255, 255, 0.05);
+      color: var(--pl-text);
+      background: var(--pl-surface-alt);
     }
 
     .ham-tab-btn.ham-tab-active {
-      background: rgba(212, 175, 55, 0.18);
-      border-color: rgba(212, 175, 55, 0.45);
-      color: #F8FAFC;
-      font-weight: 700;
+      background: var(--pl-cta-bg);
+      border-color: var(--pl-cta-bg);
+      color: var(--pl-cta-fg);
+      font-weight: 600;
     }
 
     .ham-tab-alert-dot {
       width: 6px;
       height: 6px;
-      border-radius: 50%;
-      background: #E46F45;
-      box-shadow: 0 0 5px rgba(228, 111, 69, 0.8);
+      border-radius: 0;
+      background: var(--pl-red-strong);
       flex-shrink: 0;
     }
 
@@ -1225,10 +1283,10 @@ function renderShadowWidget(
     .ham-btn-minimize-bottom {
       width: 100%;
       height: 28px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 6px;
-      color: #94A3B8;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
+      color: var(--pl-muted);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -1238,22 +1296,22 @@ function renderShadowWidget(
       gap: 6px;
       margin-top: 10px;
       flex-shrink: 0;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .ham-btn-minimize-bottom:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #F8FAFC;
-      border-color: rgba(212, 175, 55, 0.4);
+      background: var(--pl-surface-alt);
+      color: var(--pl-text);
+      border-color: var(--pl-border-strong);
     }
 
     .ham-certified-banner {
       display: flex;
       align-items: center;
       gap: 10px;
-      background: #121316;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 8px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-green);
+      border-radius: 0;
       padding: 10px 12px;
       margin-bottom: 10px;
     }
@@ -1261,26 +1319,26 @@ function renderShadowWidget(
     .ham-certified-icon {
       width: 20px;
       height: 20px;
-      border-radius: 50%;
-      background: rgba(16, 185, 129, 0.15);
-      color: #10B981;
+      border-radius: 0;
+      background: var(--pl-green-soft);
+      color: var(--pl-green);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
+      font-weight: 700;
       font-size: 11px;
       flex-shrink: 0;
     }
 
     .ham-certified-title {
       font-size: 11px;
-      font-weight: 700;
-      color: #F8FAFC;
+      font-weight: 600;
+      color: var(--pl-text);
     }
 
     .ham-certified-desc {
       font-size: 10px;
-      color: #94A3B8;
+      color: var(--pl-muted);
       margin-top: 1px;
     }
 
@@ -1296,18 +1354,19 @@ function renderShadowWidget(
       align-items: center;
       gap: 8px;
       font-size: 11px;
-      font-weight: 700;
-      color: #F8FAFC;
-      letter-spacing: 0.1em;
+      font-weight: 600;
+      color: var(--pl-text);
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
     .ham-brand-accent {
-      color: #D4AF37;
+      color: var(--pl-text);
+      font-family: "Geist", sans-serif;
     }
 
     .ham-brand-muted {
-      color: #94A3B8;
+      color: var(--pl-muted);
       font-weight: 600;
       letter-spacing: 0.06em;
     }
@@ -1318,20 +1377,20 @@ function renderShadowWidget(
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: #121316;
-      border: 1px solid #262830;
-      color: #94A3B8;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      color: var(--pl-muted);
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12px;
       line-height: 1;
-      border-radius: 6px;
+      border-radius: 0;
       transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .ham-btn-toggle:hover {
-      color: #F1F2F5;
-      background: #1E2028;
-      border-color: #3A3E4B;
+      color: var(--pl-text);
+      background: var(--pl-surface-alt);
+      border-color: var(--pl-border-strong);
     }
 
     .ham-btn-toggle:focus-visible,
@@ -1344,16 +1403,16 @@ function renderShadowWidget(
     .ham-btn-sidepanel-cta:focus-visible,
     .ham-btn-track:focus-visible,
     .ham-btn-curated-cta:focus-visible {
-      outline: 2px solid #C85A32;
+      outline: 2px solid #22C55E;
       outline-offset: 2px;
     }
 
     .ham-drawer-toggle:focus-visible,
     .ham-blog-link:focus-visible,
     .ham-combo-cta:focus-visible {
-      outline: 2px solid #C85A32;
+      outline: 2px solid #22C55E;
       outline-offset: 2px;
-      border-radius: 4px;
+      border-radius: 0;
     }
 
     .ham-price-section, .ham-prices {
@@ -1369,17 +1428,19 @@ function renderShadowWidget(
 
     .ham-current-price, .ham-current {
       font-size: 22px;
-      font-weight: 800;
-      color: #F1F2F5;
+      font-weight: 700;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      color: var(--pl-text);
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
     }
 
     .ham-lowest-90d-badge, .ham-lowest-badge {
-      font-size: 12px;
-      font-weight: 600;
-      color: #94A3B8;
+      font-size: 11.5px;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 500;
+      color: var(--pl-muted);
       letter-spacing: 0.01em;
       font-variant-numeric: tabular-nums;
     }
@@ -1388,14 +1449,15 @@ function renderShadowWidget(
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #D97706;
-      background: #16181D;
-      border: 1px solid rgba(217, 119, 6, 0.35);
-      border-radius: 6px;
+      font-size: 10.5px;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 600;
+      color: var(--pl-green);
+      background: var(--pl-green-soft);
+      border: 1px solid var(--pl-green);
+      border-radius: 0;
       padding: 3px 8px;
-      margin-top: 2px;
+      margin-top: 4px;
     }
 
     .ham-blog-container {
@@ -1406,15 +1468,15 @@ function renderShadowWidget(
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: #C85A32;
+      color: var(--pl-green);
       text-decoration: none;
       font-size: 12px;
       font-weight: 600;
-      transition: color 0.15s ease;
+      transition: opacity 0.15s ease;
     }
 
     .ham-blog-link:hover {
-      color: #D97706;
+      opacity: 0.85;
       text-decoration: underline;
     }
 
@@ -1422,9 +1484,10 @@ function renderShadowWidget(
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
+      font-size: 10.5px;
+      font-family: "Geist Mono", ui-monospace, monospace;
       font-weight: 600;
-      color: #94A3B8;
+      color: var(--pl-muted);
       text-transform: uppercase;
       letter-spacing: 0.08em;
       margin-bottom: 8px;
@@ -1438,15 +1501,15 @@ function renderShadowWidget(
     }
 
     .ham-combo-card, .ham-combo-item {
-      background: #121316;
-      border: 1px solid #262830;
-      border-radius: 8px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
       padding: 12px;
-      transition: border-color 0.18s ease;
+      transition: border-color 0.15s ease;
     }
 
     .ham-combo-card:hover {
-      border-color: #3A3E4B;
+      border-color: var(--pl-border-strong);
     }
 
     .ham-combo-header {
@@ -1459,13 +1522,14 @@ function renderShadowWidget(
 
     .ham-combo-title {
       font-weight: 600;
-      color: #F1F2F5;
+      color: var(--pl-text);
       font-size: 12px;
     }
 
     .ham-combo-price {
-      font-weight: 700;
-      color: #F1F2F5;
+      font-weight: 600;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      color: var(--pl-text);
       font-size: 12px;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
@@ -1473,7 +1537,7 @@ function renderShadowWidget(
 
     .ham-combo-tip {
       font-size: 11px;
-      color: #94A3B8;
+      color: var(--pl-muted);
       line-height: 1.4;
       margin-bottom: 8px;
     }
@@ -1482,21 +1546,19 @@ function renderShadowWidget(
       display: inline-block;
       font-size: 11px;
       font-weight: 600;
-      color: #C85A32;
+      color: var(--pl-green);
       text-decoration: none;
       cursor: pointer;
-      transition: color 0.15s ease;
     }
 
     .ham-combo-cta:hover {
       text-decoration: underline;
-      color: #D97706;
     }
 
     .ham-lead-form {
-      background: #121316;
-      border: 1px solid #262830;
-      border-radius: 8px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
       padding: 12px;
     }
 
@@ -1511,10 +1573,10 @@ function renderShadowWidget(
       flex: 1 1 148px;
       min-width: 0;
       height: 36px;
-      background: #16181D;
-      border: 1px solid #262830;
-      border-radius: 6px;
-      color: #F1F2F5;
+      background: var(--pl-bg);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
+      color: var(--pl-text);
       padding: 0 10px;
       font-size: 12px;
       outline: none;
@@ -1522,46 +1584,45 @@ function renderShadowWidget(
     }
 
     .ham-input::placeholder {
-      color: #94A3B8;
+      color: var(--pl-muted);
     }
 
     .ham-input:focus {
-      border-color: #C85A32;
+      border-color: var(--pl-border-strong);
     }
 
     .ham-input:focus-visible {
-      outline: 2px solid #C85A32;
+      outline: 2px solid #22C55E;
       outline-offset: 1px;
-      border-color: #C85A32;
+      border-color: var(--pl-green);
     }
 
     .ham-input.invalid {
-      border-color: #EF4444;
+      border-color: var(--pl-red-strong);
     }
 
     .ham-btn-track {
       flex: 0 0 auto;
       height: 36px;
-      background: #C85A32;
-      color: #F1F2F5;
-      border: none;
-      border-radius: 6px;
+      background: var(--pl-cta-bg);
+      color: var(--pl-cta-fg);
+      border: 1px solid var(--pl-cta-bg);
+      border-radius: 0;
       padding: 0 14px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
       will-change: transform, opacity;
-      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.16s ease, opacity 0.15s ease;
+      transition: transform 0.15s ease, opacity 0.15s ease;
     }
 
     .ham-btn-track:hover:not(:disabled) {
-      background: #B54E28;
-      transform: translate3d(0, -1px, 0);
+      opacity: 0.9;
     }
 
     .ham-btn-track:active:not(:disabled) {
-      transform: translate3d(0, 0.5px, 0) scale3d(0.98, 0.98, 1);
+      transform: translate3d(0, 1px, 0);
     }
 
     .ham-btn-track:disabled {
@@ -1574,7 +1635,7 @@ function renderShadowWidget(
       align-items: center;
       gap: 4px;
       font-size: 10px;
-      color: #94A3B8;
+      color: var(--pl-muted);
       margin-top: 8px;
       line-height: 1.3;
     }
@@ -1586,46 +1647,39 @@ function renderShadowWidget(
     }
 
     .ham-feedback.success {
-      color: #D97706;
+      color: var(--pl-green);
     }
 
     .ham-feedback.error {
-      color: #EF4444;
+      color: var(--pl-red);
     }
 
     .ham-btn-coupon-test {
       width: 100%;
-      height: 42px;
-      background: linear-gradient(180deg, #C85A32 0%, #BC522B 50%, #A4431F 100%);
-      color: #FFFFFF;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 13px 17px 12px 16px;
+      height: 40px;
+      background: var(--pl-cta-bg);
+      color: var(--pl-cta-fg);
+      border: 1px solid var(--pl-cta-bg);
+      border-radius: 0;
       padding: 0 16px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
       margin-top: 2px;
-      box-shadow: 0 8px 20px rgba(200, 90, 50, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.32), inset 0 -2px 2px rgba(0, 0, 0, 0.35);
-      position: relative;
-      overflow: hidden;
-      will-change: transform, border-radius;
-      transition: border-radius 0.28s cubic-bezier(0.165, 0.84, 0.44, 1), transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.16s ease;
+      will-change: transform, opacity;
+      transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
     .ham-btn-coupon-test:hover:not(:disabled) {
-      border-radius: 16px 13px 17px 14px;
-      border-color: rgba(255, 255, 255, 0.38);
-      box-shadow: 0 10px 24px rgba(200, 90, 50, 0.38), inset 0 1px 1.5px rgba(255, 255, 255, 0.42), inset 0 -2px 2px rgba(0, 0, 0, 0.35);
-      transform: translate3d(0, -1px, 0);
+      opacity: 0.9;
     }
 
     .ham-btn-coupon-test:active:not(:disabled) {
-      transform: translate3d(0, 1.2px, 0) scale3d(0.966, 0.966, 1);
-      box-shadow: 0 2px 8px rgba(200, 90, 50, 0.2), inset 0 2px 3px rgba(0, 0, 0, 0.4);
+      transform: translate3d(0, 1px, 0);
     }
 
     .ham-btn-coupon-test:disabled {
@@ -1638,46 +1692,44 @@ function renderShadowWidget(
       font-size: 11px;
       line-height: 1.4;
       padding: 10px 12px;
-      border-radius: 10px;
-      background: #121316;
-      border: 1px solid #262830;
-      color: #E5E7EB;
+      border-radius: 0;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-border);
+      color: var(--pl-text);
       display: none;
       will-change: transform, opacity;
-      animation: hamStatusPop 0.2s cubic-bezier(0.165, 0.84, 0.44, 1);
+      animation: hamStatusPop 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
     }
 
     .ham-btn-copy-coupon {
       width: 100%;
       height: 30px;
-      background: rgba(212, 175, 55, 0.16);
-      border: 1px solid rgba(212, 175, 55, 0.45);
-      border-radius: 6px;
-      color: #F8FAFC;
+      background: var(--pl-green-soft);
+      border: 1px solid var(--pl-green);
+      border-radius: 0;
+      color: var(--pl-green);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       margin-top: 4px;
-      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+      transition: opacity 0.15s ease;
     }
 
     .ham-btn-copy-coupon:hover {
-      background: rgba(212, 175, 55, 0.28);
-      border-color: #D4AF37;
-      transform: translate3d(0, -1px, 0);
+      opacity: 0.88;
     }
 
     .ham-btn-dashboard {
       width: 100%;
       height: 34px;
-      background: #16181D;
-      color: #CBD5E1;
-      border: 1px solid #262830;
-      border-radius: 8px;
+      background: var(--pl-surface);
+      color: var(--pl-text-secondary);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
       padding: 0 12px;
       font-size: 11px;
       font-weight: 600;
@@ -1688,43 +1740,35 @@ function renderShadowWidget(
       gap: 6px;
       margin-top: 8px;
       will-change: transform, opacity;
-      transition: transform 0.16s cubic-bezier(0.215, 0.61, 0.355, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .ham-btn-dashboard:hover {
-      background: #1E2028;
-      color: #F1F2F5;
-      border-color: rgba(200, 90, 50, 0.6);
-      transform: translate3d(0, -1px, 0);
+      background: var(--pl-surface-alt);
+      color: var(--pl-text);
+      border-color: var(--pl-border-strong);
     }
 
-    .ham-btn-dashboard:active {
-      transform: translate3d(0, 0.5px, 0) scale3d(0.985, 0.985, 1);
-    }
-
-    /* Retractable Right-Edge Docked Tab (Méliuz Minimalism Pattern) */
+    /* Retractable Right-Edge Docked Pill (Pano Limpo Minimalism) */
     .ham-pill {
       position: relative;
       display: inline-flex;
       align-items: center;
       gap: 0;
       margin-right: -24px;
-      background: rgba(12, 14, 20, 0.96);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      color: #F8FAFC;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: var(--pl-bg);
+      color: var(--pl-text);
+      border: 1px solid var(--pl-border-strong);
       border-right: none;
-      border-radius: 16px 0 0 14px;
+      border-radius: 0;
       padding: 5px 0 5px 6px;
-      box-shadow: -8px 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.16);
       cursor: pointer;
       font-size: 11px;
       font-weight: 600;
       transform-origin: center right;
-      will-change: transform, opacity, border-radius;
-      animation: hamPillMorphIn 0.2s cubic-bezier(0.165, 0.84, 0.44, 1);
-      transition: max-width 0.22s cubic-bezier(0.165, 0.84, 0.44, 1), border-radius 0.24s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
+      will-change: transform, opacity;
+      animation: hamPillMorphIn 0.18s cubic-bezier(0.165, 0.84, 0.44, 1);
+      transition: max-width 0.2s cubic-bezier(0.165, 0.84, 0.44, 1), background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
       user-select: none;
       min-width: 54px;
       min-height: 44px;
@@ -1735,37 +1779,35 @@ function renderShadowWidget(
 
     .ham-pill:hover,
     .ham-pill:focus-visible {
-      background: rgba(18, 22, 34, 0.98);
-      border-color: rgba(212, 175, 55, 0.65);
-      border-radius: 18px 0 0 16px;
-      max-width: 248px;
-      box-shadow: -10px 14px 38px rgba(0, 0, 0, 0.72), inset 0 1px 1.5px rgba(255, 255, 255, 0.22);
+      background: var(--pl-surface);
+      border-color: var(--pl-text);
+      max-width: 260px;
       transform: translate3d(-2px, 0, 0);
     }
 
     .ham-pill.has-alert:hover,
     .ham-pill.has-alert:focus-visible {
-      max-width: 368px;
-      border-color: rgba(228, 111, 69, 0.75);
+      max-width: 380px;
+      border-color: var(--pl-red-strong);
     }
 
     .ham-pill-icon {
       width: 32px;
       height: 32px;
-      border-radius: 11px 9px 11px 10px;
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 0;
+      background: var(--pl-bg);
+      border: 1px solid var(--pl-border);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: #D4AF37;
-      transition: border-color 0.18s ease, transform 0.18s ease;
+      color: var(--pl-text);
+      transition: border-color 0.15s ease;
       position: relative;
     }
 
     .ham-pill:hover .ham-pill-icon {
-      border-color: rgba(212, 175, 55, 0.6);
+      border-color: var(--pl-border-strong);
     }
 
     .ham-pill-grip {
@@ -1775,9 +1817,9 @@ function renderShadowWidget(
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: #94A3B8;
+      color: var(--pl-muted);
       margin-left: 2px;
-      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 1px solid var(--pl-border);
     }
 
     .ham-pill-content {
@@ -1789,90 +1831,80 @@ function renderShadowWidget(
       max-width: 0;
       overflow: hidden;
       transform: translate3d(6px, 0, 0);
-      transition: opacity 0.2s ease, transform 0.2s ease, max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.18s ease, transform 0.18s ease, max-width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
       pointer-events: none;
     }
 
     .ham-pill:hover .ham-pill-content,
     .ham-pill:focus-visible .ham-pill-content {
       opacity: 1;
-      max-width: 280px;
+      max-width: 300px;
       transform: translate3d(0, 0, 0);
       pointer-events: auto;
     }
 
     .ham-pill-brand {
-      color: #D4AF37;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      color: var(--pl-text);
+      font-weight: 600;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       font-size: 10.5px;
     }
 
     .ham-pill-price {
-      background: rgba(0, 0, 0, 0.5);
-      color: #F8FAFC;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 2px 7px;
-      border-radius: 6px;
+      background: var(--pl-surface);
+      color: var(--pl-text);
+      border: 1px solid var(--pl-border);
+      padding: 2px 6px;
+      border-radius: 0;
+      font-family: "Geist Mono", ui-monospace, monospace;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Notification Pip on collapsed pill icon */
     .ham-pill-pip {
       position: absolute;
       top: 1px;
       right: 1px;
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #E46F45;
-      border: 1.5px solid #16181D;
-      box-shadow: 0 0 6px rgba(228, 111, 69, 0.75);
+      width: 8px;
+      height: 8px;
+      border-radius: 0;
+      background: var(--pl-red-strong);
+      border: 1px solid var(--pl-bg);
     }
 
-    /* Micro-Badge base layout */
     .ham-pill-micro-badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       font-size: 10px;
-      font-weight: 700;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      padding: 2px 7px;
-      border-radius: 5px;
+      padding: 2px 6px;
+      border-radius: 0;
       white-space: nowrap;
       user-select: none;
       line-height: 1.3;
       flex-shrink: 0;
     }
 
-    /* Amber Variant (Dica de Tecido / Atenção) */
-    .ham-micro-badge-amber {
-      background: rgba(217, 119, 6, 0.16);
-      color: #D97706;
-      border: 1px solid rgba(217, 119, 6, 0.45);
-    }
-
-    /* Terracotta Variant (Alerta de Compra / Reputação) */
+    .ham-micro-badge-amber,
     .ham-micro-badge-terracotta {
-      background: rgba(200, 90, 50, 0.18);
-      color: #E46F45;
-      border: 1px solid rgba(228, 111, 69, 0.45);
+      background: var(--pl-red-soft);
+      color: var(--pl-red);
+      border: 1px solid var(--pl-red-strong);
     }
 
-    /* Solid High-Contrast Variant */
     .ham-micro-badge-solid {
-      background: #C85A32;
-      color: #0E0F12;
-      border: 1px solid rgba(241, 242, 245, 0.25);
-      font-weight: 800;
+      background: var(--pl-red-strong);
+      color: #FFFFFF;
+      border: 1px solid var(--pl-red-strong);
+      font-weight: 700;
     }
 
-    /* Micro-badge icon wrapper */
     .ham-badge-icon {
       font-size: 10px;
       line-height: 1;
@@ -1882,9 +1914,9 @@ function renderShadowWidget(
        Salva-Compras Anti-Cilada & Pre-Purchase Alert Card
        ========================================================================== */
     .ham-alert-section {
-      background: #181514;
-      border: 1px solid rgba(200, 90, 50, 0.45);
-      border-radius: 8px;
+      background: var(--pl-surface);
+      border: 1px solid var(--pl-red-strong);
+      border-radius: 0;
       padding: 12px;
       margin-bottom: 12px;
       position: relative;
@@ -1901,29 +1933,30 @@ function renderShadowWidget(
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: rgba(200, 90, 50, 0.16);
-      border: 1px solid rgba(200, 90, 50, 0.55);
-      border-radius: 4px;
+      background: var(--pl-red-soft);
+      border: 1px solid var(--pl-red-strong);
+      border-radius: 0;
       padding: 3px 7px;
       font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: #E46F45;
+      color: var(--pl-red);
     }
 
     .ham-verdict-banner {
-      background: #121316;
-      border-left: 3px solid #C85A32;
-      border-radius: 0 6px 6px 0;
+      background: var(--pl-bg);
+      border-left: 2px solid var(--pl-red-strong);
+      border-radius: 0;
       padding: 8px 10px;
       margin-bottom: 10px;
     }
 
     .ham-verdict-title {
       font-size: 11px;
-      font-weight: 700;
-      color: #F1F2F5;
+      font-weight: 600;
+      color: var(--pl-text);
       margin-bottom: 3px;
       display: flex;
       align-items: center;
@@ -1933,26 +1966,27 @@ function renderShadowWidget(
     .ham-verdict-desc {
       font-size: 11px;
       line-height: 1.45;
-      color: #CBD5E1;
+      color: var(--pl-text-secondary);
     }
 
     .ham-curated-alt-card {
-      background: #121316;
-      border: 1px solid #262830;
-      border-radius: 8px;
+      background: var(--pl-bg);
+      border: 1px solid var(--pl-border);
+      border-radius: 0;
       padding: 10px;
-      transition: border-color 0.18s ease;
+      transition: border-color 0.15s ease;
     }
 
     .ham-curated-alt-card:hover {
-      border-color: #3A3E4B;
+      border-color: var(--pl-border-strong);
     }
 
     .ham-curated-alt-tag {
       font-size: 10px;
-      font-weight: 700;
-      color: #D97706;
-      letter-spacing: 0.08em;
+      font-family: "Geist Mono", ui-monospace, monospace;
+      font-weight: 600;
+      color: var(--pl-green);
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       margin-bottom: 6px;
       display: flex;
@@ -1970,10 +2004,10 @@ function renderShadowWidget(
     .ham-curated-thumb {
       width: 48px;
       height: 48px;
-      border-radius: 6px;
+      border-radius: 0;
       object-fit: cover;
-      border: 1px solid #262830;
-      background: #16181D;
+      border: 1px solid var(--pl-border);
+      background: var(--pl-surface);
       flex-shrink: 0;
     }
 
@@ -1985,7 +2019,7 @@ function renderShadowWidget(
     .ham-curated-title {
       font-size: 12px;
       font-weight: 600;
-      color: #F1F2F5;
+      color: var(--pl-text);
       line-height: 1.3;
       white-space: nowrap;
       overflow: hidden;
@@ -1995,7 +2029,7 @@ function renderShadowWidget(
 
     .ham-curated-seller {
       font-size: 10px;
-      color: #94A3B8;
+      color: var(--pl-muted);
       display: flex;
       align-items: center;
       gap: 4px;
@@ -2003,7 +2037,7 @@ function renderShadowWidget(
     }
 
     .ham-curated-seller-badge {
-      color: #10B981;
+      color: var(--pl-green);
       font-weight: 600;
     }
 
@@ -2016,16 +2050,16 @@ function renderShadowWidget(
 
     .ham-curated-price {
       font-size: 14px;
+      font-family: "Geist Mono", ui-monospace, monospace;
       font-weight: 700;
-      color: #F1F2F5;
+      color: var(--pl-text);
       font-variant-numeric: tabular-nums;
     }
 
     .ham-curated-tip {
       font-size: 11px;
-      color: #94A3B8;
+      color: var(--pl-muted);
       line-height: 1.4;
-      font-style: italic;
       margin-bottom: 8px;
     }
 
@@ -2036,24 +2070,23 @@ function renderShadowWidget(
       gap: 6px;
       width: 100%;
       height: 34px;
-      background: #C85A32;
-      color: #F1F2F5;
+      background: var(--pl-cta-bg);
+      color: var(--pl-cta-fg);
+      border: 1px solid var(--pl-cta-bg);
       text-decoration: none;
       font-size: 11px;
       font-weight: 600;
-      border-radius: 6px;
+      border-radius: 0;
       cursor: pointer;
-      will-change: transform;
-      transition: background-color 0.16s ease, transform 0.16s ease;
+      transition: opacity 0.15s ease;
     }
 
     .ham-btn-curated-cta:hover {
-      background: #B54E28;
-      transform: translate3d(0, -1px, 0);
+      opacity: 0.9;
     }
 
     .ham-btn-curated-cta:focus-visible {
-      outline: 2px solid #C85A32;
+      outline: 2px solid #22C55E;
       outline-offset: 2px;
     }
 
@@ -2095,19 +2128,19 @@ function renderShadowWidget(
 
   const couponSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M 2.5 8.5 L 2.5 6.0 C 2.5 4.5, 3.5 4.0, 4.5 4.0 L 19.5 4.0 C 20.5 4.0, 21.5 4.5, 21.5 6.0 L 21.5 8.5 C 19.5 8.5, 19.5 15.5, 21.5 15.5 L 21.5 18.0 C 21.5 19.5, 20.5 20.0, 19.5 20.0 L 4.5 20.0 C 3.5 20.0, 2.5 19.5, 2.5 18.0 L 2.5 15.5 C 4.5 15.5, 4.5 8.5, 2.5 8.5 Z" /><line x1="12" y1="7.5" x2="12" y2="9.5" /><line x1="12" y1="14.5" x2="12" y2="16.5" /></svg>`;
 
-  // 4. Aba Lateral Retrátil Discreta (Padrão Méliuz — Encostada na borda direita com grip ⋮⋮ para zero concorrência visual)
+  // 4. Aba Lateral Retrátil Discreta Pano Limpo
   const pillDiv = document.createElement('div');
   pillDiv.id = 'hamFloatingPill';
   pillDiv.className = salvaAlert?.triggered ? 'ham-pill has-alert' : 'ham-pill';
-  pillDiv.title = 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico';
+  pillDiv.title = 'PANO LIMPO — Clique para ver Raio-X, Cupons e Preço 90d';
   pillDiv.setAttribute('role', 'button');
   pillDiv.setAttribute('tabindex', '0');
-  pillDiv.setAttribute('aria-label', 'FORTUNATO — Clique para ver Curadoria, Cupons e Histórico');
+  pillDiv.setAttribute('aria-label', 'PANO LIMPO — Clique para ver Raio-X, Cupons e Preço 90d');
 
   if (salvaAlert?.triggered && salvaAlert.badgeText) {
     pillDiv.setAttribute(
       'aria-label',
-      `FORTUNATO — ${salvaAlert.badgeText}. Clique para ver Curadoria, Cupons e Histórico`
+      `PANO LIMPO — ${salvaAlert.badgeText}. Clique para ver Raio-X, Cupons e Preço 90d`
     );
   }
 
@@ -2117,7 +2150,7 @@ function renderShadowWidget(
           ? 'ham-micro-badge-amber'
           : 'ham-micro-badge-terracotta'
       }" role="note">
-        <span class="sr-only">Aviso do Stylist:</span>
+        <span class="sr-only">Aviso Pano Limpo:</span>
         <span class="ham-badge-icon" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
         <span>${escapeHtml(salvaAlert.badgeText.replace(/^⚠️\s*/, ''))}</span>
       </span>`
@@ -2127,19 +2160,28 @@ function renderShadowWidget(
     ? `<span class="ham-pill-pip" aria-hidden="true"></span>`
     : '';
 
+  const panoLimpoPillSvg = `
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="22" height="22" fill="#111214" stroke="#24262B" stroke-width="1" />
+      <rect x="4" y="4" width="16" height="16" stroke="#F4F4F5" stroke-width="1.25" />
+      <line x1="4" y1="9" x2="20" y2="9" stroke="#F4F4F5" stroke-width="1" />
+      <rect x="6" y="6" width="2" height="1.5" fill="#F4F4F5" />
+      <rect x="9" y="6" width="9" height="1.5" fill="#94A3B8" />
+      <line x1="12" y1="9" x2="12" y2="20" stroke="#94A3B8" stroke-width="1" />
+      <rect x="6" y="11" width="4.5" height="2" fill="#22C55E" />
+      <rect x="6" y="14.5" width="4.5" height="1.25" fill="#94A3B8" />
+      <rect x="13.5" y="11" width="4.5" height="1.25" fill="#94A3B8" />
+      <rect x="13.5" y="13.75" width="4.5" height="2" fill="#EF4444" />
+    </svg>
+  `;
+
   pillDiv.innerHTML = `
     <div class="ham-pill-icon">
-      <svg width="18" height="18" viewBox="3 3 18 18" fill="none" stroke-linecap="round" stroke-linejoin="round" data-gap="2.0" aria-hidden="true">
-        <path d="M 8.0 3.0 L 16.0 3.0 C 20.25 3.0, 21.0 3.75, 21.0 8.0 L 21.0 16.0 C 21.0 20.25, 20.25 21.0, 16.0 21.0 L 8.0 21.0 C 3.75 21.0, 3.0 20.25, 3.0 16.0 L 3.0 8.0 C 3.0 3.75, 3.75 3.0, 8.0 3.0 Z" fill="#C85A32"/>
-        <path d="M 8.0 5.0 L 16.0 5.0 C 18.5 5.0, 19.0 5.5, 19.0 8.0 L 19.0 16.0 C 19.0 18.5, 18.5 19.0, 16.0 19.0 L 8.0 19.0 C 5.5 19.0, 5.0 18.5, 5.0 16.0 L 5.0 8.0 C 5.0 5.5, 5.5 5.0, 8.0 5.0 Z" stroke="#F1F2F5" stroke-opacity="0.28" stroke-width="1"/>
-        <path d="M 8.5 16.0 L 8.5 8.0 L 15.5 8.0" stroke="#F1F2F5" stroke-width="2.25"/>
-        <line x1="8.5" y1="12.0" x2="11.5" y2="12.0" stroke="#F1F2F5" stroke-width="2.25"/>
-        <line x1="13.5" y1="16.0" x2="16.0" y2="11.5" stroke="#FBBF24" stroke-width="2.25"/>
-      </svg>
+      ${panoLimpoPillSvg}
       ${pipHtml}
     </div>
     <div class="ham-pill-content">
-      <span class="ham-pill-brand">FORTUNATO</span>
+      <span class="ham-pill-brand">PANO LIMPO</span>
       <span class="ham-pill-price">R$ ${curPriceStr}</span>
       ${badgeHtml}
     </div>
@@ -2155,20 +2197,21 @@ function renderShadowWidget(
     </div>
   `;
 
-  // 5. Card Flutuante Minimalista & Retrátil (Inspirado na Clareza Centrada da Méliuz)
+  // 5. Card Flutuante Minimalista Pano Limpo
   const widgetContainer = document.createElement('div');
   widgetContainer.id = 'hamWidgetCard';
   widgetContainer.className = 'ham-card ham-hidden';
   widgetContainer.setAttribute('role', 'dialog');
   widgetContainer.setAttribute('aria-modal', 'false');
-  widgetContainer.setAttribute('aria-label', 'Assistente de Ofertas Fortunato');
+  widgetContainer.setAttribute('aria-label', 'Assistente de Ofertas Pano Limpo');
 
-  // Header Minimalista (Marca à esquerda + botão X acessível à direita)
+  // Header Minimalista
   const headerDiv = document.createElement('div');
   headerDiv.className = 'ham-header';
   headerDiv.innerHTML = `
     <div class="ham-brand">
-      <span class="ham-brand-accent">FORTUNATO</span>
+      ${panoLimpoPillSvg}
+      <span class="ham-brand-accent">PANO LIMPO</span>
     </div>
     <div style="display: flex; align-items: center; gap: 4px;">
       <button class="ham-btn-toggle" id="hamBtnClose" type="button" title="Recolher para aba lateral (Esc)" aria-label="Fechar card">✕</button>
@@ -2180,26 +2223,19 @@ function renderShadowWidget(
   const bodyDiv = document.createElement('div');
   bodyDiv.className = 'ham-body';
 
-  // Hero Centrado Estilo Méliuz (Emblema da Loja + Preço Principal + Comparativo 90d)
+  // Hero Centrado Anti-Slop
   const pricesDiv = document.createElement('div');
   pricesDiv.className = 'ham-price-section ham-prices';
   pricesDiv.innerHTML = `
     <div class="ham-store-hero">
-      <div class="ham-store-emblem" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-          <path d="M3 6h18" />
-          <path d="M16 10a4 4 0 0 1-8 0" />
-        </svg>
-      </div>
-      <span class="ham-store-name">Mercado Livre</span>
+      <span class="ham-store-name">Mercado Livre • Raio-X</span>
     </div>
     <span class="ham-current-price ham-current">R$ ${curPriceStr}</span>
     <span class="ham-lowest-90d-badge ham-lowest-badge" data-badge="Menor Preço 90d: R$ ${lowestPriceStr}">Menor preço 90d: R$ ${lowestPriceStr}</span>
     ${product.coupon ? `<span class="ham-coupon-badge">${couponSvg}<span>${escapeHtml(product.coupon)}</span></span>` : ''}
   `;
 
-  // Pílula de Destaque Rápido (Padrão Méliuz "Oferta relâmpago!" / Radar 90d)
+  // Destaque Rápido Radar 90d
   const flashPillDiv = document.createElement('div');
   flashPillDiv.className = 'ham-flash-pill';
   const savings90d =
@@ -2207,10 +2243,9 @@ function renderShadowWidget(
       ? Math.max(1, Math.round(((product.current_price - product.lowest_price_90d) / product.current_price) * 100))
       : 10;
   flashPillDiv.innerHTML = `
-    <span aria-hidden="true" style="color:#D97706;">⚡</span>
-    <span>Meta sugerida:</span>
+    <span>Meta 90d:</span>
     <span class="ham-flash-tag">R$ ${lowestPriceStr}</span>
-    <span class="ham-flash-tag" style="color:#D4AF37;">-${savings90d}%</span>
+    <span class="ham-flash-tag" style="color:var(--pl-green); border-color:var(--pl-green);">-${savings90d}%</span>
   `;
 
   // Link do Artigo Educativo do Blog
@@ -2282,27 +2317,27 @@ function renderShadowWidget(
   const leadFormDiv = document.createElement('div');
   leadFormDiv.className = 'ham-lead-form';
   leadFormDiv.innerHTML = `
-    <div class="ham-section-title" style="margin-bottom: 4px; color: #F1F2F5;">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
+    <div class="ham-section-title" style="margin-bottom: 4px; color: var(--pl-text);">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; color: var(--pl-green);" aria-hidden="true">
         <circle cx="12" cy="12" r="10" />
         <circle cx="12" cy="12" r="5" />
-        <circle cx="12" cy="12" r="1.5" fill="#C85A32" stroke="none" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
         <path d="M 12.0 12.0 L 16.0 8.0" />
       </svg>
       <span>Alerta de Queda de Preço</span>
     </div>
-    <div style="font-size: 11px; color: #94A3B8;">Avisar quando o preço cair:</div>
+    <div style="font-size: 11px; color: var(--pl-muted);">Avisar quando o preço cair:</div>
     <div class="ham-form-row">
-      <label for="userWhatsapp" class="sr-only">Número de WhatsApp para alerta</label>
-      <input id="userWhatsapp" class="ham-input" type="tel" placeholder="WhatsApp c/ DDD ou e-mail" aria-label="Número de WhatsApp com DDD" autocomplete="tel" />
+      <label for="userWhatsapp" class="sr-only">E-mail ou WhatsApp para alerta</label>
+      <input id="userWhatsapp" class="ham-input" type="tel" placeholder="E-mail ou WhatsApp c/ DDD" aria-label="E-mail ou WhatsApp para alerta" autocomplete="tel" />
       <button id="btnTrack" class="ham-btn-track" type="button" aria-label="Monitorar Preço">Monitorar</button>
     </div>
     <div class="ham-lgpd-note">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
         <path d="M 12 2.5 L 19 5.5 L 19 11.5 C 19 16.5, 16 19.5, 12 21.5 C 8 19.5, 5 16.5, 5 11.5 L 5 5.5 L 12 2.5 Z" />
         <path d="M 9 12 L 11 14 L 15.5 9.5" />
       </svg>
-      <span><em>Ao monitorar, você concorda com o envio de alertas conforme a LGPD.</em></span>
+      <span>Ao monitorar, você concorda com o envio de alertas conforme a LGPD.</span>
     </div>
     <div id="hamFeedback" class="ham-feedback" role="status" aria-live="polite"></div>
   `;
@@ -2320,7 +2355,7 @@ function renderShadowWidget(
     const altRating = alt.ratingAverage ? `${alt.ratingAverage.toFixed(1)}` : '4.8';
     const badgeLabel = (salvaAlert.badgeText || (salvaAlert.alertaTecido ? 'DICA DE TECIDO' : 'ALERTA DE COMPRA')).replace(/^⚠️\s*/, '');
 
-    let verdictHeading = 'Curadoria Fortunato • Padrão Sartorial';
+    let verdictHeading = 'Raio-X Pano Limpo';
     if (salvaAlert.alertaTecido && salvaAlert.alertaVendedor) {
       verdictHeading = 'Risco Duplo: Tecido & Vendedor';
     } else if (salvaAlert.alertaTecido) {
@@ -2343,7 +2378,7 @@ function renderShadowWidget(
 
       <div class="ham-verdict-banner">
         <div class="ham-verdict-title">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--pl-red);" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
             <line x1="12" y1="8" x2="12" y2="12" />
             <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -2355,10 +2390,7 @@ function renderShadowWidget(
 
       <div class="ham-curated-alt-card">
         <div class="ham-curated-alt-tag">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="#D97706" stroke="none" aria-hidden="true">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
-          <span>Peça Superior Curada (Triplo Filtro)</span>
+          <span>Peça Superior Auditada</span>
         </div>
 
         <div class="ham-curated-product-row">
@@ -2367,7 +2399,7 @@ function renderShadowWidget(
             <div class="ham-curated-title" title="${escapeHtml(alt.name || alt.title)}">${escapeHtml(alt.name || alt.title)}</div>
             <div class="ham-curated-seller">
               <span>${escapeHtml(altSellerName)}</span>
-              <span style="color: #D97706;">• ${escapeHtml(altRating)}</span>
+              <span style="color: var(--pl-green);">• ${escapeHtml(altRating)}</span>
               ${alt.isFull ? '<span class="ham-curated-seller-badge">• Full</span>' : ''}
             </div>
             <div class="ham-curated-price-row">
@@ -2376,7 +2408,7 @@ function renderShadowWidget(
           </div>
         </div>
 
-        ${alt.stylistVerdict ? `<p class="ham-curated-tip">"${escapeHtml(alt.stylistVerdict)}"` : ''}
+        ${alt.stylistVerdict ? `<p class="ham-curated-tip">${escapeHtml(alt.stylistVerdict)}</p>` : ''}
 
         <a class="ham-btn-curated-cta" data-prod-id="${escapeHtml(alt.id)}" href="${escapeHtml(alt.affiliateUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Ver Peça Superior Recomendada: ${escapeHtml(alt.name || alt.title)}">
           <span>Ver Peça Superior Recomendada</span>
@@ -2431,8 +2463,8 @@ function renderShadowWidget(
   const dashboardBtnWrapper = document.createElement('div');
   dashboardBtnWrapper.innerHTML = `
     <button id="hamBtnOpenDashboard" class="ham-btn-dashboard" type="button" aria-label="Ver Meu Diagnóstico & Produtos Acessados">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C85A32" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true">
-        <rect x="2" y="5" width="20" height="14" rx="3" />
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; color: var(--pl-green);" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="0" />
         <line x1="6" y1="5" x2="6" y2="9" />
         <line x1="10" y1="5" x2="10" y2="11" />
         <line x1="14" y1="5" x2="14" y2="9" />
@@ -2450,7 +2482,7 @@ function renderShadowWidget(
     riskBannerDiv.className = 'ham-risk-banner';
     riskBannerDiv.id = 'hamRiskBanner';
 
-    let verdictHeading = 'Curadoria Fortunato • Padrão Sartorial';
+    let verdictHeading = 'Raio-X Pano Limpo';
     if (salvaAlert.alertaTecido && salvaAlert.alertaVendedor) {
       verdictHeading = 'Risco Duplo: Tecido & Vendedor';
     } else if (salvaAlert.alertaTecido) {
@@ -2463,7 +2495,7 @@ function renderShadowWidget(
 
     riskBannerDiv.innerHTML = `
       <div class="ham-risk-left">
-        <svg class="ham-risk-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="ham-risk-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M 10.29 3.86 L 1.82 18 A 2 2 0 0 0 3.55 21 L 20.45 21 A 2 2 0 0 0 22.18 18 L 13.71 3.86 A 2 2 0 0 0 10.29 3.86 Z" />
           <line x1="12" y1="9" x2="12" y2="13" />
           <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -2471,16 +2503,16 @@ function renderShadowWidget(
         <span class="ham-risk-title" title="${escapeHtml(verdictHeading)}">${escapeHtml(badgeLabel)}</span>
       </div>
       <button type="button" class="ham-btn-sidepanel-cta" id="hamBtnOpenSidePanelDossier" aria-label="Ver Dossiê no SidePanel">
-        <span>Ver Dossiê ↗</span>
+        <span>Ver Raio-X ↗</span>
       </button>
     `;
   }
 
-  // Preserva estrutura de abas acessível (.sr-only) para compatibilidade retroativa com contratos de tablist
+  // Preserva estrutura de abas acessível (.sr-only)
   const tabsNav = document.createElement('div');
   tabsNav.className = 'ham-tabs-header sr-only';
   tabsNav.setAttribute('role', 'tablist');
-  tabsNav.setAttribute('aria-label', 'Navegação Fortunato');
+  tabsNav.setAttribute('aria-label', 'Navegação Pano Limpo');
   tabsNav.innerHTML = `
     <button type="button" role="tab" id="hamTab1" class="ham-tab-btn ham-tab-active" aria-selected="true" aria-controls="hamPanelRadar">
       <span>Radar 90d</span>
@@ -2712,19 +2744,19 @@ function renderShadowWidget(
 
     btnTestCoupons.disabled = true;
     couponStatusEl.style.display = 'block';
-    couponStatusEl.style.background = '#121316';
-    couponStatusEl.style.borderColor = 'rgba(212, 175, 55, 0.4)';
-    couponStatusEl.style.color = '#F8FAFC';
+    couponStatusEl.style.background = 'var(--pl-surface)';
+    couponStatusEl.style.borderColor = 'var(--pl-border-strong)';
+    couponStatusEl.style.color = 'var(--pl-text)';
 
     couponStatusEl.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <span id="hamCouponStepLabel" style="font-size:11px; font-weight:700; color:#D4AF37;">Carregando banco de cupons...</span>
-        <span id="hamCouponCounter" style="font-size:10px; color:#94A3B8; font-weight:600;">0 testados</span>
+        <span id="hamCouponStepLabel" style="font-size:11px; font-weight:600; color:var(--pl-text); font-family:'Geist Mono', monospace;">Carregando cupons...</span>
+        <span id="hamCouponCounter" style="font-size:10px; color:var(--pl-muted); font-weight:600; font-family:'Geist Mono', monospace;">0 testados</span>
       </div>
-      <div style="width:100%; height:4px; background:#1E2028; border-radius:2px; overflow:hidden; margin-bottom:6px;">
-        <div id="hamCouponProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #D4AF37, #C85A32); transition:width 0.1s ease;"></div>
+      <div style="width:100%; height:3px; background:var(--pl-border); overflow:hidden; margin-bottom:6px;">
+        <div id="hamCouponProgressBar" style="width:0%; height:100%; background:var(--pl-green); transition:width 0.1s ease;"></div>
       </div>
-      <div id="hamCouponCurrentCode" style="font-size:10px; color:#CBD5E1;">Conectando ao catálogo de cupons Mercado Livre...</div>
+      <div id="hamCouponCurrentCode" style="font-size:10px; color:var(--pl-text-secondary);">Consultando base do Mercado Livre...</div>
     `;
 
     const stepLabel = shadow.getElementById('hamCouponStepLabel');
@@ -2735,7 +2767,7 @@ function renderShadowWidget(
     const tester = new CouponTesterEngine((status) => {
       const pct = Math.round((status.current / status.total) * 100);
       if (stepLabel) stepLabel.textContent = `Testando cupom ${status.current} de ${status.total}`;
-      if (counterEl) counterEl.textContent = `${status.current}/${status.total} testados (${pct}%)`;
+      if (counterEl) counterEl.textContent = `${status.current}/${status.total} (${pct}%)`;
       if (progressBar) progressBar.style.width = `${pct}%`;
       if (currentCodeEl) currentCodeEl.textContent = `Analisando: ${status.code}`;
       setCouponBtnText(`Testando (${status.current}/${status.total})`);
@@ -2746,28 +2778,28 @@ function renderShadowWidget(
     try {
       const summary = await tester.runTests(pool, document, 800);
       if (summary.savedAmount > 0 && summary.bestCoupon) {
-        couponStatusEl.style.background = '#121316';
-        couponStatusEl.style.borderColor = 'rgba(212, 175, 55, 0.45)';
-        couponStatusEl.style.color = '#F8FAFC';
+        couponStatusEl.style.background = 'var(--pl-surface)';
+        couponStatusEl.style.borderColor = 'var(--pl-green)';
+        couponStatusEl.style.color = 'var(--pl-text)';
 
         const isPdp = Boolean(summary.isPdpEvaluation);
         const headlineText = isPdp ? 'Melhor Desconto Estimado' : 'Economia Confirmada';
 
         couponStatusEl.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <span style="color:#10B981; font-weight:700; font-size:11px;">✓ ${summary.testedCount} de ${summary.testedCount} Cupons Testados</span>
-            <span style="color:#94A3B8; font-size:10px; font-weight:600;">100% Auditado</span>
+            <span style="color:var(--pl-green); font-weight:600; font-size:11px;">✓ ${summary.testedCount} de ${summary.testedCount} Cupons Testados</span>
+            <span style="color:var(--pl-muted); font-size:10px; font-weight:600; font-family:'Geist Mono', monospace;">AUDITADO</span>
           </div>
-          <div style="width:100%; height:3px; background:#10B981; border-radius:2px; margin-bottom:8px;"></div>
-          <div style="background:#16181D; border:1px solid rgba(212,175,55,0.4); border-radius:6px; padding:8px 10px; margin-bottom:8px;">
-            <div style="font-size:10px; color:#D4AF37; font-weight:700; text-transform:uppercase; letter-spacing:0.06em;">${headlineText}</div>
+          <div style="width:100%; height:2px; background:var(--pl-green); margin-bottom:8px;"></div>
+          <div style="background:var(--pl-bg); border:1px solid var(--pl-border-strong); padding:8px 10px; margin-bottom:8px;">
+            <div style="font-size:10px; color:var(--pl-muted); font-weight:600; text-transform:uppercase; letter-spacing:0.06em; font-family:'Geist Mono', monospace;">${headlineText}</div>
             <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:3px;">
-              <span style="font-size:14px; font-weight:800; color:#F1F2F5; font-family:monospace;">${escapeHtml(summary.bestCoupon.code)}</span>
-              <span style="color:#10B981; font-weight:700; font-size:13px;">-R$ ${summary.savedAmount.toFixed(2).replace('.', ',')}</span>
+              <span style="font-size:14px; font-weight:700; color:var(--pl-text); font-family:'Geist Mono', monospace;">${escapeHtml(summary.bestCoupon.code)}</span>
+              <span style="color:var(--pl-green); font-weight:700; font-size:13px; font-family:'Geist Mono', monospace;">-R$ ${summary.savedAmount.toFixed(2).replace('.', ',')}</span>
             </div>
-            <div style="font-size:10px; color:#94A3B8; margin-top:2px;">${escapeHtml(summary.bestCoupon.message || 'Melhor condição identificada')}</div>
+            <div style="font-size:10px; color:var(--pl-muted); margin-top:2px;">${escapeHtml(summary.bestCoupon.message || 'Melhor condição identificada')}</div>
           </div>
-          <div style="font-size:10px; color:#CBD5E1; line-height:1.35; margin-bottom:8px;">
+          <div style="font-size:10px; color:var(--pl-text-secondary); line-height:1.35; margin-bottom:8px;">
             ${isPdp ? `Abra o <strong>Carrinho</strong> ou <strong>Checkout</strong> para aplicar o código <strong>${escapeHtml(summary.bestCoupon.code)}</strong> em 1 clique.` : 'Cupom aplicado com sucesso ao pedido!'}
           </div>
           <button id="hamBtnCopyBestCoupon" type="button" class="ham-btn-copy-coupon">
@@ -2789,22 +2821,22 @@ function renderShadowWidget(
           }
         });
       } else if (summary.testedCount > 0) {
-        couponStatusEl.style.background = '#121316';
-        couponStatusEl.style.borderColor = '#262830';
-        couponStatusEl.style.color = '#CBD5E1';
+        couponStatusEl.style.background = 'var(--pl-surface)';
+        couponStatusEl.style.borderColor = 'var(--pl-border)';
+        couponStatusEl.style.color = 'var(--pl-text-secondary)';
         couponStatusEl.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <span style="color:#D4AF37; font-weight:700; font-size:11px;">✓ ${summary.testedCount} de ${summary.testedCount} Cupons Testados</span>
-            <span style="color:#94A3B8; font-size:10px;">100%</span>
+            <span style="color:var(--pl-text); font-weight:600; font-size:11px;">✓ ${summary.testedCount} de ${summary.testedCount} Cupons Testados</span>
+            <span style="color:var(--pl-muted); font-size:10px; font-family:'Geist Mono', monospace;">100%</span>
           </div>
-          <div style="font-size:11px; color:#94A3B8; margin-top:4px;">Nenhum cupom do pool atingiu o valor mínimo de compra para este anúncio no momento.</div>
+          <div style="font-size:11px; color:var(--pl-muted); margin-top:4px;">Nenhum cupom atingiu o valor mínimo para este anúncio no momento.</div>
         `;
         setCouponBtnText('Testar Novamente');
         btnTestCoupons.disabled = false;
       } else {
-        couponStatusEl.style.background = '#121316';
-        couponStatusEl.style.borderColor = '#262830';
-        couponStatusEl.style.color = '#CBD5E1';
+        couponStatusEl.style.background = 'var(--pl-surface)';
+        couponStatusEl.style.borderColor = 'var(--pl-border)';
+        couponStatusEl.style.color = 'var(--pl-text-secondary)';
         couponStatusEl.innerHTML = `<span>Nenhum cupom disponível no momento.</span>`;
         setCouponBtnText('Testar Novamente');
         btnTestCoupons.disabled = false;

@@ -7,10 +7,9 @@ export interface IconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 /**
- * FortunatoMark: Monograma Oficial 'F' + Corte Diagonal de Lapela Sartorial
- * - Keyshape Quadrado Base 18x18 (ou 20x20 para marca) com Superelipse G3 (Curva de Lamé k=0.85, Case Itaú)
- * - Raios Concêntricos: R_ext = 5.0px, Parede E = 2.0px -> R_int = 3.0px
- * - Fundo Sólido Terracota (#C85A32), Monograma em Off-White (#F1F2F5) e Lapela em Âmbar (#F59E0B) com Calha Modular >= 2.0px
+ * FortunatoMark (alias PanoLimpoMark): Selo Geométrico Editorial Pano Limpo
+ * - Grade 24x24 de inspeção de etiqueta têxtil & raio-X de preço
+ * - Fundo sólido #111214, moldura #F4F4F5, divisórias #94A3B8 e acentos semânticos #22C55E / #EF4444
  */
 export const FortunatoMark: React.FC<IconProps> = ({
   size = 24,
@@ -22,35 +21,25 @@ export const FortunatoMark: React.FC<IconProps> = ({
     height={size}
     viewBox="0 0 24 24"
     fill="none"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    data-gap="2.0"
-    data-rout="5.0"
-    data-rin="3.0"
-    data-wall="2.0"
     className={`inline-block shrink-0 ${className}`}
     {...props}
   >
-    {/* Superelipse Externa Sólida em Terracota (#C85A32) */}
-    <path
-      d="M 8.0 3.0 L 16.0 3.0 C 20.25 3.0, 21.0 3.75, 21.0 8.0 L 21.0 16.0 C 21.0 20.25, 20.25 21.0, 16.0 21.0 L 8.0 21.0 C 3.75 21.0, 3.0 20.25, 3.0 16.0 L 3.0 8.0 C 3.0 3.75, 3.75 3.0, 8.0 3.0 Z"
-      fill="#C85A32"
-      stroke="none"
-    />
-    {/* Contraforma Concêntrica Interna (R_int = R_ext - E = 3.0px) */}
-    <path
-      d="M 8.0 5.0 L 16.0 5.0 C 18.5 5.0, 19.0 5.5, 19.0 8.0 L 19.0 16.0 C 19.0 18.5, 18.5 19.0, 16.0 19.0 L 8.0 19.0 C 5.5 19.0, 5.0 18.5, 5.0 16.0 L 5.0 8.0 C 5.0 5.5, 5.5 5.0, 8.0 5.0 Z"
-      stroke="#F1F2F5"
-      strokeOpacity="0.28"
-      strokeWidth="1"
-    />
-    {/* Monograma Arquitetônico 'F' em Off-White (#F1F2F5) */}
-    <path d="M 8.5 16.0 L 8.5 8.0 L 15.5 8.0" stroke="#F1F2F5" strokeWidth="2.25" />
-    <line x1="8.5" y1="12.0" x2="11.5" y2="12.0" stroke="#F1F2F5" strokeWidth="2.25" />
-    {/* Corte Diagonal de Lapela Sartorial em Âmbar (#FBBF24) separado por Calha Modular >= 2.0px */}
-    <line x1="13.5" y1="16.0" x2="16.0" y2="11.5" stroke="#FBBF24" strokeWidth="2.25" />
+    <rect x="0.5" y="0.5" width="23" height="23" fill="#111214" stroke="#24262B" strokeWidth="1" />
+    <rect x="3.5" y="3.5" width="17" height="17" stroke="#F4F4F5" strokeWidth="1.25" />
+    <line x1="3.5" y1="8.75" x2="20.5" y2="8.75" stroke="#F4F4F5" strokeWidth="1.1" />
+    <rect x="5.5" y="5.5" width="1.75" height="1.75" fill="#F4F4F5" />
+    <rect x="8.5" y="5.75" width="9.5" height="1.25" fill="#94A3B8" />
+    <line x1="12" y1="8.75" x2="12" y2="20.5" stroke="#94A3B8" strokeWidth="1.1" />
+    <rect x="5.5" y="10.75" width="4.75" height="2.25" fill="#22C55E" />
+    <rect x="5.5" y="14.5" width="4.75" height="1.25" fill="#94A3B8" />
+    <rect x="5.5" y="17" width="3" height="1.25" fill="#94A3B8" />
+    <rect x="13.75" y="10.75" width="4.75" height="1.25" fill="#94A3B8" />
+    <rect x="13.75" y="13.5" width="4.75" height="2.25" fill="#EF4444" />
+    <rect x="13.75" y="17" width="3.5" height="1.25" fill="#94A3B8" />
   </svg>
 );
+
+export const PanoLimpoMark = FortunatoMark;
 
 /**
  * TailorMeasure: Fita métrica de alfaiate com graduações modulares de 2.0px (Keyshape H-Rect 20x14)
@@ -519,8 +508,7 @@ export const EveningMoon: React.FC<IconProps> = ({
 );
 
 /**
- * RareLoadingSpinner: Spinner SVG de anel duplo inspirado em @shitui/loading-spinner (RareUI v2.0),
- * calibrado na paleta Sartorial Matte (#C85A32 / #D97706) e 100% CSS-only.
+ * RareLoadingSpinner: Spinner SVG de anel duplo calibrado na paleta anti-slop Pano Limpo (#22C55E / currentColor) e 100% CSS-only.
  */
 export const RareLoadingSpinner: React.FC<IconProps> = ({
   size = 18,
@@ -548,10 +536,10 @@ export const RareLoadingSpinner: React.FC<IconProps> = ({
     />
     <path
       d="M 12 3 A 9 9 0 0 1 21 12"
-      stroke="#C85A32"
+      stroke="#22C55E"
       strokeWidth={strokeWidth}
     />
-    <circle cx="12" cy="12" r="4" stroke="#D97706" strokeOpacity="0.55" strokeWidth="1.5" />
+    <circle cx="12" cy="12" r="4" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.5" />
   </svg>
 );
 
