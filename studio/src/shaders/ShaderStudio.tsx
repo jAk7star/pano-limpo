@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   MeshGradient,
   GrainGradient,
@@ -292,13 +292,71 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
   tuning,
 }) => {
   const { type, color1, color2, color3, color4, speed, distortion } = tuning;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const [isTabActive, setIsTabActive] = useState(
+    typeof document === 'undefined' ? true : !document.hidden
+  );
+  const [contextLost, setContextLost] = useState(false);
 
-  if (type === 'none') {
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisibility = () => setIsTabActive(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]) setIsVisible(entries[0].isIntersecting);
+      },
+      { threshold: 0.01 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onRestored = () => setContextLost(false);
+    el.addEventListener('webglcontextlost', onLost, true);
+    el.addEventListener('webglcontextrestored', onRestored, true);
+    return () => {
+      el.removeEventListener('webglcontextlost', onLost, true);
+      el.removeEventListener('webglcontextrestored', onRestored, true);
+    };
+  }, []);
+
+  const effectiveSpeed =
+    prefersReducedMotion || !isVisible || !isTabActive ? 0 : speed;
+  const effectiveDistortion = prefersReducedMotion ? 0 : distortion;
+
+  if (type === 'none' || contextLost) {
     return (
       <div
+        ref={containerRef}
+        aria-hidden="true"
         className="w-full h-full"
         style={{
-          background: `linear-gradient(135deg, ${color1} 0%, ${color2} 100%)`,
+          background: `linear-gradient(135deg, ${color1} 0%, ${color3 || color2} 100%)`,
           opacity: tuning.opacity,
         }}
       />
@@ -311,7 +369,6 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
     position: 'absolute',
     inset: 0,
     opacity: tuning.opacity,
-    filter: tuning.bloom > 0 ? `drop-shadow(0 0 ${tuning.bloom * 20}px ${color1})` : 'none',
   };
 
   const shaderStyle: React.CSSProperties = {
@@ -325,12 +382,17 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
   const colors = [color1, color2, color3 || '#181A20', color4 || '#FFB59C'];
 
   return (
-    <div className="w-full h-full absolute inset-0 pointer-events-none relative overflow-hidden" style={wrapperStyle}>
+    <div
+      ref={containerRef}
+      aria-hidden="true"
+      className="w-full h-full absolute inset-0 pointer-events-none overflow-hidden"
+      style={wrapperStyle}
+    >
       {type === 'mesh' && (
         <MeshGradient
           colors={colors}
-          speed={speed}
-          distortion={distortion}
+          speed={effectiveSpeed}
+          distortion={effectiveDistortion}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
         />
@@ -339,7 +401,7 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
         <GrainGradient
           colorBack={color3 || '#0E0F12'}
           colors={[color1, color2, color4 || '#C85A32']}
-          speed={speed}
+          speed={effectiveSpeed}
           intensity={0.35}
           noise={tuning.grain}
           style={shaderStyle}
@@ -351,7 +413,7 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
           colorFront={color1}
           colorBack={color2}
           shape={0.4}
-          frequency={0.5 * speed}
+          frequency={0.5 * (effectiveSpeed || 0.4)}
           amplitude={0.45}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
@@ -361,7 +423,7 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
         <Swirl
           colorBack={color3 || '#0E0F12'}
           colors={[color1, color2, color4 || '#C85A32']}
-          speed={speed}
+          speed={effectiveSpeed}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
         />
@@ -370,7 +432,7 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
         <SmokeRing
           colorBack={color3 || '#0E0F12'}
           colors={[color1, color2, color4 || '#C85A32']}
-          speed={speed}
+          speed={effectiveSpeed}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
         />
@@ -380,8 +442,8 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
           colors={[color1, color2]}
           colorGlow={color4 || `${color1}33`}
           colorGap={color3 || '#0E0F12'}
-          distortion={distortion}
-          speed={speed}
+          distortion={effectiveDistortion}
+          speed={effectiveSpeed}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
         />
@@ -391,7 +453,7 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
           colorBack={color3 || '#0E0F12'}
           colorBloom={color1}
           colors={[color1, color2, color4 || '#FFB59C']}
-          speed={speed}
+          speed={effectiveSpeed}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
         />
@@ -401,7 +463,7 @@ export const RenderShaderLayer: React.FC<{ tuning: ShaderTuning }> = ({
           colorBack={color3 || '#0E0F12'}
           colorPaper={color1}
           colorShadow={color2}
-          speed={speed}
+          speed={effectiveSpeed}
           style={shaderStyle}
           className="w-full h-full absolute inset-0"
         />
@@ -423,13 +485,13 @@ const ColorPickerInput: React.FC<{
           type="color"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+          className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-copper-400"
         />
         <input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full text-xs font-mono bg-transparent text-white focus:outline-none uppercase"
+          className="w-full text-xs font-mono bg-transparent text-white rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-copper-400 uppercase"
         />
       </div>
     </div>

@@ -87,3 +87,16 @@ extension/
     ├── services/            # Storage API wrappers, API client & Messaging bus
     └── styles/              # Global Tailwind CSS and custom glassmorphism styles
 ```
+
+---
+
+## 🎨 UI, WebGL & Diagram Design Protocol (`anti-ai-slop-webdesign`)
+
+Whenever working on `studio/`, landing pages, exported templates, WebGL shaders, or technical/editorial diagrams in this repository, **you MUST load and follow [`.agents/skills/anti-ai-slop-webdesign/SKILL.md`](.agents/skills/anti-ai-slop-webdesign/SKILL.md)**.
+
+### Key Non-Negotiables for Agents Pulling This Repo
+1. **Native Google / Antigravity Alignment**: Check `modern-web-guidance` before editing HTML/CSS/Canvas/JS; never bypass the `canvas-html` volatile-feature gate (`set-allow-volatile-features`); avoid tech-stack callouts in end-user UI copy.
+2. **Anti-Slop Visuals & Copy**: No neon/purple gradients, no `bg-clip-text` gradient headings, no default eyebrow pill above `<h1>`, max 1 primary CTA in the Hero, no fake metrics/ratings/testimonials, no `outline: none` without `:focus-visible` (≥ 3:1 contrast), and native `color-scheme` + `scrollbar-color` with fallback.
+3. **WebGL / Shaders (`studio/src/shaders/`)**: Remove GPU-heavy `drop-shadow` filters on `<canvas>`; pause animation under `prefers-reduced-motion: reduce`, when offscreen (`IntersectionObserver`), and when the tab is hidden (`visibilitychange`); handle `webglcontextlost`/`webglcontextrestored` with a static fallback; never trap UI text or CTAs exclusively inside canvas pixels.
+4. **Diagram Design (Section 7 of the Skill)**: Prefer **HTML + CSS Grid** (≤ 8 nodes) or **inline semantic SVG / Mermaid** (`theme: 'base'` + `--mermaid-*` vars, `elk`/`grid` layout, `lineHops: 'arc'`). Use unidirectional orthogonal routing, solid neutral surfaces with `1px–1.5px` strokes (≥ 3:1 WCAG 1.4.11), max 1 accent color, domain-name + type/tech labels, specific edge verbs/protocols, and `<figure>` + `<figcaption>` + `<title>`/`<desc>` accessibility.
+5. **Automated Audit (`studio/src/ai/unslopEngine.ts`)**: Keep `auditSlop` covering structural anti-slop checks (eyebrow pill, dual hero CTAs, `textGradient`, suspicious unverified metrics/ratings) alongside copy/emoji checks. Verify changes in `studio/` with `npm run typecheck && npm run build`.

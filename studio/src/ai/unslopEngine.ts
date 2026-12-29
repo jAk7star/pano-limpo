@@ -72,6 +72,57 @@ export function auditSlop(data: Data<StudioComponentProps>): UnslopAuditIssue[] 
         });
       }
     });
+
+    // Verifica eyebrow/pílula acima de títulos (anti-ai-slop-webdesign §3)
+    if (block.type === 'HeroBlock' && typeof props.badge === 'string' && props.badge.trim().length > 0) {
+      issues.push({
+        blockType: block.type,
+        field: 'badge',
+        issue: `Etiqueta/eyebrow ("${props.badge}") acima do H1. Remova por padrão.`,
+        severity: 'medium',
+      });
+    }
+
+    // Verifica múltiplos CTAs concorrentes no Hero (anti-ai-slop-webdesign §2)
+    if (
+      block.type === 'HeroBlock' &&
+      typeof props.secondaryCtaText === 'string' &&
+      props.secondaryCtaText.trim().length > 0
+    ) {
+      issues.push({
+        blockType: block.type,
+        field: 'secondaryCtaText',
+        issue: `Hero com 2 CTAs concorrentes ("${props.secondaryCtaText}"). Mantenha apenas 1 ação principal.`,
+        severity: 'high',
+      });
+    }
+
+    // Verifica texto com gradiente CSS em títulos (anti-ai-slop-webdesign §1)
+    if (typeof props.textGradient === 'string' && props.textGradient !== 'none') {
+      issues.push({
+        blockType: block.type,
+        field: 'textGradient',
+        issue: `Gradiente de texto ("${props.textGradient}") detectado no título. Prefira cor sólida com alto contraste.`,
+        severity: 'medium',
+      });
+    }
+
+    // Verifica métricas/avaliações potencialmente inventadas (anti-ai-slop-webdesign §4)
+    ['socialProofText', 'ratingText'].forEach((key) => {
+      if (
+        typeof props[key] === 'string' &&
+        /(\+?\d[\d.,]*\s*(mil|k|clientes|usuários|criadores|avaliações|estrelas)|\b[45][.,]\d{1,2}\s*\/\s*5)/i.test(
+          props[key]
+        )
+      ) {
+        issues.push({
+          blockType: block.type,
+          field: key,
+          issue: `Métrica/avaliação em "${props[key]}" — confirme se é dado real ou remova.`,
+          severity: 'high',
+        });
+      }
+    });
   });
 
   return issues;
