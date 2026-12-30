@@ -46,20 +46,20 @@ export const DEFAULT_SHADER_TUNING: ShaderTuning = {
 export const SHADER_PRESETS: ShaderTuning[] = [
   DEFAULT_SHADER_TUNING,
   {
-    id: 'cyber-emerald',
-    name: 'Cyber Emerald Matrix',
+    id: 'graphite-forest',
+    name: 'Grafite & Verde Mineral',
     type: 'waves',
-    color1: '#06B6D4', // Cyan
-    color2: '#10B981', // Emerald
-    color3: '#060709', // Dark
-    color4: '#34D399', // Mint
-    speed: 1.1,
-    noiseScale: 1.8,
-    distortion: 0.7,
+    color1: '#1F6F5B', // Mineral Green
+    color2: '#134E4A', // Deep Pine
+    color3: '#0B0E11', // Graphite
+    color4: '#5EA394', // Muted Sage
+    speed: 0.45,
+    noiseScale: 1.2,
+    distortion: 0.35,
     grain: 0.22,
-    reactiveMouse: true,
-    opacity: 0.9,
-    bloom: 0.5,
+    reactiveMouse: false,
+    opacity: 0.82,
+    bloom: 0,
   },
   {
     id: 'obsidian-champagne',
@@ -69,29 +69,29 @@ export const SHADER_PRESETS: ShaderTuning[] = [
     color2: '#78591A', // Deep Gold
     color3: '#0E1015', // Onyx
     color4: '#F7E7CE', // Champagne
-    speed: 0.5,
+    speed: 0.35,
     noiseScale: 0.8,
-    distortion: 0.3,
+    distortion: 0.25,
     grain: 0.35,
     reactiveMouse: false,
     opacity: 0.75,
-    bloom: 0.2,
+    bloom: 0,
   },
   {
-    id: 'electric-violet',
-    name: 'Electric Neon Violet',
-    type: 'swirl',
-    color1: '#8B5CF6', // Purple
-    color2: '#EC4899', // Pink
-    color3: '#0A0C14', // Dark Navy
-    color4: '#3B82F6', // Blue
-    speed: 1.3,
-    noiseScale: 1.5,
-    distortion: 0.8,
-    grain: 0.12,
-    reactiveMouse: true,
-    opacity: 0.88,
-    bloom: 0.6,
+    id: 'slate-mineral',
+    name: 'Ardósia & Azul Petróleo',
+    type: 'grain',
+    color1: '#2B4C65', // Deep Petrol
+    color2: '#1C2D3D', // Slate Blue
+    color3: '#0D1117', // Charcoal Slate
+    color4: '#7FA3B8', // Steel Mist
+    speed: 0.35,
+    noiseScale: 1.0,
+    distortion: 0.2,
+    grain: 0.28,
+    reactiveMouse: false,
+    opacity: 0.85,
+    bloom: 0,
   },
   {
     id: 'minimalist-paper',
